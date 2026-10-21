@@ -1,25 +1,76 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 type StateRecord = {
+  id: string
   code: string
   name: string
   censusCode: string
+}
+
+async function readResponse(response: Response) {
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    throw new Error(body?.message || 'Request failed. Please try again.')
+  }
+
+  return response.json()
 }
 
 export default function StateMasterPage() {
   const [records, setRecords] = useState<StateRecord[]>([])
   const [name, setName] = useState('')
   const [censusCode, setCensusCode] = useState('')
-  const [editingCode, setEditingCode] = useState<string | null>(null)
+  const [editing, setEditing] = useState<StateRecord | null>(null)
   const [message, setMessage] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function loadStates() {
+      setLoading(true)
+      setLoadFailed(false)
+
+      try {
+        const response = await fetch('/api/states', {
+          signal: controller.signal,
+        })
+        const data: StateRecord[] = await readResponse(response)
+
+        if (!controller.signal.aborted) {
+          setRecords(data)
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setLoadFailed(true)
+          setMessage(
+            error instanceof Error
+              ? error.message
+              : 'Unable to load states.'
+          )
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
+      }
+    }
+
+    void loadStates()
+
+    return () => controller.abort()
+  }, [reloadKey])
 
   function clearForm() {
     setName('')
     setCensusCode('')
-    setEditingCode(null)
+    setEditing(null)
   }
 
-  function saveRecord() {
+  async function saveRecord() {
     const cleanName = name.trim()
     const cleanCensusCode = censusCode.trim()
 
@@ -33,39 +84,49 @@ export default function StateMasterPage() {
       return
     }
 
-    const duplicate = records.some(
-      (record) =>
-        record.code !== editingCode &&
-        (
-          record.name.toLowerCase() === cleanName.toLowerCase() ||
-          record.censusCode === cleanCensusCode
-        )
-    )
+    setSaving(true)
+    setMessage('')
 
-    if (duplicate) {
-      setMessage('This State Name or Census Code already exists.')
-      return
+    try {
+      const response = await fetch(
+        editing ? `/api/states/${editing.id}` : '/api/states',
+        {
+          method: editing ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: cleanName,
+            censusCode: cleanCensusCode,
+          }),
+        }
+      )
+
+      const saved: StateRecord = await readResponse(response)
+
+      setRecords((previous) => {
+        const updated = editing
+          ? previous.map((record) =>
+              record.id === saved.id ? saved : record
+            )
+          : [...previous, saved]
+
+        return updated.sort((a, b) => a.name.localeCompare(b.name))
+      })
+
+      clearForm()
+      setMessage(
+        editing
+          ? 'State changes saved to the database.'
+          : 'State saved to the database.'
+      )
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : 'Unable to save. Please try again.'
+      )
+    } finally {
+      setSaving(false)
     }
-
-    if (editingCode) {
-      setRecords(records.map((record) =>
-        record.code === editingCode
-          ? { ...record, name: cleanName, censusCode: cleanCensusCode }
-          : record
-      ))
-      setMessage('State updated in this preview.')
-    } else {
-      const code = `ST-${String(records.length + 1).padStart(3, '0')}`
-
-      setRecords([
-        ...records,
-        { code, name: cleanName, censusCode: cleanCensusCode },
-      ])
-
-      setMessage('State added to this preview.')
-    }
-
-    clearForm()
   }
 
   return (
@@ -81,26 +142,28 @@ export default function StateMasterPage() {
         <h1>State Master</h1>
 
         <p style={{ lineHeight: 1.6 }}>
-          Preview only: records clear when you refresh.
-          The ST code format is provisional.
+          Records are stored in your local SPS MIS database.
+          The ST code format remains provisional.
         </p>
 
         <section style={panelStyle}>
           <h2 style={{ marginTop: 0 }}>
-            {editingCode ? 'Edit state' : 'Add state'}
+            {editing ? 'Edit state' : 'Add state'}
           </h2>
 
           <form
             onSubmit={(event) => {
               event.preventDefault()
-              saveRecord()
+              if (!saving && !loading && !loadFailed) {
+                void saveRecord()
+              }
             }}
             style={{ display: 'grid', gap: '18px' }}
           >
             <label>
               Auto-generated Code
               <input
-                value={editingCode ?? 'Generated when saved'}
+                value={editing?.code ?? 'Generated when saved'}
                 readOnly
                 style={fieldStyle}
               />
@@ -112,6 +175,7 @@ export default function StateMasterPage() {
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 required
+                disabled={saving}
                 style={fieldStyle}
               />
             </label>
@@ -123,24 +187,34 @@ export default function StateMasterPage() {
                 onChange={(event) => setCensusCode(event.target.value)}
                 inputMode="numeric"
                 required
+                disabled={saving}
                 style={fieldStyle}
               />
             </label>
 
-            <div style={{ display: 'flex', gap: '12px' }}>
-              <button type="submit" style={buttonStyle}>
-                {editingCode ? 'Save changes' : 'Save'}
+            <div style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '12px',
+            }}>
+              <button
+                type="submit"
+                disabled={saving || loading || loadFailed}
+                style={buttonStyle}
+              >
+                {saving ? 'Saving…' : editing ? 'Save changes' : 'Save'}
               </button>
 
               <button
                 type="button"
+                disabled={saving}
                 style={buttonStyle}
                 onClick={() => {
                   clearForm()
                   setMessage('')
                 }}
               >
-                {editingCode ? 'Cancel edit' : 'Clear'}
+                {editing ? 'Cancel edit' : 'Clear'}
               </button>
             </div>
 
@@ -151,9 +225,25 @@ export default function StateMasterPage() {
         </section>
 
         <section style={{ ...panelStyle, marginTop: '24px' }}>
-          <h2 style={{ marginTop: 0 }}>States ({records.length})</h2>
+          <h2 style={{ marginTop: 0 }}>States</h2>
 
-          {records.length === 0 ? (
+          {loading ? (
+            <p>Loading states…</p>
+          ) : loadFailed ? (
+            <>
+              <p>Could not load states. Check that the backend is running.</p>
+              <button
+                type="button"
+                style={buttonStyle}
+                onClick={() => {
+                  setMessage('')
+                  setReloadKey((value) => value + 1)
+                }}
+              >
+                Retry
+              </button>
+            </>
+          ) : records.length === 0 ? (
             <p>No states added yet.</p>
           ) : (
             <div style={{ overflowX: 'auto' }}>
@@ -173,16 +263,17 @@ export default function StateMasterPage() {
 
                 <tbody>
                   {records.map((record) => (
-                    <tr key={record.code}>
+                    <tr key={record.id}>
                       <td style={cellStyle}>{record.code}</td>
                       <td style={cellStyle}>{record.name}</td>
                       <td style={cellStyle}>{record.censusCode}</td>
                       <td style={cellStyle}>
                         <button
                           type="button"
+                          disabled={saving}
                           style={buttonStyle}
                           onClick={() => {
-                            setEditingCode(record.code)
+                            setEditing(record)
                             setName(record.name)
                             setCensusCode(record.censusCode)
                             setMessage('')

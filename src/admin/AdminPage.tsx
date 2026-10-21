@@ -24,10 +24,12 @@ const masters = [
 
 type AdminPageProps = {
   onOpenStateMaster: () => void
+  onOpenDistrictMaster: () => void
 }
 
 export default function AdminPage({
   onOpenStateMaster,
+  onOpenDistrictMaster,
 }: AdminPageProps) {
   const [message, setMessage] = useState('')
 
@@ -134,8 +136,10 @@ export default function AdminPage({
                 type="button"
                 style={cardStyle}
                                onClick={() => {
-                  if (master === 'State Master') {
+                    if (master === 'State Master') {
                     onOpenStateMaster()
+                  } else if (master === 'District Master') {
+                    onOpenDistrictMaster()
                   } else {
                     setMessage(
                       `${master} selected. The master form is not connected yet.`

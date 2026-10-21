@@ -125,7 +125,149 @@ app.put('/api/states/:id', async (req, res) => {
     databaseError(error, res)
   }
 })
+// District Master
 
+function validateDistrict(body) {
+  const name =
+    typeof body?.name === 'string' ? body.name.trim() : ''
+
+  const censusCode =
+    typeof body?.censusCode === 'string'
+      ? body.censusCode.trim()
+      : ''
+
+  const stateId =
+    typeof body?.stateId === 'string' ? body.stateId.trim() : ''
+
+  if (!name || !censusCode || !stateId) {
+    return {
+      error: 'Enter District Name, Census Code and select a State.',
+    }
+  }
+
+  if (!/^\d+$/.test(censusCode)) {
+    return { error: 'Census Code must contain digits only.' }
+  }
+
+  if (!/^[1-9]\d*$/.test(stateId)) {
+    return { error: 'Select a valid State.' }
+  }
+
+  return { name, censusCode, stateId }
+}
+
+function districtError(error, res) {
+  if (error.code === '23505') {
+    return res.status(409).json({
+      message:
+        'This District Name or Census Code already exists in the selected State.',
+    })
+  }
+
+  if (error.code === '23503' || error.code === '22003') {
+    return res.status(400).json({
+      message: 'Select a valid State.',
+    })
+  }
+
+  console.error('District operation failed. Code:', error.code)
+
+  return res.status(500).json({
+    message: 'Unable to complete the district request. Please try again.',
+  })
+}
+
+const districtColumns = `
+  id::text AS id,
+  code,
+  name,
+  census_code AS "censusCode",
+  state_id::text AS "stateId"
+`
+
+app.get('/api/districts', async (_req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT
+        d.id::text AS id,
+        d.code,
+        d.name,
+        d.census_code AS "censusCode",
+        d.state_id::text AS "stateId",
+        s.name AS "stateName"
+      FROM public.districts d
+      JOIN public.states s ON s.id = d.state_id
+      ORDER BY s.name, d.name
+    `)
+
+    res.json(result.rows)
+  } catch (error) {
+    districtError(error, res)
+  }
+})
+
+app.post('/api/districts', async (req, res) => {
+  const values = validateDistrict(req.body)
+
+  if (values.error) {
+    return res.status(400).json({ message: values.error })
+  }
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO public.districts (name, census_code, state_id)
+       VALUES ($1, $2, $3)
+       RETURNING ${districtColumns}`,
+      [values.name, values.censusCode, values.stateId]
+    )
+
+    res.status(201).json(result.rows[0])
+  } catch (error) {
+    districtError(error, res)
+  }
+})
+
+app.put('/api/districts/:id', async (req, res) => {
+  if (
+    !/^[1-9]\d*$/.test(req.params.id) ||
+    BigInt(req.params.id) > 9223372036854775807n
+  ) {
+    return res.status(400).json({
+      message: 'Invalid district record ID.',
+    })
+  }
+
+  const values = validateDistrict(req.body)
+
+  if (values.error) {
+    return res.status(400).json({ message: values.error })
+  }
+
+  try {
+    const result = await pool.query(
+      `UPDATE public.districts
+       SET name = $1, census_code = $2, state_id = $3
+       WHERE id = $4
+       RETURNING ${districtColumns}`,
+      [
+        values.name,
+        values.censusCode,
+        values.stateId,
+        req.params.id,
+      ]
+    )
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        message: 'District record not found.',
+      })
+    }
+
+    res.json(result.rows[0])
+  } catch (error) {
+    districtError(error, res)
+  }
+})
 app.use((error, _req, res, _next) => {
   if (error.type === 'entity.parse.failed') {
     return res.status(400).json({

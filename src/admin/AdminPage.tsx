@@ -5,8 +5,8 @@ const programs = [
   'Agriculture',
   'Livestock',
   'Self Help Groups',
-  'Health',
-  'Nutrition',
+  'Entitalment, Health & Nutrition',
+  'Community Media',
 ]
 
 const masters = [

@@ -2,8 +2,9 @@ import { useState } from 'react'
 import LoginPage from './auth/LoginPage'
 import AdminPage from './admin/AdminPage'
 import LocationPage from './location/LocationPage'
+import StateMasterPage from './masters/state/StateMasterPage'
 
-type Screen = 'login' | 'admin' | 'location'
+type Screen = 'login' | 'admin' | 'location' | 'state'
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('login')
@@ -27,10 +28,11 @@ export default function App() {
           Preview screens:
         </strong>
 
-        {([
+               {([
           ['login', 'Login'],
           ['admin', 'Admin View'],
           ['location', 'Location View'],
+          ['state', 'State Master'],
         ] as const).map(([value, label]) => (
           <button
             key={value}
@@ -54,6 +56,7 @@ export default function App() {
       {screen === 'login' && <LoginPage />}
       {screen === 'admin' && <AdminPage />}
       {screen === 'location' && <LocationPage />}
+      {screen === 'state' && <StateMasterPage />}
     </>
   )
 }

@@ -1,0 +1,59 @@
+import { useState } from 'react'
+import LoginPage from './auth/LoginPage'
+import AdminPage from './admin/AdminPage'
+import LocationPage from './location/LocationPage'
+
+type Screen = 'login' | 'admin' | 'location'
+
+export default function App() {
+  const [screen, setScreen] = useState<Screen>('login')
+
+  return (
+    <>
+      <nav
+        aria-label="Development preview navigation"
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: '10px',
+          padding: '12px 20px',
+          background: '#E8F2EB',
+          borderBottom: '1px solid #B8D3C2',
+          fontFamily: 'Arial, sans-serif',
+        }}
+      >
+        <strong style={{ color: '#173A32', marginRight: '10px' }}>
+          Preview screens:
+        </strong>
+
+        {([
+          ['login', 'Login'],
+          ['admin', 'Admin View'],
+          ['location', 'Location View'],
+        ] as const).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={screen === value}
+            onClick={() => setScreen(value)}
+            style={{
+              padding: '10px 16px',
+              border: '1px solid #226C50',
+              borderRadius: '8px',
+              background: screen === value ? '#226C50' : '#FFFFFF',
+              color: screen === value ? '#FFFFFF' : '#173A32',
+              cursor: 'pointer',
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      {screen === 'login' && <LoginPage />}
+      {screen === 'admin' && <AdminPage />}
+      {screen === 'location' && <LocationPage />}
+    </>
+  )
+}

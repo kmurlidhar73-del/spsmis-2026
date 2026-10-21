@@ -22,7 +22,13 @@ const masters = [
   'Program Master',
 ]
 
-export default function AdminPage() {
+type AdminPageProps = {
+  onOpenStateMaster: () => void
+}
+
+export default function AdminPage({
+  onOpenStateMaster,
+}: AdminPageProps) {
   const [message, setMessage] = useState('')
 
   return (
@@ -127,9 +133,15 @@ export default function AdminPage() {
                 key={master}
                 type="button"
                 style={cardStyle}
-                onClick={() => setMessage(
-                  `${master} selected. The master form is not connected yet.`
-                )}
+                               onClick={() => {
+                  if (master === 'State Master') {
+                    onOpenStateMaster()
+                  } else {
+                    setMessage(
+                      `${master} selected. The master form is not connected yet.`
+                    )
+                  }
+                }}
               >
                 <strong>{master}</strong>
                 <span style={{

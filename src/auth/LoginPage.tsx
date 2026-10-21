@@ -114,6 +114,4 @@ const fieldStyle = {
   background: '#FFFFFF',
   color: '#173A32',
   boxSizing: 'border-box' as const,
-  color: '#173A32',
-  boxSizing: 'border-box' as const,
 }

@@ -32,7 +32,6 @@ export default function App() {
           ['login', 'Login'],
           ['admin', 'Admin View'],
           ['location', 'Location View'],
-          ['state', 'State Master'],
         ] as const).map(([value, label]) => (
           <button
             key={value}
@@ -54,7 +53,9 @@ export default function App() {
       </nav>
 
       {screen === 'login' && <LoginPage />}
-      {screen === 'admin' && <AdminPage />}
+     {screen === 'admin' && (
+  <AdminPage onOpenStateMaster={() => setScreen('state')} />
+)}
       {screen === 'location' && <LocationPage />}
       {screen === 'state' && <StateMasterPage />}
     </>

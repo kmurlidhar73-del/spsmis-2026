@@ -1,0 +1,46 @@
+BEGIN;
+
+-- These keys allow the database to check that
+-- Block and Sub-District belong to the same District.
+
+ALTER TABLE public.blocks
+    ADD CONSTRAINT blocks_id_district_unique
+    UNIQUE (id, district_id);
+
+ALTER TABLE public.subdistricts
+    ADD CONSTRAINT subdistricts_id_district_unique
+    UNIQUE (id, district_id);
+
+CREATE TABLE public.panchayats (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
+    sps_code TEXT GENERATED ALWAYS AS (
+        'PN-' ||
+        CASE
+            WHEN id < 1000 THEN LPAD(id::TEXT, 3, '0')
+            ELSE id::TEXT
+        END
+    ) STORED UNIQUE,
+
+    name TEXT NOT NULL
+        CHECK (BTRIM(name) <> ''),
+
+    district_id BIGINT NOT NULL
+        REFERENCES public.districts(id),
+
+    block_id BIGINT NOT NULL,
+
+    subdistrict_id BIGINT NOT NULL,
+
+    remark TEXT NOT NULL DEFAULT '',
+
+    CONSTRAINT panchayats_block_district_fk
+        FOREIGN KEY (block_id, district_id)
+        REFERENCES public.blocks(id, district_id),
+
+    CONSTRAINT panchayats_subdistrict_district_fk
+        FOREIGN KEY (subdistrict_id, district_id)
+        REFERENCES public.subdistricts(id, district_id)
+);
+
+COMMIT;

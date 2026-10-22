@@ -1,43 +1,88 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { CSSProperties } from 'react'
+import VillageMasterPage from '../masters/village/VillageMasterPage'
+
+type Location = {
+  id: string
+  spsCode: string
+  name: string
+}
+
+const modules = [
+  'General Entry',
+  'Structure Entry',
+  'Financial Entry',
+  'Weather Entry',
+  'Reports',
+]
 
 export default function LocationPage() {
+  const [locations, setLocations] = useState<Location[]>([])
+  const [locationId, setLocationId] = useState('')
+  const [tab, setTab] = useState<'programs' | 'masters'>('programs')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [showVillageMaster, setShowVillageMaster] = useState(false)
 
-  const modules = [
-    {
-      name: 'General Entry',
-      description: 'Project entries and other general records.',
-    },
-    {
-      name: 'Structure Entry',
-      description: 'Structures, participants and technical measurements.',
-    },
-    {
-      name: 'Financial Entry',
-      description: 'Labour, vendor payments and contributions.',
-    },
-    {
-      name: 'Weather Entry',
-      description: 'Rainfall and well readings.',
-    },
-    {
-      name: 'Reports',
-      description: 'View and export location reports.',
-    },
-  ]
+  const selectedLocation = locations.find(
+    (location) => location.id === locationId
+  )
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function loadLocations() {
+      try {
+        const response = await fetch('/api/locations', {
+          signal: controller.signal,
+        })
+
+        if (!response.ok) {
+          throw new Error('Unable to load Locations. Check the backend.')
+        }
+
+        const data: Location[] = await response.json()
+
+        if (!controller.signal.aborted) {
+          setLocations(data)
+        }
+      } catch (error) {
+        if (controller.signal.aborted) return
+
+        setError(
+          error instanceof Error
+            ? error.message
+            : 'Unable to load Locations.'
+        )
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
+      }
+    }
+
+    void loadLocations()
+
+    return () => controller.abort()
+  }, [])
 
   return (
-    <main style={{
-      minHeight: '100vh',
-      background: '#F5F7F4',
-      color: '#173A32',
-      fontFamily: 'Arial, sans-serif',
-    }}>
-      <header style={{
-        background: '#173A32',
-        color: '#FFFFFF',
-        padding: '24px',
-      }}>
+    <main
+      style={{
+        minHeight: '100vh',
+        background: '#F5F7F4',
+        color: '#173A32',
+        fontFamily: 'Arial, sans-serif',
+      }}
+    >
+      <header
+        style={{
+          background: '#173A32',
+          color: '#FFFFFF',
+          padding: '24px',
+        }}
+      >
         <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
           <h1 style={{ margin: '0 0 8px' }}>SPS MIS</h1>
           <p style={{ margin: 0 }}>
@@ -46,118 +91,190 @@ export default function LocationPage() {
         </div>
       </header>
 
-      <div style={{
-        maxWidth: '1100px',
-        margin: '0 auto',
-        padding: '32px 24px',
-      }}>
-        <p style={{ color: '#52665C' }}>
-          Location workspace / Overview
-        </p>
+      <div
+        style={{
+          maxWidth: '1100px',
+          margin: '0 auto',
+          padding: '32px 24px',
+        }}
+      >
+        <p>Location workspace</p>
+        <h2>Select Location</h2>
 
-        <h2 style={{ fontSize: '30px', marginBottom: '12px' }}>
-          Sample Cluster
-        </h2>
+        <label htmlFor="workspace-location">Location Name</label>
 
-        <p style={{ lineHeight: 1.6 }}>
-          Work with program records for your selected SPS location.
-        </p>
-
-        <div style={{
-          background: '#E8F2EB',
-          border: '1px solid #B8D3C2',
-          borderRadius: '10px',
-          padding: '16px',
-          margin: '24px 0',
-          lineHeight: 1.5,
-        }}>
-          <strong>Development preview</strong>
-          <br />
-          This is a sample location. Real accounts, location restrictions
-          and data saving are not connected yet.
-        </div>
-
-        <section aria-labelledby="program-heading">
-          <h2 id="program-heading">Programs</h2>
-
-          <div style={{
-            background: '#FFFFFF',
-            border: '1px solid #DFE6DF',
-            borderRadius: '12px',
-            padding: '24px',
-          }}>
-            <h3 style={{ marginTop: 0 }}>Watershed</h3>
-            <p style={{ color: '#52665C', lineHeight: 1.6 }}>
-              The first SPS program being developed.
-              Its entry modules are shown below.
-            </p>
-            <p style={{ marginBottom: 0, fontSize: '13px' }}>
-              Other programs will appear here as they are developed
-              and assigned to this location.
-            </p>
-          </div>
-        </section>
-
-        <section
-          aria-labelledby="modules-heading"
-          style={{ marginTop: '32px' }}
-        >
-          <h2 id="modules-heading">Watershed workspace</h2>
-
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: '16px',
-          }}>
-            {modules.map((module) => (
-              <button
-                key={module.name}
-                type="button"
-                onClick={() => setMessage(
-                  `${module.name} selected. Its record list will be connected next.`
-                )}
-                style={{
-                  width: '100%',
-                  padding: '24px',
-                  background: '#FFFFFF',
-                  color: '#173A32',
-                  border: '1px solid #DFE6DF',
-                  borderRadius: '12px',
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                  fontFamily: 'inherit',
-                  lineHeight: 1.5,
-                }}
-              >
-                <strong style={{ fontSize: '18px' }}>
-                  {module.name}
-                </strong>
-
-                <span style={{
-                  display: 'block',
-                  marginTop: '12px',
-                  color: '#52665C',
-                  fontSize: '14px',
-                }}>
-                  {module.description}
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <p
-          role="status"
+        <select
+          id="workspace-location"
+          value={locationId}
+          disabled={loading || Boolean(error)}
+          onChange={(event) => {
+            setLocationId(event.target.value)
+            setShowVillageMaster(false)
+            setTab('programs')
+            setMessage('')
+          }}
           style={{
-            minHeight: '48px',
-            marginTop: '24px',
-            lineHeight: 1.6,
-            fontWeight: 'bold',
+            display: 'block',
+            width: '100%',
+            maxWidth: '550px',
+            marginTop: '8px',
+            padding: '12px',
+            border: '1px solid #AAB9B0',
+            borderRadius: '8px',
+            background: '#FFFFFF',
+            color: '#173A32',
+            fontSize: '16px',
           }}
         >
-          {message}
-        </p>
+          <option value="">
+            {loading ? 'Loading Locations...' : 'Select a Location'}
+          </option>
+
+          {locations.map((location) => (
+            <option key={location.id} value={location.id}>
+              {location.spsCode} — {location.name}
+            </option>
+          ))}
+        </select>
+
+        {error && <p role="alert">{error}</p>}
+
+        {!loading && !error && locations.length === 0 && (
+          <p>Add a Location through Admin View → Location Master first.</p>
+        )}
+
+        {selectedLocation && (
+          <div key={selectedLocation.id}>
+            <h2 style={{ marginTop: '32px' }}>
+              {selectedLocation.name}
+            </h2>
+
+            <p>Location SPS Code: {selectedLocation.spsCode}</p>
+
+            <div
+              style={{
+                padding: '16px',
+                background: '#E8F2EB',
+                border: '1px solid #B8D3C2',
+                borderRadius: '10px',
+                lineHeight: 1.6,
+                margin: '24px 0',
+              }}
+            >
+              Development preview: account verification and Location
+              permissions will be connected through the Authority Matrix.
+            </div>
+
+            <nav
+              aria-label="Location sections"
+              style={{
+                display: 'flex',
+                gap: '12px',
+                marginBottom: '24px',
+              }}
+            >
+              <button
+                type="button"
+                aria-pressed={tab === 'programs'}
+                onClick={() => {
+                  setTab('programs')
+                  setMessage('')
+                }}
+                style={cardStyle}
+              >
+                Programs
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={tab === 'masters'}
+                onClick={() => {
+                  setTab('masters')
+                  setMessage('')
+                }}
+                style={cardStyle}
+              >
+                Masters
+              </button>
+            </nav>
+
+            {tab === 'programs' && (
+              <section aria-labelledby="watershed-heading">
+                <h2 id="watershed-heading">Watershed workspace</h2>
+                <p>Watershed is the first SPS program being developed.</p>
+
+                <div style={gridStyle}>
+                  {modules.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      style={cardStyle}
+                      onClick={() =>
+                        setMessage(
+                          `${name}: its record list will be connected next.`
+                        )
+                      }
+                    >
+                      <strong>{name}</strong>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {tab === 'masters' && (
+              <section aria-labelledby="location-masters-heading">
+                <h2 id="location-masters-heading">Location masters</h2>
+
+                <p>
+                  Manage villages belonging to {selectedLocation.name}.
+                </p>
+
+                <button
+                  type="button"
+                  style={cardStyle}
+                  onClick={() => setShowVillageMaster(true)}
+                >
+                  <strong>Village Master →</strong>
+                </button>
+
+                {showVillageMaster && (
+                  <div style={{ marginTop: '24px' }}>
+                    <VillageMasterPage
+                      key={selectedLocation.id}
+                      locationId={selectedLocation.id}
+                      locationName={selectedLocation.name}
+                      locationSpsCode={selectedLocation.spsCode}
+                    />
+                  </div>
+                )}
+              </section>
+            )}
+
+            <p role="status" style={{ marginTop: '24px' }}>
+              {message}
+            </p>
+          </div>
+        )}
       </div>
     </main>
   )
+}
+
+const gridStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+  gap: '16px',
+}
+
+const cardStyle: CSSProperties = {
+  padding: '20px',
+  background: '#FFFFFF',
+  color: '#173A32',
+  border: '1px solid #B8D3C2',
+  borderRadius: '10px',
+  textAlign: 'left',
+  cursor: 'pointer',
+  fontFamily: 'inherit',
+  fontSize: '16px',
 }

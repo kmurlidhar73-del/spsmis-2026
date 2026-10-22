@@ -16,6 +16,7 @@ const pool = new Pool({
 app.disable('x-powered-by')
 app.use(express.json({ limit: '20kb' }))
 app.use('/api/blocks', require('./blocks.cjs')(pool))
+app.use('/api/banks', require('./banks.cjs')(pool))
 app.use('/api/subdistricts', require('./subdistricts.cjs')(pool))
 app.use('/api/panchayats', require('./panchayats.cjs')(pool))
 app.use('/api/locations', require('./locations.cjs')(pool))

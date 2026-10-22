@@ -1,56 +1,77 @@
 BEGIN;
 
+-- Keep the existing constraint if it is already present.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conrelid = 'public.locations'::regclass
+      AND conname = 'locations_id_sps_code_unique'
+  ) THEN
+    ALTER TABLE public.locations
+    ADD CONSTRAINT locations_id_sps_code_unique
+    UNIQUE (id, sps_code);
+  END IF;
+END;
+$$;
+
 CREATE TABLE public.villages (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 
-    sps_code TEXT GENERATED ALWAYS AS (
-        'VL-' ||
-        CASE
-            WHEN id < 1000 THEN LPAD(id::TEXT, 3, '0')
-            ELSE id::TEXT
-        END
-    ) STORED UNIQUE,
+  sps_code TEXT GENERATED ALWAYS AS (
+    'VL-' ||
+    CASE
+      WHEN id < 1000 THEN LPAD(id::TEXT, 3, '0')
+      ELSE id::TEXT
+    END
+  ) STORED UNIQUE,
 
-    name TEXT NOT NULL
-        CHECK (BTRIM(name) <> ''),
+  name TEXT NOT NULL
+    CHECK (BTRIM(name) <> ''),
 
-    census_code TEXT NOT NULL
-        CHECK (census_code ~ '^[0-9]+$'),
+  census_code TEXT NOT NULL
+    CHECK (census_code ~ '^[0-9]+$'),
 
-    panchayat_id BIGINT NOT NULL
-        REFERENCES public.panchayats(id),
+  panchayat_id BIGINT NOT NULL
+    REFERENCES public.panchayats(id),
 
-    location_id BIGINT NOT NULL
-        REFERENCES public.locations(id),
+  location_id BIGINT NOT NULL,
 
-    latitude NUMERIC(9, 6)
-        CHECK (latitude BETWEEN -90 AND 90),
+  location_sps_code TEXT NOT NULL
+    CHECK (location_sps_code ~ '^[0-9]{2}$'),
 
-    longitude NUMERIC(9, 6)
-        CHECK (longitude BETWEEN -180 AND 180),
+  latitude NUMERIC(9, 6)
+    CHECK (latitude BETWEEN -90 AND 90),
 
-    remark TEXT NOT NULL DEFAULT ''
+  longitude NUMERIC(9, 6)
+    CHECK (longitude BETWEEN -180 AND 180),
+
+  remark TEXT NOT NULL DEFAULT '',
+
+  CONSTRAINT villages_location_id_sps_code_fk
+    FOREIGN KEY (location_id, location_sps_code)
+    REFERENCES public.locations(id, sps_code)
+    ON UPDATE CASCADE
 );
 
 CREATE INDEX villages_location_idx
-    ON public.villages(location_id);
+ON public.villages(location_id);
 
 CREATE INDEX villages_panchayat_idx
-    ON public.villages(panchayat_id);
-
--- Prevent a saved Village from moving to another Location.
+ON public.villages(panchayat_id);
 
 CREATE FUNCTION public.prevent_village_location_change()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    IF NEW.location_id IS DISTINCT FROM OLD.location_id THEN
-        RAISE EXCEPTION
-            'A Village Location cannot be changed after saving.';
-    END IF;
+  IF NEW.location_id IS DISTINCT FROM OLD.location_id THEN
+    RAISE EXCEPTION
+      'A Village Location cannot be changed after saving.';
+  END IF;
 
-    RETURN NEW;
+  RETURN NEW;
 END;
 $$;
 

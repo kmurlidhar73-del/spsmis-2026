@@ -7,6 +7,7 @@ import DistrictMasterPage from './masters/district/DistrictMasterPage'
 import BlockMasterPage from './masters/block/BlockMasterPage'
 import SubDistrictMasterPage from './masters/subdistrict/SubDistrictMasterPage'
 import PanchayatMasterPage from './masters/panchayat/PanchayatMasterPage'
+import LocationMasterPage from './masters/location/LocationMasterPage'
 type Screen =
   | 'login'
   | 'admin'
@@ -16,6 +17,7 @@ type Screen =
   | 'block'
   | 'subdistrict'
   | 'panchayat'
+  | 'location-master'
   export default function App() {
   const [screen, setScreen] = useState<Screen>('login')
 
@@ -69,6 +71,7 @@ type Screen =
     onOpenBlockMaster={() => setScreen('block')}
     onOpenSubDistrictMaster={() => setScreen('subdistrict')}
     onOpenPanchayatMaster={() => setScreen('panchayat')}
+    onOpenLocationMaster={() => setScreen('location-master')}
   />
 )}
       {screen === 'location' && <LocationPage />}
@@ -77,6 +80,7 @@ type Screen =
       {screen === 'block' && <BlockMasterPage />}
       {screen === 'subdistrict' && <SubDistrictMasterPage />}
       {screen === 'panchayat' && <PanchayatMasterPage />}
+      {screen === 'location-master' && <LocationMasterPage />}
     </>
   )
 }

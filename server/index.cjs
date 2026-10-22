@@ -18,6 +18,7 @@ app.use(express.json({ limit: '20kb' }))
 app.use('/api/blocks', require('./blocks.cjs')(pool))
 app.use('/api/subdistricts', require('./subdistricts.cjs')(pool))
 app.use('/api/panchayats', require('./panchayats.cjs')(pool))
+app.use('/api/locations', require('./locations.cjs')(pool))
 function validateState(body) {
   const name =
     typeof body?.name === 'string' ? body.name.trim() : ''

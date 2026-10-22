@@ -28,6 +28,7 @@ type AdminPageProps = {
   onOpenBlockMaster: () => void
   onOpenSubDistrictMaster: () => void
   onOpenPanchayatMaster: () => void
+  onOpenLocationMaster: () => void
 }
 export default function AdminPage({
   onOpenStateMaster,
@@ -35,6 +36,7 @@ export default function AdminPage({
   onOpenBlockMaster,
   onOpenSubDistrictMaster,
   onOpenPanchayatMaster,
+  onOpenLocationMaster,
 }: AdminPageProps) {
   const [message, setMessage] = useState('')
 
@@ -151,6 +153,8 @@ export default function AdminPage({
                     onOpenSubDistrictMaster()
                   } else if (master === 'Panchayat Master') {
                     onOpenPanchayatMaster()
+                  } else if (master === 'Location Master') {
+                    onOpenLocationMaster()
                   } else {
                     setMessage(
                       `${master} selected. The master form is not connected yet.`

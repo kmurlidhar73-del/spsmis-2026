@@ -26,11 +26,13 @@ type AdminPageProps = {
   onOpenStateMaster: () => void
   onOpenDistrictMaster: () => void
   onOpenBlockMaster: () => void
+  onOpenSubDistrictMaster: () => void
 }
 export default function AdminPage({
   onOpenStateMaster,
   onOpenDistrictMaster,
   onOpenBlockMaster,
+  onOpenSubDistrictMaster,
 }: AdminPageProps) {
   const [message, setMessage] = useState('')
 
@@ -143,6 +145,8 @@ export default function AdminPage({
                     onOpenDistrictMaster()
                   } else if (master === 'Block Master') {
                     onOpenBlockMaster()
+                  } else if (master === 'Sub-District Master') {
+                    onOpenSubDistrictMaster()
                   } else {
                     setMessage(
                       `${master} selected. The master form is not connected yet.`

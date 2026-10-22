@@ -16,6 +16,7 @@ const pool = new Pool({
 app.disable('x-powered-by')
 app.use(express.json({ limit: '20kb' }))
 app.use('/api/blocks', require('./blocks.cjs')(pool))
+app.use('/api/subdistricts', require('./subdistricts.cjs')(pool))
 function validateState(body) {
   const name =
     typeof body?.name === 'string' ? body.name.trim() : ''

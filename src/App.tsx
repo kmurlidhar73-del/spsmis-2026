@@ -5,7 +5,15 @@ import LocationPage from './location/LocationPage'
 import StateMasterPage from './masters/state/StateMasterPage'
 import DistrictMasterPage from './masters/district/DistrictMasterPage'
 import BlockMasterPage from './masters/block/BlockMasterPage'
-type Screen = 'login' | 'admin' | 'location' | 'state' | 'district' | 'block'
+import SubDistrictMasterPage from './masters/subdistrict/SubDistrictMasterPage'
+type Screen =
+  | 'login'
+  | 'admin'
+  | 'location'
+  | 'state'
+  | 'district'
+  | 'block'
+  | 'subdistrict'
 export default function App() {
   const [screen, setScreen] = useState<Screen>('login')
 
@@ -57,12 +65,14 @@ export default function App() {
      onOpenStateMaster={() => setScreen('state')}
     onOpenDistrictMaster={() => setScreen('district')}
     onOpenBlockMaster={() => setScreen('block')}
+    onOpenSubDistrictMaster={() => setScreen('subdistrict')}
   />
 )}
       {screen === 'location' && <LocationPage />}
       {screen === 'state' && <StateMasterPage />}
       {screen === 'district' && <DistrictMasterPage />}
       {screen === 'block' && <BlockMasterPage />}
+      {screen === 'subdistrict' && <SubDistrictMasterPage />}
     </>
   )
 }

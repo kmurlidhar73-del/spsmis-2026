@@ -1,6 +1,5 @@
 BEGIN;
 
--- Keep the existing constraint if it is already present.
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -10,11 +9,27 @@ BEGIN
       AND conname = 'locations_id_sps_code_unique'
   ) THEN
     ALTER TABLE public.locations
-    ADD CONSTRAINT locations_id_sps_code_unique
-    UNIQUE (id, sps_code);
+      ADD CONSTRAINT locations_id_sps_code_unique
+      UNIQUE (id, sps_code);
   END IF;
 END;
 $$;
+
+ALTER TABLE public.panchayats
+  ADD COLUMN location_id BIGINT NOT NULL,
+  ADD COLUMN location_sps_code TEXT NOT NULL
+    CHECK (location_sps_code ~ '^[0-9]{2}$'),
+
+  ADD CONSTRAINT panchayats_location_fk
+    FOREIGN KEY (location_id, location_sps_code)
+    REFERENCES public.locations(id, sps_code)
+    ON UPDATE CASCADE,
+
+  ADD CONSTRAINT panchayats_id_location_unique
+    UNIQUE (id, location_id, location_sps_code);
+
+CREATE INDEX panchayats_location_idx
+ON public.panchayats(location_id);
 
 CREATE TABLE public.villages (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -33,8 +48,7 @@ CREATE TABLE public.villages (
   census_code TEXT NOT NULL
     CHECK (census_code ~ '^[0-9]+$'),
 
-  panchayat_id BIGINT NOT NULL
-    REFERENCES public.panchayats(id),
+  panchayat_id BIGINT NOT NULL,
 
   location_id BIGINT NOT NULL,
 
@@ -49,9 +63,22 @@ CREATE TABLE public.villages (
 
   remark TEXT NOT NULL DEFAULT '',
 
-  CONSTRAINT villages_location_id_sps_code_fk
+  CONSTRAINT villages_location_fk
     FOREIGN KEY (location_id, location_sps_code)
     REFERENCES public.locations(id, sps_code)
+    ON UPDATE CASCADE,
+
+  CONSTRAINT villages_panchayat_location_fk
+    FOREIGN KEY (
+      panchayat_id,
+      location_id,
+      location_sps_code
+    )
+    REFERENCES public.panchayats (
+      id,
+      location_id,
+      location_sps_code
+    )
     ON UPDATE CASCADE
 );
 
@@ -61,7 +88,7 @@ ON public.villages(location_id);
 CREATE INDEX villages_panchayat_idx
 ON public.villages(panchayat_id);
 
-CREATE FUNCTION public.prevent_village_location_change()
+CREATE OR REPLACE FUNCTION public.prevent_village_location_change()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$

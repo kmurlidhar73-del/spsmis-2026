@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import VillageMasterPage from '../masters/village/VillageMasterPage'
-
+import PanchayatMasterPage from '../masters/panchayat/PanchayatMasterPage'
 type Location = {
   id: string
   spsCode: string
@@ -23,7 +23,8 @@ export default function LocationPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  const [showVillageMaster, setShowVillageMaster] = useState(false)
+    const [activeMaster, setActiveMaster] =
+    useState<'village' | 'panchayat' | null>(null)
 
   const selectedLocation = locations.find(
     (location) => location.id === locationId
@@ -109,7 +110,7 @@ export default function LocationPage() {
           disabled={loading || Boolean(error)}
           onChange={(event) => {
             setLocationId(event.target.value)
-            setShowVillageMaster(false)
+            setActiveMaster(null)
             setTab('programs')
             setMessage('')
           }}
@@ -222,23 +223,47 @@ export default function LocationPage() {
               </section>
             )}
 
-            {tab === 'masters' && (
-              <section aria-labelledby="location-masters-heading">
+                {tab === 'masters' && (
+                <section aria-labelledby="location-masters-heading">
                 <h2 id="location-masters-heading">Location masters</h2>
 
                 <p>
-                  Manage villages belonging to {selectedLocation.name}.
+                  Manage Panchayats and villages belonging to{' '}
+                  {selectedLocation.name}.
                 </p>
 
-                <button
-                  type="button"
-                  style={cardStyle}
-                  onClick={() => setShowVillageMaster(true)}
-                >
-                  <strong>Village Master →</strong>
-                </button>
+                <div style={gridStyle}>
+                  <button
+                    type="button"
+                    style={cardStyle}
+                    aria-pressed={activeMaster === 'panchayat'}
+                    onClick={() => setActiveMaster('panchayat')}
+                  >
+                    <strong>Panchayat Master →</strong>
+                  </button>
 
-                {showVillageMaster && (
+                  <button
+                    type="button"
+                    style={cardStyle}
+                    aria-pressed={activeMaster === 'village'}
+                    onClick={() => setActiveMaster('village')}
+                  >
+                    <strong>Village Master →</strong>
+                  </button>
+                </div>
+
+                {activeMaster === 'panchayat' && (
+                  <div style={{ marginTop: '24px' }}>
+                    <PanchayatMasterPage
+                      key={selectedLocation.id}
+                      locationId={selectedLocation.id}
+                      locationName={selectedLocation.name}
+                      locationSpsCode={selectedLocation.spsCode}
+                    />
+                  </div>
+                )}
+
+                {activeMaster === 'village' && (
                   <div style={{ marginTop: '24px' }}>
                     <VillageMasterPage
                       key={selectedLocation.id}
@@ -248,9 +273,8 @@ export default function LocationPage() {
                     />
                   </div>
                 )}
-              </section>
+          </section>
             )}
-
             <p role="status" style={{ marginTop: '24px' }}>
               {message}
             </p>

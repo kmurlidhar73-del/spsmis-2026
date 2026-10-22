@@ -14,7 +14,6 @@ const masters = [
   'District Master',
   'Sub-District Master',
   'Block Master',
-  'Panchayat Master',
   'Village Master',
   'Location Master',
   'Household & Participant Master',
@@ -27,7 +26,6 @@ type AdminPageProps = {
   onOpenDistrictMaster: () => void
   onOpenBlockMaster: () => void
   onOpenSubDistrictMaster: () => void
-  onOpenPanchayatMaster: () => void
   onOpenLocationMaster: () => void
   onOpenBankMaster: () => void
 }
@@ -36,7 +34,6 @@ export default function AdminPage({
   onOpenDistrictMaster,
   onOpenBlockMaster,
   onOpenSubDistrictMaster,
-  onOpenPanchayatMaster,
   onOpenLocationMaster,
   onOpenBankMaster,
 }: AdminPageProps) {
@@ -153,8 +150,6 @@ export default function AdminPage({
                     onOpenBlockMaster()
                   } else if (master === 'Sub-District Master') {
                     onOpenSubDistrictMaster()
-                  } else if (master === 'Panchayat Master') {
-                    onOpenPanchayatMaster()
                   } else if (master === 'Location Master') {
                     onOpenLocationMaster()
                   } else if (master === 'Bank Master') {

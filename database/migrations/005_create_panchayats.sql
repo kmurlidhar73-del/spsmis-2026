@@ -3,14 +3,29 @@ BEGIN;
 -- These keys allow the database to check that
 -- Block and Sub-District belong to the same District.
 
-ALTER TABLE public.blocks
-    ADD CONSTRAINT blocks_id_district_unique
-    UNIQUE (id, district_id);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.blocks'::regclass
+      AND conname = 'blocks_id_district_unique'
+  ) THEN
+    ALTER TABLE public.blocks
+      ADD CONSTRAINT blocks_id_district_unique
+      UNIQUE (id, district_id);
+  END IF;
 
-ALTER TABLE public.subdistricts
-    ADD CONSTRAINT subdistricts_id_district_unique
-    UNIQUE (id, district_id);
-
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.subdistricts'::regclass
+      AND conname = 'subdistricts_id_district_unique'
+  ) THEN
+    ALTER TABLE public.subdistricts
+      ADD CONSTRAINT subdistricts_id_district_unique
+      UNIQUE (id, district_id);
+  END IF;
+END;
+$$;
 CREATE TABLE public.panchayats (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 

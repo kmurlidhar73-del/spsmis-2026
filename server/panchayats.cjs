@@ -1,12 +1,13 @@
 const express = require('express')
 
 module.exports = function createPanchayatRouter(pool) {
-  const router = express.Router()
+  const router = express.Router({ mergeParams: true })
   const maxId = 9223372036854775807n
 
   function validId(value) {
     return (
       typeof value === 'string' &&
+      value.length <= 19 &&
       /^[1-9]\d*$/.test(value) &&
       BigInt(value) <= maxId
     )
@@ -27,14 +28,10 @@ module.exports = function createPanchayatRouter(pool) {
     const remark =
       typeof body?.remark === 'string' ? body.remark.trim() : ''
 
-    if (!name || !blockId || !subdistrictId) {
+    if (!name || !validId(blockId) || !validId(subdistrictId)) {
       return {
         error: 'Enter Panchayat Name and select Block and Sub-District.',
       }
-    }
-
-    if (!validId(blockId) || !validId(subdistrictId)) {
-      return { error: 'Select a valid Block and Sub-District.' }
     }
 
     return { name, blockId, subdistrictId, remark }
@@ -57,7 +54,7 @@ module.exports = function createPanchayatRouter(pool) {
     if (error.code === '23503') {
       return res.status(400).json({
         message:
-          'The selected Block and Sub-District must exist and belong to the same District.',
+          'Check that the Location exists and the selected Block and Sub-District belong to the same District.',
       })
     }
 
@@ -75,31 +72,62 @@ module.exports = function createPanchayatRouter(pool) {
     district_id::text AS "districtId",
     block_id::text AS "blockId",
     subdistrict_id::text AS "subdistrictId",
+    location_id::text AS "locationId",
+    location_sps_code AS "locationSpsCode",
     remark
   `
 
-  router.get('/', async (_req, res) => {
+  router.use(async (req, res, next) => {
+    if (!validId(req.params.locationId)) {
+      return res.status(400).json({
+        message: 'Invalid Location.',
+      })
+    }
+
     try {
-      const result = await pool.query(`
-        SELECT
-          p.id::text AS id,
-          p.sps_code AS "spsCode",
-          p.name,
-          p.district_id::text AS "districtId",
-          p.block_id::text AS "blockId",
-          p.subdistrict_id::text AS "subdistrictId",
-          p.remark,
-          b.name AS "blockName",
-          sd.name AS "subdistrictName",
-          d.name AS "districtName",
-          s.name AS "stateName"
-        FROM public.panchayats p
-        JOIN public.blocks b ON b.id = p.block_id
-        JOIN public.subdistricts sd ON sd.id = p.subdistrict_id
-        JOIN public.districts d ON d.id = p.district_id
-        JOIN public.states s ON s.id = d.state_id
-        ORDER BY s.name, d.name, p.name
-      `)
+      const result = await pool.query(
+        'SELECT id FROM public.locations WHERE id = $1',
+        [req.params.locationId]
+      )
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({
+          message: 'Location not found.',
+        })
+      }
+
+      next()
+    } catch (error) {
+      handleError(error, res)
+    }
+  })
+
+  router.get('/', async (req, res) => {
+    try {
+      const result = await pool.query(
+        `SELECT
+           p.id::text AS id,
+           p.sps_code AS "spsCode",
+           p.name,
+           p.district_id::text AS "districtId",
+           p.block_id::text AS "blockId",
+           p.subdistrict_id::text AS "subdistrictId",
+           p.location_id::text AS "locationId",
+           p.location_sps_code AS "locationSpsCode",
+           p.remark,
+           b.name AS "blockName",
+           sd.name AS "subdistrictName",
+           d.name AS "districtName",
+           s.name AS "stateName"
+         FROM public.panchayats p
+         JOIN public.blocks b ON b.id = p.block_id
+         JOIN public.subdistricts sd ON sd.id = p.subdistrict_id
+         JOIN public.districts d ON d.id = p.district_id
+         JOIN public.states s ON s.id = d.state_id
+         WHERE p.location_id = $1
+         ORDER BY p.name, p.id`,
+        [req.params.locationId]
+      )
 
       res.json(result.rows)
     } catch (error) {
@@ -129,8 +157,11 @@ module.exports = function createPanchayatRouter(pool) {
 
       const result = await pool.query(
         `INSERT INTO public.panchayats
-           (name, district_id, block_id, subdistrict_id, remark)
-         VALUES ($1, $2, $3, $4, $5)
+           (name, district_id, block_id, subdistrict_id,
+            remark, location_id, location_sps_code)
+         SELECT $1, $2, $3, $4, $5, l.id, l.sps_code
+         FROM public.locations l
+         WHERE l.id = $6
          RETURNING ${columns}`,
         [
           values.name,
@@ -138,8 +169,15 @@ module.exports = function createPanchayatRouter(pool) {
           values.blockId,
           values.subdistrictId,
           values.remark,
+          req.params.locationId,
         ]
       )
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({
+          message: 'Location not found.',
+        })
+      }
 
       res.status(201).json(result.rows[0])
     } catch (error) {
@@ -180,7 +218,7 @@ module.exports = function createPanchayatRouter(pool) {
              block_id = $3,
              subdistrict_id = $4,
              remark = $5
-         WHERE id = $6
+         WHERE id = $6 AND location_id = $7
          RETURNING ${columns}`,
         [
           values.name,
@@ -189,12 +227,13 @@ module.exports = function createPanchayatRouter(pool) {
           values.subdistrictId,
           values.remark,
           req.params.id,
+          req.params.locationId,
         ]
       )
 
       if (result.rows.length === 0) {
         return res.status(404).json({
-          message: 'Panchayat record not found.',
+          message: 'Panchayat not found in this Location.',
         })
       }
 

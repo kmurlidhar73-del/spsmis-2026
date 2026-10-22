@@ -83,7 +83,10 @@ export default function VillageMasterPage({
         const [villageData, panchayatData] = await Promise.all([
           fetch(endpoint, { signal: controller.signal })
             .then(readResponse),
-          fetch('/api/panchayats', { signal: controller.signal })
+            fetch(
+            `/api/locations/${encodeURIComponent(locationId)}/panchayats`,
+            { signal: controller.signal }
+          )
             .then(readResponse),
         ])
 

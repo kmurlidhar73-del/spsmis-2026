@@ -37,7 +37,19 @@ async function readResponse(response: Response) {
   return response.json()
 }
 
-export default function PanchayatMasterPage() {
+type PanchayatMasterPageProps = {
+  locationId: string
+  locationName: string
+  locationSpsCode: string
+}
+
+export default function PanchayatMasterPage({
+  locationId,
+  locationName,
+  locationSpsCode,
+}: PanchayatMasterPageProps) {
+  const endpoint =
+    `/api/locations/${encodeURIComponent(locationId)}/panchayats`
   const [blocks, setBlocks] = useState<BlockRecord[]>([])
   const [subdistricts, setSubdistricts] = useState<SubDistrictRecord[]>([])
   const [records, setRecords] = useState<PanchayatRecord[]>([])
@@ -76,7 +88,7 @@ export default function PanchayatMasterPage() {
         const responses = await Promise.all([
           fetch('/api/blocks', { signal: controller.signal }),
           fetch('/api/subdistricts', { signal: controller.signal }),
-          fetch('/api/panchayats', { signal: controller.signal }),
+          fetch(endpoint, { signal: controller.signal }),
         ])
 
         const [blockData, subdistrictData, panchayatData] =
@@ -105,7 +117,7 @@ export default function PanchayatMasterPage() {
 
     void loadData()
     return () => controller.abort()
-  }, [reloadKey])
+    }, [reloadKey, endpoint])
 
   function clearForm() {
     setEditing(null)
@@ -128,7 +140,9 @@ export default function PanchayatMasterPage() {
 
     try {
       const response = await fetch(
-        editing ? `/api/panchayats/${editing.id}` : '/api/panchayats',
+                editing
+          ? `${endpoint}/${encodeURIComponent(editing.id)}`
+          : endpoint,
         {
           method: editing ? 'PUT' : 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -198,8 +212,12 @@ export default function PanchayatMasterPage() {
       fontFamily: 'Arial, sans-serif',
     }}>
       <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
-        <p>SPS MIS / Administration / Shared Masters</p>
+        <p>SPS MIS / Location / Masters</p>
         <h1>Panchayat Master</h1>
+        <p>
+          Location: <strong>{locationName}</strong>
+          {' | '}Location SPS Code: <strong>{locationSpsCode}</strong>
+        </p>
 
         <section style={panelStyle}>
           <h2 style={{ marginTop: 0 }}>

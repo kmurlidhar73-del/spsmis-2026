@@ -41,6 +41,8 @@ const emptyHousehold = {
 function newMember(key: number) {
   return {
     key,
+    id: '',
+    spsCode: '',
     name: '',
     fatherHusbandName: '',
     gender: '',
@@ -57,8 +59,23 @@ function newMember(key: number) {
 }
 
 type Member = ReturnType<typeof newMember>
-type MemberField = Exclude<keyof Member, 'key'>
+type MemberField = Exclude<keyof Member, 'key' | 'id' | 'spsCode'>
+type SavedMember = {
+  [K in Exclude<keyof Member, 'key'>]: string | null
+}
 
+type HouseholdDetails = {
+  id: string
+  spsCode: string
+  name: string
+  fatherHusbandName: string
+  category: string
+  villageId: string
+  familySssmId: string | null
+  jobCardNumber: string | null
+  remark: string
+  members: SavedMember[]
+}
 const memberTextFields: {
   key: MemberField
   label: string
@@ -105,6 +122,9 @@ export default function HouseholdMasterPage({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [editingId, setEditingId] = useState('')
+  const [editingCode, setEditingCode] = useState('')
+  const [opening, setOpening] = useState(false)
   const nextKey = useRef(2)
 
   const endpoint =
@@ -173,23 +193,84 @@ export default function HouseholdMasterPage({
   function clearForm() {
     setForm(emptyHousehold)
     setMembers([newMember(nextKey.current++)])
+    setEditingId('')
+    setEditingCode('')
   }
+  async function openHousehold(id: string) {
+    setOpening(true)
+    setError('')
+    setMessage('')
 
+    try {
+      const response = await fetch(
+        `${endpoint}/${encodeURIComponent(id)}`
+      )
+
+      const data: HouseholdDetails = await readResponse(response)
+
+      setForm({
+        name: data.name,
+        fatherHusbandName: data.fatherHusbandName,
+        category: data.category,
+        villageId: data.villageId,
+        familySssmId: data.familySssmId ?? '',
+        jobCardNumber: data.jobCardNumber ?? '',
+        remark: data.remark,
+      })
+
+      setMembers(
+        data.members.map((member) => ({
+          key: nextKey.current++,
+          id: member.id ?? '',
+          spsCode: member.spsCode ?? '',
+          name: member.name ?? '',
+          fatherHusbandName: member.fatherHusbandName ?? '',
+          gender: member.gender ?? '',
+          physicallyChallenged: member.physicallyChallenged ?? '',
+          memberSssmId: member.memberSssmId ?? '',
+          jobCardMemberId: member.jobCardMemberId ?? '',
+          voterId: member.voterId ?? '',
+          mobileNumber: member.mobileNumber ?? '',
+          accountHolderName: member.accountHolderName ?? '',
+          accountNumber: member.accountNumber ?? '',
+          bankId: member.bankId ?? '',
+          bankRemark: member.bankRemark ?? '',
+        }))
+      )
+
+      setEditingId(data.id)
+      setEditingCode(data.spsCode)
+      setMessage(`Opened Household ${data.spsCode} for viewing and editing.`)
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to open Household.'
+      )
+    } finally {
+      setOpening(false)
+    }
+  }
   async function saveHousehold(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saving || loading || loadFailed) return
+    if (saving || opening || loading || loadFailed) return
 
     setSaving(true)
     setError('')
     setMessage('')
 
     try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
+      const response = await fetch(
+        editingId
+          ? `${endpoint}/${encodeURIComponent(editingId)}`
+          : endpoint,
+        {
+        method: editingId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...form,
           members: members.map((member) => ({
+            id: member.id || undefined,
             name: member.name,
             fatherHusbandName: member.fatherHusbandName,
             gender: member.gender,
@@ -219,8 +300,11 @@ export default function HouseholdMasterPage({
         memberCount: saved.members.length,
       }
 
-      setRecords((current) =>
-        [...current, record].sort((a, b) => a.name.localeCompare(b.name))
+             setRecords((current) =>
+        [
+          ...current.filter((item) => item.id !== record.id),
+          record,
+        ].sort((a, b) => a.name.localeCompare(b.name))
       )
 
       clearForm()
@@ -267,7 +351,10 @@ export default function HouseholdMasterPage({
 
       <form onSubmit={saveHousehold}>
         <fieldset
-          disabled={loading || loadFailed || saving || villages.length === 0}
+                    disabled={
+            loading || loadFailed || saving || opening ||
+            villages.length === 0
+          }
           style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
         >
           <div style={panelStyle}>
@@ -278,7 +365,7 @@ export default function HouseholdMasterPage({
                 SPS Household Code
                 <input
                   readOnly
-                  value="Generated on save — 7 digits"
+                                    value={editingCode || 'Generated on save — 7 digits'}
                   style={fieldStyle}
                 />
               </label>
@@ -388,7 +475,10 @@ export default function HouseholdMasterPage({
             return (
               <div key={member.key} style={panelStyle}>
                 <h3>Member {index + 1}</h3>
-                <p>SPS Member Code: generated on save — 9 digits.</p>
+                           <p>
+                  SPS Member Code:{' '}
+                  {member.spsCode || 'Generated on save — 9 digits'}
+                </p>
 
                 <div style={gridStyle}>
                   {memberTextFields.map((field) => (
@@ -541,7 +631,7 @@ export default function HouseholdMasterPage({
                   />
                 </label>
 
-                {members.length > 1 && (
+               {!member.id && members.length > 1 && (
                   <button
                     type="button"
                     style={buttonStyle}
@@ -574,7 +664,11 @@ export default function HouseholdMasterPage({
             </button>
 
             <button type="submit" style={buttonStyle}>
-              {saving ? 'Saving...' : 'Save Household & Members'}
+                            {saving
+                ? 'Saving...'
+                : editingId
+                  ? 'Save Changes'
+                  : 'Save Household & Members'}
             </button>
 
             <button
@@ -586,7 +680,7 @@ export default function HouseholdMasterPage({
                 setMessage('')
               }}
             >
-              Clear
+           {editingId ? 'Cancel Edit' : 'Clear'}
             </button>
           </div>
         </fieldset>
@@ -603,7 +697,10 @@ export default function HouseholdMasterPage({
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr>
-                {['Household Code', 'Name', 'Category', 'Village', 'Members']
+                                {[
+                  'Household Code', 'Name', 'Category',
+                  'Village', 'Members', 'Action',
+                ]
                   .map((heading) => (
                     <th key={heading} style={cellStyle}>{heading}</th>
                   ))}
@@ -617,6 +714,16 @@ export default function HouseholdMasterPage({
                   <td style={cellStyle}>{record.category}</td>
                   <td style={cellStyle}>{record.villageName}</td>
                   <td style={cellStyle}>{record.memberCount}</td>
+                                    <td style={cellStyle}>
+                    <button
+                      type="button"
+                      style={buttonStyle}
+                      disabled={saving || opening}
+                      onClick={() => void openHousehold(record.id)}
+                    >
+                      View Members / Edit
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>

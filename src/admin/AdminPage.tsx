@@ -14,7 +14,6 @@ const masters = [
   'District Master',
   'Sub-District Master',
   'Block Master',
-  'Village Master',
   'Location Master',
   'Household & Participant Master',
   'Bank Master',

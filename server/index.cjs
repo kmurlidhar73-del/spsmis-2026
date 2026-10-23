@@ -298,7 +298,10 @@ app.use((error, _req, res, _next) => {
     message: 'Unable to complete the request.',
   })
 })
-
+app.use(
+  '/api/locations/:locationId/households',
+  require('./households.cjs')(pool)
+)
 async function start() {
   try {
     await pool.query('SELECT 1')

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import VillageMasterPage from '../masters/village/VillageMasterPage'
 import PanchayatMasterPage from '../masters/panchayat/PanchayatMasterPage'
+import HouseholdMasterPage from '../masters/household/HouseholdMasterPage'
 type Location = {
   id: string
   spsCode: string
@@ -23,9 +24,8 @@ export default function LocationPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-    const [activeMaster, setActiveMaster] =
-    useState<'village' | 'panchayat' | null>(null)
-
+  const [activeMaster, setActiveMaster] =
+  useState<'village' | 'panchayat' | 'household' | null>(null)
   const selectedLocation = locations.find(
     (location) => location.id === locationId
   )
@@ -250,8 +250,25 @@ export default function LocationPage() {
                   >
                     <strong>Village Master →</strong>
                   </button>
+                  <button
+                    type="button"
+                    style={cardStyle}
+                    aria-pressed={activeMaster === 'household'}
+                    onClick={() => setActiveMaster('household')}
+                  >
+                    <strong>Household & Member Master →</strong>
+                  </button>
                 </div>
-
+                {activeMaster === 'household' && (
+                  <div style={{ marginTop: '24px' }}>
+                    <HouseholdMasterPage
+                      key={selectedLocation.id}
+                      locationId={selectedLocation.id}
+                      locationName={selectedLocation.name}
+                      locationSpsCode={selectedLocation.spsCode}
+                    />
+                  </div>
+                )}
                 {activeMaster === 'panchayat' && (
                   <div style={{ marginTop: '24px' }}>
                     <PanchayatMasterPage

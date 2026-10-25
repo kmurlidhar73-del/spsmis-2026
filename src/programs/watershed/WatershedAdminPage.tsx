@@ -1,8 +1,11 @@
 import { useState } from 'react'
+import type { CSSProperties } from 'react'
 import StructureCategoryMasterPage from './masters/StructureCategoryMasterPage'
+import StructureMasterPage from './masters/StructureMasterPage'
 
 export default function WatershedAdminPage() {
-  const [showCategories, setShowCategories] = useState(false)
+  const [activeMaster, setActiveMaster] =
+    useState<'category' | 'structure' | null>(null)
 
   return (
     <main
@@ -27,35 +30,68 @@ export default function WatershedAdminPage() {
 
         <h2>Masters</h2>
 
-        <button
-          type="button"
-          aria-expanded={showCategories}
-          onClick={() => setShowCategories((current) => !current)}
+        <div
           style={{
-            padding: '20px',
-            background: '#FFFFFF',
-            color: '#173A32',
-            border: '1px solid #B8D3C2',
-            borderRadius: '10px',
-            textAlign: 'left',
-            cursor: 'pointer',
-            fontFamily: 'inherit',
-            fontSize: '16px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '16px',
           }}
         >
-          <strong>
-            {showCategories
-              ? 'Close Structure Category Master'
-              : 'Open Structure Category Master →'}
-          </strong>
-        </button>
+          <button
+            type="button"
+            aria-pressed={activeMaster === 'category'}
+            onClick={() => setActiveMaster('category')}
+            style={buttonStyle}
+          >
+            <strong>Structure Category Master →</strong>
+          </button>
 
-        {showCategories && (
+          <button
+            type="button"
+            aria-pressed={activeMaster === 'structure'}
+            onClick={() => setActiveMaster('structure')}
+            style={buttonStyle}
+          >
+            <strong>Structure Master →</strong>
+          </button>
+        </div>
+
+        {activeMaster !== null && (
+          <div style={{ marginTop: '24px' }}>
+            <button
+              type="button"
+              onClick={() => setActiveMaster(null)}
+              style={buttonStyle}
+            >
+              Close Master
+            </button>
+          </div>
+        )}
+
+        {activeMaster === 'category' && (
           <div style={{ marginTop: '24px' }}>
             <StructureCategoryMasterPage />
+          </div>
+        )}
+
+        {activeMaster === 'structure' && (
+          <div style={{ marginTop: '24px' }}>
+            <StructureMasterPage />
           </div>
         )}
       </div>
     </main>
   )
+}
+
+const buttonStyle: CSSProperties = {
+  padding: '20px',
+  background: '#FFFFFF',
+  color: '#173A32',
+  border: '1px solid #B8D3C2',
+  borderRadius: '10px',
+  textAlign: 'left',
+  cursor: 'pointer',
+  fontFamily: 'inherit',
+  fontSize: '16px',
 }

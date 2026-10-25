@@ -34,6 +34,10 @@ app.use(
   '/api/watershed/structure-categories',
   require('./programs/watershed/structure-categories.cjs')(pool)
 )
+app.use(
+  '/api/watershed/structures',
+  require('./programs/watershed/structures.cjs')(pool)
+)
 function validateState(body) {
   const name =
     typeof body?.name === 'string' ? body.name.trim() : ''

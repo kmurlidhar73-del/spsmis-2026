@@ -9,6 +9,7 @@ import SubDistrictMasterPage from './masters/subdistrict/SubDistrictMasterPage'
 import LocationMasterPage from './masters/location/LocationMasterPage'
 import BankMasterPage from './masters/bank/BankMasterPage'
 import FunderMasterPage from './masters/funder/FunderMasterPage'
+import WatershedAdminPage from './programs/watershed/WatershedAdminPage'
 type Screen =
   | 'login'
   | 'admin'
@@ -20,6 +21,7 @@ type Screen =
   | 'subdistrict'
   | 'location-master'
   | 'funder'
+  | 'watershed-admin'
   export default function App() {
   const [screen, setScreen] = useState<Screen>('login')
 
@@ -75,6 +77,7 @@ type Screen =
     onOpenLocationMaster={() => setScreen('location-master')}
     onOpenBankMaster={() => setScreen('bank')}
     onOpenFunderMaster={() => setScreen('funder')}
+    onOpenWatershed={() => setScreen('watershed-admin')}
   />
 )}
       {screen === 'location' && <LocationPage />}
@@ -85,6 +88,7 @@ type Screen =
       {screen === 'location-master' && <LocationMasterPage />}
       {screen === 'bank' && <BankMasterPage />}
       {screen === 'funder' && <FunderMasterPage />}
+      {screen === 'watershed-admin' && <WatershedAdminPage />}
     </>
   )
 }

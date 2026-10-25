@@ -29,6 +29,7 @@ type AdminPageProps = {
   onOpenLocationMaster: () => void
   onOpenBankMaster: () => void
   onOpenFunderMaster: () => void
+  onOpenWatershed: () => void
 }
 export default function AdminPage({
   onOpenStateMaster,
@@ -38,6 +39,7 @@ export default function AdminPage({
   onOpenLocationMaster,
   onOpenBankMaster,
   onOpenFunderMaster,
+  onOpenWatershed,
 }: AdminPageProps) {
   const [message, setMessage] = useState('')
 
@@ -103,14 +105,18 @@ export default function AdminPage({
                 key={program}
                 type="button"
                 style={cardStyle}
-                onClick={() => setMessage(
-                  program === 'Watershed'
-                    ? 'Watershed selected. Its modules will be connected next.'
-                    : `${program}: program name and scope to be confirmed.`
-                )}
-              >
-                <strong style={{ fontSize: '18px' }}>
-                  {program}
+                onClick={() => {
+  if (program === 'Watershed') {
+    onOpenWatershed()
+  } else {
+    setMessage(
+      `${program}: program name and scope to be confirmed.`
+    )
+  }
+}}
+      >
+      <strong style={{ fontSize: '18px' }}>
+       {program}
                 </strong>
                 <span style={{
                   display: 'block',

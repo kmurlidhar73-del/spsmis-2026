@@ -8,6 +8,7 @@ import BlockMasterPage from './masters/block/BlockMasterPage'
 import SubDistrictMasterPage from './masters/subdistrict/SubDistrictMasterPage'
 import LocationMasterPage from './masters/location/LocationMasterPage'
 import BankMasterPage from './masters/bank/BankMasterPage'
+import FunderMasterPage from './masters/funder/FunderMasterPage'
 type Screen =
   | 'login'
   | 'admin'
@@ -18,6 +19,7 @@ type Screen =
   | 'block'
   | 'subdistrict'
   | 'location-master'
+  | 'funder'
   export default function App() {
   const [screen, setScreen] = useState<Screen>('login')
 
@@ -72,6 +74,7 @@ type Screen =
     onOpenSubDistrictMaster={() => setScreen('subdistrict')}
     onOpenLocationMaster={() => setScreen('location-master')}
     onOpenBankMaster={() => setScreen('bank')}
+    onOpenFunderMaster={() => setScreen('funder')}
   />
 )}
       {screen === 'location' && <LocationPage />}
@@ -81,7 +84,7 @@ type Screen =
       {screen === 'subdistrict' && <SubDistrictMasterPage />}
       {screen === 'location-master' && <LocationMasterPage />}
       {screen === 'bank' && <BankMasterPage />}
-      
+      {screen === 'funder' && <FunderMasterPage />}
     </>
   )
 }

@@ -18,6 +18,7 @@ const masters = [
   'Household & Participant Master',
   'Bank Master',
   'Program Master',
+  'Funder Master',
 ]
 
 type AdminPageProps = {
@@ -27,6 +28,7 @@ type AdminPageProps = {
   onOpenSubDistrictMaster: () => void
   onOpenLocationMaster: () => void
   onOpenBankMaster: () => void
+  onOpenFunderMaster: () => void
 }
 export default function AdminPage({
   onOpenStateMaster,
@@ -35,6 +37,7 @@ export default function AdminPage({
   onOpenSubDistrictMaster,
   onOpenLocationMaster,
   onOpenBankMaster,
+  onOpenFunderMaster,
 }: AdminPageProps) {
   const [message, setMessage] = useState('')
 
@@ -153,6 +156,8 @@ export default function AdminPage({
                     onOpenLocationMaster()
                   } else if (master === 'Bank Master') {
                     onOpenBankMaster()
+                  } else if (master === 'Funder Master') {
+                    onOpenFunderMaster()
                   } else {
                     setMessage(
                       `${master} selected. The master form is not connected yet.`

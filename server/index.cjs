@@ -17,6 +17,7 @@ app.disable('x-powered-by')
 app.use(express.json({ limit: '20kb' }))
 app.use('/api/blocks', require('./blocks.cjs')(pool))
 app.use('/api/banks', require('./banks.cjs')(pool))
+
 app.use('/api/subdistricts', require('./subdistricts.cjs')(pool))
 app.use(
   '/api/locations/:locationId/panchayats',
@@ -27,6 +28,7 @@ app.use(
   '/api/locations/:locationId/villages',
   require('./villages.cjs')(pool)
 )
+app.use('/api/funders', require('./funders.cjs')(pool))
 function validateState(body) {
   const name =
     typeof body?.name === 'string' ? body.name.trim() : ''

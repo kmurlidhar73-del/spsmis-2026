@@ -39,6 +39,11 @@ module.exports = function createLocationRouter(pool) {
     const blockId =
       typeof body?.blockId === 'string' ? body.blockId.trim() : ''
 
+    const registrationNumber =
+      typeof body?.registrationNumber === 'string'
+        ? body.registrationNumber.trim() || null
+        : null
+
     const remark =
       typeof body?.remark === 'string' ? body.remark.trim() : ''
 
@@ -65,7 +70,15 @@ module.exports = function createLocationRouter(pool) {
       return { error: 'Select a valid District and Block.' }
     }
 
-    return { spsCode, name, districtId, blockId, startDate, remark }
+    return {
+      spsCode,
+      name,
+      districtId,
+      blockId,
+      startDate,
+      registrationNumber,
+      remark,
+    }
   }
 
   function handleError(error, res) {
@@ -101,6 +114,7 @@ module.exports = function createLocationRouter(pool) {
     district_id::text AS "districtId",
     block_id::text AS "blockId",
     TO_CHAR(start_date, 'YYYY-MM-DD') AS "startDate",
+    registration_number AS "registrationNumber",
     remark
   `
 
@@ -114,6 +128,7 @@ module.exports = function createLocationRouter(pool) {
           l.district_id::text AS "districtId",
           l.block_id::text AS "blockId",
           TO_CHAR(l.start_date, 'YYYY-MM-DD') AS "startDate",
+          l.registration_number AS "registrationNumber",
           l.remark,
           b.name AS "blockName",
           d.name AS "districtName",
@@ -141,8 +156,9 @@ module.exports = function createLocationRouter(pool) {
     try {
       const result = await pool.query(
         `INSERT INTO public.locations
-           (sps_code, name, district_id, block_id, start_date, remark)
-         VALUES ($1, $2, $3, $4, $5, $6)
+           (sps_code, name, district_id, block_id, start_date,
+            registration_number, remark)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          RETURNING ${columns}`,
         [
           values.spsCode,
@@ -150,6 +166,7 @@ module.exports = function createLocationRouter(pool) {
           values.districtId,
           values.blockId,
           values.startDate,
+          values.registrationNumber,
           values.remark,
         ]
       )
@@ -181,8 +198,9 @@ module.exports = function createLocationRouter(pool) {
              district_id = $3,
              block_id = $4,
              start_date = $5,
-             remark = $6
-         WHERE id = $7
+             registration_number = $6,
+             remark = $7
+         WHERE id = $8
          RETURNING ${columns}`,
         [
           values.spsCode,
@@ -190,6 +208,7 @@ module.exports = function createLocationRouter(pool) {
           values.districtId,
           values.blockId,
           values.startDate,
+          values.registrationNumber,
           values.remark,
           req.params.id,
         ]

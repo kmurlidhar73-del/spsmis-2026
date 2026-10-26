@@ -19,6 +19,7 @@ type LocationRecord = {
   districtId: string
   blockId: string
   startDate: string | null
+  registrationNumber?: string | null
   remark: string
   districtName?: string
   blockName?: string
@@ -27,7 +28,12 @@ type LocationRecord = {
 async function readResponse(response: Response) {
   if (!response.ok) {
     const body = await response.json().catch(() => null)
-    throw new Error(body?.message || 'Request failed. Please try again.')
+
+    throw new Error(
+      typeof body?.message === 'string'
+        ? body.message
+        : 'Request failed. Please try again.'
+    )
   }
 
   return response.json()
@@ -44,7 +50,9 @@ export default function LocationMasterPage() {
   const [districtId, setDistrictId] = useState('')
   const [blockId, setBlockId] = useState('')
   const [startDate, setStartDate] = useState('')
+  const [registrationNumber, setRegistrationNumber] = useState('')
   const [remark, setRemark] = useState('')
+  const [searchName, setSearchName] = useState('')
 
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -52,13 +60,23 @@ export default function LocationMasterPage() {
   const [message, setMessage] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
+  const busy = loading || loadFailed || saving
+
   const availableBlocks = blocks.filter(
     (block) => block.districtId === districtId
   )
 
-  const validSelection = availableBlocks.some(
-    (block) => block.id === blockId
-  )
+  const validSelection =
+    districts.some((district) => district.id === districtId) &&
+    availableBlocks.some((block) => block.id === blockId)
+
+  const visibleRecords = records
+    .filter((record) =>
+      record.name
+        .toLowerCase()
+        .includes(searchName.trim().toLowerCase())
+    )
+    .sort((a, b) => a.spsCode.localeCompare(b.spsCode))
 
   useEffect(() => {
     const controller = new AbortController()
@@ -109,10 +127,27 @@ export default function LocationMasterPage() {
     setDistrictId('')
     setBlockId('')
     setStartDate('')
+    setRegistrationNumber('')
     setRemark('')
   }
 
+  function editRecord(record: LocationRecord) {
+    if (busy) return
+
+    setEditing(record)
+    setSpsCode(record.spsCode)
+    setName(record.name)
+    setDistrictId(record.districtId)
+    setBlockId(record.blockId)
+    setStartDate(record.startDate ?? '')
+    setRegistrationNumber(record.registrationNumber ?? '')
+    setRemark(record.remark)
+    setMessage('')
+  }
+
   async function saveRecord() {
+    if (busy) return
+
     if (!/^[0-9]{2}$/.test(spsCode)) {
       setMessage('SPS Code must contain exactly two digits.')
       return
@@ -138,6 +173,7 @@ export default function LocationMasterPage() {
             districtId,
             blockId,
             startDate: startDate || null,
+            registrationNumber: registrationNumber.trim() || null,
             remark: remark.trim(),
           }),
         }
@@ -155,19 +191,16 @@ export default function LocationMasterPage() {
         )?.name,
       }
 
-      setRecords((previous) => {
-        const updated = editing
+      setRecords((previous) =>
+        previous.some((record) => record.id === saved.id)
           ? previous.map((record) =>
               record.id === saved.id ? savedWithNames : record
             )
           : [...previous, savedWithNames]
-
-        return updated.sort((a, b) =>
-          a.spsCode.localeCompare(b.spsCode)
-        )
-      })
+      )
 
       clearForm()
+
       setMessage(
         editing
           ? 'Location changes saved to the database.'
@@ -185,276 +218,451 @@ export default function LocationMasterPage() {
   }
 
   return (
-    <main style={{
-      minHeight: '100vh',
-      padding: '32px 20px',
-      background: '#F5F7F4',
-      color: '#173A32',
-      fontFamily: 'Arial, sans-serif',
-    }}>
-      <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
+    <main className="location-master">
+      <style>{`
+        .location-master {
+          min-height: 100vh;
+          padding: 32px 20px;
+          background: #F5F7F4;
+          color: #173A32;
+          font-family: Arial, sans-serif;
+          line-height: 1.5;
+        }
+
+        .location-master,
+        .location-master * {
+          box-sizing: border-box;
+        }
+
+        .location-master .lm-container {
+          max-width: 1100px;
+          margin: 0 auto;
+        }
+
+        .location-master .lm-layout {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+          gap: 20px;
+          align-items: start;
+        }
+
+        .location-master .lm-panel {
+          min-width: 0;
+          background: #FFFFFF;
+          border: 1px solid #B8D3C2;
+          border-radius: 12px;
+          overflow: hidden;
+        }
+
+        .location-master .lm-heading {
+          margin: 0;
+          padding: 16px 20px;
+          background: #226C50;
+          color: #E1ECE7;
+          border-bottom: 1px solid #226C50;
+          font-size: 20px;
+        }
+
+        .location-master .lm-body {
+          padding: 20px;
+        }
+
+        .location-master fieldset {
+          min-width: 0;
+          border: 0;
+          padding: 0;
+          margin: 0;
+        }
+
+        .location-master .lm-field {
+          margin-bottom: 18px;
+        }
+
+        .location-master label {
+          display: block;
+          margin-bottom: 6px;
+          font-weight: bold;
+        }
+
+        .location-master input,
+        .location-master select,
+        .location-master textarea {
+          display: block;
+          width: 100%;
+          padding: 11px 12px;
+          background: #FFFFFF;
+          color: #173A32;
+          border: 1px solid #AAB9B0;
+          border-radius: 7px;
+          font: inherit;
+        }
+
+        .location-master textarea {
+          resize: vertical;
+        }
+
+        .location-master .lm-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+        }
+
+        .location-master .lm-button {
+          padding: 10px 18px;
+          background: #226C50;
+          color: #E1ECE7;
+          border: 1px solid #226C50;
+          border-radius: 7px;
+          cursor: pointer;
+          font: inherit;
+        }
+
+        .location-master .lm-secondary {
+          background: #FFFFFF;
+          color: #173A32;
+        }
+
+        .location-master button:disabled {
+          cursor: not-allowed;
+          opacity: 0.6;
+        }
+
+        .location-master .lm-record-window {
+          height: 420px;
+          overflow: auto;
+        }
+
+        .location-master table {
+          width: 100%;
+          border-collapse: separate;
+          border-spacing: 0;
+          text-align: left;
+        }
+
+        .location-master th {
+          position: sticky;
+          top: 0;
+          z-index: 1;
+          background: #F0F5F1;
+        }
+
+        .location-master th,
+        .location-master td {
+          padding: 11px 16px;
+          border-bottom: 1px solid #DFE6DF;
+          vertical-align: top;
+          overflow-wrap: anywhere;
+        }
+
+        .location-master .lm-selected td {
+          background: #E8F2EB;
+        }
+
+        .location-master .lm-record-button {
+          display: block;
+          width: 100%;
+          padding: 0;
+          background: transparent;
+          color: #173A32;
+          border: 0;
+          text-align: left;
+          cursor: pointer;
+          font: inherit;
+        }
+
+        .location-master .lm-record-button:hover:not(:disabled) {
+          text-decoration: underline;
+        }
+
+        .location-master .lm-search {
+          padding: 16px 20px;
+          border-top: 1px solid #B8D3C2;
+          background: #F5F7F4;
+        }
+
+        .location-master .lm-note {
+          margin: 8px 0 0;
+          color: #52665C;
+          font-size: 14px;
+        }
+
+        .location-master .lm-empty {
+          padding: 20px;
+        }
+
+        .location-master :is(button, input, select, textarea):focus-visible {
+          outline: 3px solid #8BBBA2;
+          outline-offset: 2px;
+        }
+
+        @media (max-width: 850px) {
+          .location-master .lm-layout {
+            grid-template-columns: minmax(0, 1fr);
+          }
+        }
+      `}</style>
+
+      <div className="lm-container">
         <p>SPS MIS / Administration / Shared Masters</p>
         <h1>Location Master</h1>
 
-        <section style={panelStyle}>
-          <h2 style={{ marginTop: 0 }}>
-            {editing ? 'Edit Location' : 'Add Location'}
-          </h2>
-
+        <div className="lm-layout">
           <form
-            style={{ display: 'grid', gap: '18px' }}
+            className="lm-panel"
             onSubmit={(event) => {
               event.preventDefault()
-              if (!saving && !loading && !loadFailed) {
-                void saveRecord()
-              }
+              void saveRecord()
             }}
           >
-            <label>
-              SPS Code
-              <input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]{2}"
-                maxLength={2}
-                placeholder="Example: 01"
-                value={spsCode}
-                onChange={(event) => setSpsCode(event.target.value)}
-                required
-                disabled={saving}
-                style={fieldStyle}
-              />
-            </label>
+            <h2 className="lm-heading">
+              {editing ? 'Edit Location' : 'Add Location'}
+            </h2>
 
-            <label>
-              Location Name
-              <input
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                required
-                disabled={saving}
-                style={fieldStyle}
-              />
-            </label>
+            <div className="lm-body">
+              <fieldset disabled={busy}>
+                <div className="lm-field">
+                  <label htmlFor="location-sps-code">SPS Code *</label>
+                  <input
+                    id="location-sps-code"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]{2}"
+                    maxLength={2}
+                    placeholder="Example: 01"
+                    value={spsCode}
+                    onChange={(event) => setSpsCode(event.target.value)}
+                    required
+                  />
+                </div>
 
-            <label>
-              District
-              <select
-                value={districtId}
-                onChange={(event) => {
-                  setDistrictId(event.target.value)
-                  setBlockId('')
-                }}
-                required
-                disabled={loading || loadFailed || saving}
-                style={fieldStyle}
-              >
-                <option value="">Select a District</option>
-                {districts.map((district) => (
-                  <option key={district.id} value={district.id}>
-                    {district.name} — {district.stateName}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <div className="lm-field">
+                  <label htmlFor="location-name">Location Name *</label>
+                  <input
+                    id="location-name"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    required
+                  />
+                </div>
 
-            <label>
-              Block
-              <select
-                value={blockId}
-                onChange={(event) => setBlockId(event.target.value)}
-                required
-                disabled={
-                  loading || loadFailed || saving || !districtId
-                }
-                style={fieldStyle}
-              >
-                <option value="">Select a Block</option>
-                {availableBlocks.map((block) => (
-                  <option key={block.id} value={block.id}>
-                    {block.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {!loading && !loadFailed && districts.length === 0 && (
-              <p>Add a District in District Master first.</p>
-            )}
-
-            {!loading &&
-              !loadFailed &&
-              districtId &&
-              availableBlocks.length === 0 && (
-                <p>Add a Block for the selected District first.</p>
-              )}
-
-            <label>
-              Location Start Date
-              <input
-                type="date"
-                value={startDate}
-                onChange={(event) => setStartDate(event.target.value)}
-                disabled={saving}
-                style={fieldStyle}
-              />
-            </label>
-
-            <label>
-              Remark
-              <textarea
-                rows={3}
-                value={remark}
-                onChange={(event) => setRemark(event.target.value)}
-                disabled={saving}
-                style={fieldStyle}
-              />
-            </label>
-
-            <div style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '12px',
-            }}>
-              <button
-                type="submit"
-                style={buttonStyle}
-                disabled={
-                  saving || loading || loadFailed || !validSelection
-                }
-              >
-                {saving ? 'Saving…' : editing ? 'Save changes' : 'Save'}
-              </button>
-
-              <button
-                type="button"
-                style={buttonStyle}
-                disabled={saving}
-                onClick={() => {
-                  clearForm()
-                  setMessage('')
-                }}
-              >
-                {editing ? 'Cancel edit' : 'Clear'}
-              </button>
-            </div>
-
-            <p role="status" style={{ margin: 0 }}>{message}</p>
-          </form>
-        </section>
-
-        <section style={{ ...panelStyle, marginTop: '24px' }}>
-          <h2 style={{ marginTop: 0 }}>Locations</h2>
-
-          {loading ? (
-            <p>Loading records…</p>
-          ) : loadFailed ? (
-            <>
-              <p>Unable to load records. Check the backend is running.</p>
-              <button
-                type="button"
-                style={buttonStyle}
-                onClick={() => {
-                  setMessage('')
-                  setReloadKey((value) => value + 1)
-                }}
-              >
-                Retry
-              </button>
-            </>
-          ) : records.length === 0 ? (
-            <p>No Locations added yet.</p>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                textAlign: 'left',
-              }}>
-                <thead>
-                  <tr>
-                    {[
-                      'SPS Code',
-                      'Location Name',
-                      'District',
-                      'Block',
-                      'Location Start Date',
-                      'Remark',
-                      'Action',
-                    ].map((heading) => (
-                      <th key={heading} style={cellStyle}>{heading}</th>
+                <div className="lm-field">
+                  <label htmlFor="location-district">District *</label>
+                  <select
+                    id="location-district"
+                    value={districtId}
+                    onChange={(event) => {
+                      setDistrictId(event.target.value)
+                      setBlockId('')
+                    }}
+                    required
+                  >
+                    <option value="">Select a District</option>
+                    {districts.map((district) => (
+                      <option key={district.id} value={district.id}>
+                        {district.name} — {district.stateName}
+                      </option>
                     ))}
-                  </tr>
-                </thead>
+                  </select>
+                </div>
 
-                <tbody>
-                  {records.map((record) => (
-                    <tr key={record.id}>
-                      <td style={cellStyle}>{record.spsCode}</td>
-                      <td style={cellStyle}>{record.name}</td>
-                      <td style={cellStyle}>{record.districtName}</td>
-                      <td style={cellStyle}>{record.blockName}</td>
-                      <td style={cellStyle}>{record.startDate ?? '—'}</td>
-                      <td style={cellStyle}>{record.remark}</td>
-                      <td style={cellStyle}>
-                        <button
-                          type="button"
-                          style={buttonStyle}
-                          disabled={saving}
-                          onClick={() => {
-                            setEditing(record)
-                            setSpsCode(record.spsCode)
-                            setName(record.name)
-                            setDistrictId(record.districtId)
-                            setBlockId(record.blockId)
-                            setStartDate(record.startDate ?? '')
-                            setRemark(record.remark)
-                            setMessage('')
-                          }}
-                        >
-                          Edit
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                <div className="lm-field">
+                  <label htmlFor="location-block">Block *</label>
+                  <select
+                    id="location-block"
+                    value={blockId}
+                    onChange={(event) => setBlockId(event.target.value)}
+                    disabled={!districtId}
+                    required
+                  >
+                    <option value="">Select a Block</option>
+                    {availableBlocks.map((block) => (
+                      <option key={block.id} value={block.id}>
+                        {block.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {!loading && !loadFailed && districts.length === 0 && (
+                  <p>Add a District in District Master first.</p>
+                )}
+
+                {!loading &&
+                  !loadFailed &&
+                  districtId &&
+                  availableBlocks.length === 0 && (
+                    <p>Add a Block for the selected District first.</p>
+                  )}
+
+                <div className="lm-field">
+                  <label htmlFor="location-start-date">
+                    Location Start Date
+                  </label>
+                  <input
+                    id="location-start-date"
+                    type="date"
+                    value={startDate}
+                    onChange={(event) => setStartDate(event.target.value)}
+                  />
+                </div>
+
+                <div className="lm-field">
+                  <label htmlFor="location-registration-number">
+                    Registration Number
+                  </label>
+                  <input
+                    id="location-registration-number"
+                    type="text"
+                    value={registrationNumber}
+                    onChange={(event) =>
+                      setRegistrationNumber(event.target.value)
+                    }
+                    placeholder="Optional"
+                  />
+                </div>
+
+                <div className="lm-field">
+                  <label htmlFor="location-remark">Remark</label>
+                  <textarea
+                    id="location-remark"
+                    rows={3}
+                    value={remark}
+                    onChange={(event) => setRemark(event.target.value)}
+                  />
+                </div>
+
+                <div className="lm-actions">
+                  <button
+                    type="submit"
+                    className="lm-button"
+                    disabled={!validSelection}
+                  >
+                    {saving
+                      ? 'Saving...'
+                      : editing
+                        ? 'Save Changes'
+                        : 'Save'}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="lm-button lm-secondary"
+                    onClick={() => {
+                      clearForm()
+                      setMessage('')
+                    }}
+                  >
+                    {editing ? 'Cancel Edit' : 'Clear'}
+                  </button>
+                </div>
+              </fieldset>
+
+              <p role="status">{message}</p>
             </div>
-          )}
-        </section>
+          </form>
+
+          <section
+            className="lm-panel"
+            aria-labelledby="location-records-heading"
+          >
+            <h2 id="location-records-heading" className="lm-heading">
+              Saved Locations
+            </h2>
+
+            <div
+              className="lm-record-window"
+              role="region"
+              aria-label="Saved Location records"
+              tabIndex={0}
+            >
+              {loading ? (
+                <p className="lm-empty">Loading Locations...</p>
+              ) : loadFailed ? (
+                <div className="lm-empty">
+                  <p>Unable to load records. Check the backend is running.</p>
+
+                  <button
+                    type="button"
+                    className="lm-button"
+                    onClick={() => {
+                      setMessage('')
+                      setReloadKey((value) => value + 1)
+                    }}
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : visibleRecords.length === 0 ? (
+                <p className="lm-empty">
+                  {records.length === 0
+                    ? 'No Locations added yet.'
+                    : 'No Locations match your search.'}
+                </p>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Code</th>
+                      <th scope="col">Name</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {visibleRecords.map((record) => (
+                      <tr
+                        key={record.id}
+                        className={
+                          editing?.id === record.id ? 'lm-selected' : ''
+                        }
+                      >
+                        <td>{record.spsCode}</td>
+
+                        <td>
+                          <button
+                            type="button"
+                            className="lm-record-button"
+                            disabled={busy}
+                            onClick={() => editRecord(record)}
+                            aria-label={`Edit ${record.name}`}
+                            aria-pressed={editing?.id === record.id}
+                          >
+                            {record.name}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            <div className="lm-search">
+              <label htmlFor="location-search">Search Name</label>
+
+              <input
+                id="location-search"
+                type="search"
+                value={searchName}
+                onChange={(event) => setSearchName(event.target.value)}
+                placeholder="Type a Location Name..."
+                disabled={loading || loadFailed}
+              />
+
+              <p className="lm-note" role="status">
+                {loading
+                  ? 'Loading records...'
+                  : loadFailed
+                    ? 'Records unavailable.'
+                    : `Showing ${visibleRecords.length} of ${records.length} records.`}
+              </p>
+
+              <p className="lm-note">
+                Click a Name to edit its details.
+              </p>
+            </div>
+          </section>
+        </div>
       </div>
     </main>
   )
-}
-
-const panelStyle = {
-  background: '#FFFFFF',
-  padding: '24px',
-  border: '1px solid #DFE6DF',
-  borderRadius: '12px',
-}
-
-const fieldStyle = {
-  display: 'block',
-  width: '100%',
-  padding: '12px',
-  marginTop: '8px',
-  border: '1px solid #AAB9B0',
-  borderRadius: '8px',
-  background: '#FFFFFF',
-  color: '#173A32',
-}
-
-const buttonStyle = {
-  padding: '10px 16px',
-  background: '#226C50',
-  color: '#FFFFFF',
-  border: 'none',
-  borderRadius: '8px',
-  cursor: 'pointer',
-}
-
-const cellStyle = {
-  padding: '12px',
-  borderBottom: '1px solid #DFE6DF',
 }

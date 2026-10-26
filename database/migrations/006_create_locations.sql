@@ -22,5 +22,6 @@ CREATE TABLE public.locations (
         FOREIGN KEY (block_id, district_id)
         REFERENCES public.blocks(id, district_id)
 );
-
+ALTER TABLE public.locations
+ADD COLUMN IF NOT EXISTS registration_number TEXT;
 COMMIT;

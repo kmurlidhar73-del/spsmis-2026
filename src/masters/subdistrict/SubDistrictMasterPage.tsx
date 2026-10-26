@@ -20,7 +20,12 @@ type SubDistrict = {
 async function readResponse(response: Response) {
   if (!response.ok) {
     const body = await response.json().catch(() => null)
-    throw new Error(body?.message || 'Request failed. Please try again.')
+
+    throw new Error(
+      typeof body?.message === 'string'
+        ? body.message
+        : 'Request failed. Please try again.'
+    )
   }
 
   return response.json()
@@ -30,15 +35,42 @@ export default function SubDistrictMasterPage() {
   const [districts, setDistricts] = useState<District[]>([])
   const [records, setRecords] = useState<SubDistrict[]>([])
   const [editing, setEditing] = useState<SubDistrict | null>(null)
+
   const [name, setName] = useState('')
   const [censusCode, setCensusCode] = useState('')
   const [districtId, setDistrictId] = useState('')
   const [remark, setRemark] = useState('')
+  const [searchName, setSearchName] = useState('')
+
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
+
+  const busy = loading || loadFailed || saving
+  const cannotSave = busy || districts.length === 0
+
+  function districtNameFor(record: SubDistrict) {
+    return (
+      districts.find((district) => district.id === record.districtId)
+        ?.name ??
+      record.districtName ??
+      ''
+    )
+  }
+
+  const visibleRecords = records
+    .filter((record) =>
+      record.name
+        .toLowerCase()
+        .includes(searchName.trim().toLowerCase())
+    )
+    .sort(
+      (a, b) =>
+        districtNameFor(a).localeCompare(districtNameFor(b)) ||
+        a.name.localeCompare(b.name)
+    )
 
   useEffect(() => {
     const controller = new AbortController()
@@ -48,19 +80,19 @@ export default function SubDistrictMasterPage() {
       setLoadFailed(false)
 
       try {
-        const [districtResponse, SubDistrictResponse] = await Promise.all([
+        const [districtResponse, subdistrictResponse] = await Promise.all([
           fetch('/api/districts', { signal: controller.signal }),
           fetch('/api/subdistricts', { signal: controller.signal }),
         ])
 
-        const [districtData, SubDistrictData] = await Promise.all([
+        const [districtData, subdistrictData] = await Promise.all([
           readResponse(districtResponse),
-          readResponse(SubDistrictResponse),
+          readResponse(subdistrictResponse),
         ])
 
         if (!controller.signal.aborted) {
           setDistricts(districtData)
-          setRecords(SubDistrictData)
+          setRecords(subdistrictData)
         }
       } catch (error) {
         if (!controller.signal.aborted) {
@@ -79,6 +111,7 @@ export default function SubDistrictMasterPage() {
     }
 
     void loadData()
+
     return () => controller.abort()
   }, [reloadKey])
 
@@ -90,7 +123,20 @@ export default function SubDistrictMasterPage() {
     setRemark('')
   }
 
+  function editRecord(record: SubDistrict) {
+    if (busy) return
+
+    setEditing(record)
+    setName(record.name)
+    setCensusCode(record.censusCode)
+    setDistrictId(record.districtId)
+    setRemark(record.remark)
+    setMessage('')
+  }
+
   async function saveRecord() {
+    if (cannotSave) return
+
     if (!name.trim() || !censusCode.trim() || !districtId) {
       setMessage('Enter Name, Census Code and select a District.')
       return
@@ -98,6 +144,11 @@ export default function SubDistrictMasterPage() {
 
     if (!/^\d+$/.test(censusCode.trim())) {
       setMessage('Census Code must contain digits only.')
+      return
+    }
+
+    if (!districts.some((district) => district.id === districtId)) {
+      setMessage('Select a valid District.')
       return
     }
 
@@ -120,6 +171,7 @@ export default function SubDistrictMasterPage() {
       )
 
       const saved: SubDistrict = await readResponse(response)
+
       const district = districts.find(
         (item) => item.id === saved.districtId
       )
@@ -130,31 +182,26 @@ export default function SubDistrictMasterPage() {
         stateName: district?.stateName,
       }
 
-      setRecords((previous) => {
-        const updated = editing
+      setRecords((previous) =>
+        previous.some((record) => record.id === saved.id)
           ? previous.map((record) =>
               record.id === saved.id ? savedWithNames : record
             )
           : [...previous, savedWithNames]
-
-        return updated.sort((a, b) =>
-          (a.stateName ?? '').localeCompare(b.stateName ?? '') ||
-          (a.districtName ?? '').localeCompare(b.districtName ?? '') ||
-          a.name.localeCompare(b.name)
-        )
-      })
+      )
 
       clearForm()
+
       setMessage(
         editing
-          ? 'SubDistrict changes saved to the database.'
-          : 'SubDistrict saved to the database.'
+          ? 'Sub-District changes saved to the database.'
+          : 'Sub-District saved to the database.'
       )
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : 'Unable to save SubDistrict.'
+          : 'Unable to save Sub-District.'
       )
     } finally {
       setSaving(false)
@@ -162,251 +209,411 @@ export default function SubDistrictMasterPage() {
   }
 
   return (
-    <main style={{
-      minHeight: '100vh',
-      padding: '32px 20px',
-      background: '#F5F7F4',
-      color: '#173A32',
-      fontFamily: 'Arial, sans-serif',
-    }}>
-      <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
+    <main className="subdistrict-master">
+      <style>{`
+        .subdistrict-master {
+          min-height: 100vh;
+          padding: 32px 20px;
+          background: #F5F7F4;
+          color: #173A32;
+          font-family: Arial, sans-serif;
+          line-height: 1.5;
+        }
+
+        .subdistrict-master,
+        .subdistrict-master * {
+          box-sizing: border-box;
+        }
+
+        .subdistrict-master .sdm-container {
+          max-width: 1100px;
+          margin: 0 auto;
+        }
+
+        .subdistrict-master .sdm-layout {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+          gap: 20px;
+          align-items: start;
+        }
+
+        .subdistrict-master .sdm-panel {
+          min-width: 0;
+          background: #FFFFFF;
+          border: 1px solid #B8D3C2;
+          border-radius: 12px;
+          overflow: hidden;
+        }
+
+        .subdistrict-master .sdm-heading {
+          margin: 0;
+          padding: 16px 20px;
+          background: #226C50;
+          color: #E1ECE7;
+          border-bottom: 1px solid #226C50;
+          font-size: 20px;
+        }
+
+        .subdistrict-master .sdm-body {
+          padding: 20px;
+        }
+
+        .subdistrict-master fieldset {
+          min-width: 0;
+          border: 0;
+          padding: 0;
+          margin: 0;
+        }
+
+        .subdistrict-master .sdm-field {
+          margin-bottom: 18px;
+        }
+
+        .subdistrict-master label {
+          display: block;
+          margin-bottom: 6px;
+          font-weight: bold;
+        }
+
+        .subdistrict-master input,
+        .subdistrict-master select,
+        .subdistrict-master textarea {
+          display: block;
+          width: 100%;
+          padding: 11px 12px;
+          background: #FFFFFF;
+          color: #173A32;
+          border: 1px solid #AAB9B0;
+          border-radius: 7px;
+          font: inherit;
+        }
+
+        .subdistrict-master input[readonly] {
+          background: #F0F5F1;
+        }
+
+        .subdistrict-master textarea {
+          resize: vertical;
+        }
+
+        .subdistrict-master .sdm-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+        }
+
+        .subdistrict-master .sdm-button {
+          padding: 10px 18px;
+          background: #226C50;
+          color: #E1ECE7;
+          border: 1px solid #226C50;
+          border-radius: 7px;
+          cursor: pointer;
+          font: inherit;
+        }
+
+        .subdistrict-master .sdm-secondary {
+          background: #FFFFFF;
+          color: #173A32;
+        }
+
+        .subdistrict-master button:disabled {
+          cursor: not-allowed;
+          opacity: 0.6;
+        }
+
+        .subdistrict-master .sdm-record-window {
+          height: 420px;
+          overflow: auto;
+        }
+
+        .subdistrict-master table {
+          width: 100%;
+          border-collapse: separate;
+          border-spacing: 0;
+          text-align: left;
+        }
+
+        .subdistrict-master th {
+          position: sticky;
+          top: 0;
+          z-index: 1;
+          background: #F0F5F1;
+        }
+
+        .subdistrict-master th,
+        .subdistrict-master td {
+          padding: 11px 16px;
+          border-bottom: 1px solid #DFE6DF;
+          vertical-align: top;
+          overflow-wrap: anywhere;
+        }
+
+        .subdistrict-master .sdm-selected td {
+          background: #E8F2EB;
+        }
+
+        .subdistrict-master .sdm-record-button {
+          display: block;
+          width: 100%;
+          padding: 0;
+          background: transparent;
+          color: #173A32;
+          border: 0;
+          text-align: left;
+          cursor: pointer;
+          font: inherit;
+        }
+
+        .subdistrict-master .sdm-record-button:hover:not(:disabled) {
+          text-decoration: underline;
+        }
+
+        .subdistrict-master .sdm-search {
+          padding: 16px 20px;
+          border-top: 1px solid #B8D3C2;
+          background: #F5F7F4;
+        }
+
+        .subdistrict-master .sdm-note {
+          margin: 8px 0 0;
+          color: #52665C;
+          font-size: 14px;
+        }
+
+        .subdistrict-master .sdm-empty {
+          padding: 20px;
+        }
+
+        .subdistrict-master :is(button, input, select, textarea):focus-visible {
+          outline: 3px solid #8BBBA2;
+          outline-offset: 2px;
+        }
+
+        @media (max-width: 850px) {
+          .subdistrict-master .sdm-layout {
+            grid-template-columns: minmax(0, 1fr);
+          }
+        }
+      `}</style>
+
+      <div className="sdm-container">
         <p>SPS MIS / Administration / Shared Masters</p>
-        <h1>SubDistrict Master</h1>
+        <h1>Sub-District Master</h1>
 
-        <section style={panelStyle}>
-          <h2 style={{ marginTop: 0 }}>
-            {editing ? 'Edit SubDistrict' : 'Add SubDistrict'}
-          </h2>
-
+        <div className="sdm-layout">
           <form
-            style={{ display: 'grid', gap: '18px' }}
+            className="sdm-panel"
             onSubmit={(event) => {
               event.preventDefault()
-
-              if (
-                !saving &&
-                !loading &&
-                !loadFailed &&
-                districts.length > 0
-              ) {
-                void saveRecord()
-              }
+              void saveRecord()
             }}
           >
-            <label>
-              SPS Code
-              <input
-                value={editing?.spsCode ?? 'Generated when saved'}
-                readOnly
-                style={fieldStyle}
-              />
-            </label>
+            <h2 className="sdm-heading">
+              {editing ? 'Edit Sub-District' : 'Add Sub-District'}
+            </h2>
 
-            <label>
-              Name
-              <input
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                required
-                disabled={saving}
-                style={fieldStyle}
-              />
-            </label>
+            <div className="sdm-body">
+              <fieldset disabled={cannotSave}>
+                <div className="sdm-field">
+                  <label htmlFor="subdistrict-sps-code">SPS Code</label>
+                  <input
+                    id="subdistrict-sps-code"
+                    value={editing?.spsCode ?? ''}
+                    placeholder="Generated when saved"
+                    readOnly
+                  />
+                </div>
 
-            <label>
-              Census Code
-              <input
-                value={censusCode}
-                onChange={(event) => setCensusCode(event.target.value)}
-                inputMode="numeric"
-                required
-                disabled={saving}
-                style={fieldStyle}
-              />
-            </label>
+                <div className="sdm-field">
+                  <label htmlFor="subdistrict-name">Name *</label>
+                  <input
+                    id="subdistrict-name"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    required
+                  />
+                </div>
 
-            <label>
-              District
-              <select
-                value={districtId}
-                onChange={(event) => setDistrictId(event.target.value)}
-                required
-                disabled={loading || loadFailed || saving}
-                style={fieldStyle}
-              >
-                <option value="">Select a District</option>
+                <div className="sdm-field">
+                  <label htmlFor="subdistrict-census-code">
+                    Census Code *
+                  </label>
+                  <input
+                    id="subdistrict-census-code"
+                    value={censusCode}
+                    onChange={(event) => setCensusCode(event.target.value)}
+                    inputMode="numeric"
+                    pattern="[0-9]+"
+                    required
+                  />
+                </div>
 
-                {districts.map((district) => (
-                  <option key={district.id} value={district.id}>
-                    {district.name} — {district.stateName}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <div className="sdm-field">
+                  <label htmlFor="subdistrict-district">District *</label>
+                  <select
+                    id="subdistrict-district"
+                    value={districtId}
+                    onChange={(event) => setDistrictId(event.target.value)}
+                    required
+                  >
+                    <option value="">
+                      {loading ? 'Loading Districts...' : 'Select a District'}
+                    </option>
 
-            <label>
-              Remark
-              <textarea
-                value={remark}
-                onChange={(event) => setRemark(event.target.value)}
-                rows={3}
-                disabled={saving}
-                style={fieldStyle}
-              />
-            </label>
-
-            {!loading && !loadFailed && districts.length === 0 && (
-              <p>Add a District in District Master first.</p>
-            )}
-
-            <div style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '12px',
-            }}>
-              <button
-                type="submit"
-                style={buttonStyle}
-                disabled={
-                  saving ||
-                  loading ||
-                  loadFailed ||
-                  districts.length === 0
-                }
-              >
-                {saving ? 'Saving…' : editing ? 'Save changes' : 'Save'}
-              </button>
-
-              <button
-                type="button"
-                style={buttonStyle}
-                disabled={saving}
-                onClick={() => {
-                  clearForm()
-                  setMessage('')
-                }}
-              >
-                {editing ? 'Cancel edit' : 'Clear'}
-              </button>
-            </div>
-
-            <p role="status" style={{ margin: 0 }}>{message}</p>
-          </form>
-        </section>
-
-        <section style={{ ...panelStyle, marginTop: '24px' }}>
-          <h2 style={{ marginTop: 0 }}>Sub-Districts</h2>
-
-          {loading ? (
-            <p>Loading records…</p>
-          ) : loadFailed ? (
-            <>
-              <p>Unable to load records. Check the backend is running.</p>
-
-              <button
-                type="button"
-                style={buttonStyle}
-                onClick={() => {
-                  setMessage('')
-                  setReloadKey((value) => value + 1)
-                }}
-              >
-                Retry
-              </button>
-            </>
-          ) : records.length === 0 ? (
-            <p>No Sub-Districts added yet.</p>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                textAlign: 'left',
-              }}>
-                <thead>
-                  <tr>
-                    {[
-                      'SPS Code',
-                      'Name',
-                      'Census Code',
-                      'District',
-                      'Remark',
-                      'Action',
-                    ].map((heading) => (
-                      <th key={heading} style={cellStyle}>
-                        {heading}
-                      </th>
+                    {districts.map((district) => (
+                      <option key={district.id} value={district.id}>
+                        {district.name} — {district.stateName}
+                      </option>
                     ))}
-                  </tr>
-                </thead>
+                  </select>
+                </div>
 
-                <tbody>
-                  {records.map((record) => (
-                    <tr key={record.id}>
-                      <td style={cellStyle}>{record.spsCode}</td>
-                      <td style={cellStyle}>{record.name}</td>
-                      <td style={cellStyle}>{record.censusCode}</td>
-                      <td style={cellStyle}>
-                        {record.districtName} — {record.stateName}
-                      </td>
-                      <td style={cellStyle}>{record.remark}</td>
-                      <td style={cellStyle}>
-                        <button
-                          type="button"
-                          style={buttonStyle}
-                          disabled={saving}
-                          onClick={() => {
-                            setEditing(record)
-                            setName(record.name)
-                            setCensusCode(record.censusCode)
-                            setDistrictId(record.districtId)
-                            setRemark(record.remark)
-                            setMessage('')
-                          }}
-                        >
-                          Edit
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                <div className="sdm-field">
+                  <label htmlFor="subdistrict-remark">Remark</label>
+                  <textarea
+                    id="subdistrict-remark"
+                    value={remark}
+                    onChange={(event) => setRemark(event.target.value)}
+                    rows={3}
+                  />
+                </div>
+
+                <div className="sdm-actions">
+                  <button type="submit" className="sdm-button">
+                    {saving
+                      ? 'Saving...'
+                      : editing
+                        ? 'Save Changes'
+                        : 'Save'}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="sdm-button sdm-secondary"
+                    onClick={() => {
+                      clearForm()
+                      setMessage('')
+                    }}
+                  >
+                    {editing ? 'Cancel Edit' : 'Clear'}
+                  </button>
+                </div>
+              </fieldset>
+
+              {!loading && !loadFailed && districts.length === 0 && (
+                <p>Add a District in District Master first.</p>
+              )}
+
+              <p role="status">{message}</p>
             </div>
-          )}
-        </section>
+          </form>
+
+          <section
+            className="sdm-panel"
+            aria-labelledby="subdistrict-records-heading"
+          >
+            <h2 id="subdistrict-records-heading" className="sdm-heading">
+              Saved Sub-Districts
+            </h2>
+
+            <div
+              className="sdm-record-window"
+              role="region"
+              aria-label="Saved Sub-District records"
+              tabIndex={0}
+            >
+              {loading ? (
+                <p className="sdm-empty">Loading Sub-Districts...</p>
+              ) : loadFailed ? (
+                <div className="sdm-empty">
+                  <p>Unable to load records. Check the backend is running.</p>
+
+                  <button
+                    type="button"
+                    className="sdm-button"
+                    onClick={() => {
+                      setMessage('')
+                      setReloadKey((value) => value + 1)
+                    }}
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : visibleRecords.length === 0 ? (
+                <p className="sdm-empty">
+                  {records.length === 0
+                    ? 'No Sub-Districts added yet.'
+                    : 'No Sub-Districts match your search.'}
+                </p>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Census Code</th>
+                      <th scope="col">Name</th>
+                      <th scope="col">District</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {visibleRecords.map((record) => (
+                      <tr
+                        key={record.id}
+                        className={
+                          editing?.id === record.id ? 'sdm-selected' : ''
+                        }
+                      >
+                        <td>{record.censusCode}</td>
+
+                        <td>
+                          <button
+                            type="button"
+                            className="sdm-record-button"
+                            disabled={busy}
+                            onClick={() => editRecord(record)}
+                            aria-label={`Edit ${record.name}, ${districtNameFor(record)}`}
+                            aria-pressed={editing?.id === record.id}
+                          >
+                            {record.name}
+                          </button>
+                        </td>
+
+                        <td>{districtNameFor(record)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            <div className="sdm-search">
+              <label htmlFor="subdistrict-search">Search Name</label>
+
+              <input
+                id="subdistrict-search"
+                type="search"
+                value={searchName}
+                onChange={(event) => setSearchName(event.target.value)}
+                placeholder="Type a Sub-District Name..."
+                disabled={loading || loadFailed}
+              />
+
+              <p className="sdm-note" role="status">
+                {loading
+                  ? 'Loading records...'
+                  : loadFailed
+                    ? 'Records unavailable.'
+                    : `Showing ${visibleRecords.length} of ${records.length} records.`}
+              </p>
+
+              <p className="sdm-note">
+                Click a Name to edit its details.
+              </p>
+            </div>
+          </section>
+        </div>
       </div>
     </main>
   )
-}
-
-const panelStyle = {
-  background: '#FFFFFF',
-  padding: '24px',
-  border: '1px solid #DFE6DF',
-  borderRadius: '12px',
-}
-
-const fieldStyle = {
-  display: 'SubDistrict',
-  width: '100%',
-  padding: '12px',
-  marginTop: '8px',
-  border: '1px solid #AAB9B0',
-  borderRadius: '8px',
-  background: '#FFFFFF',
-  color: '#173A32',
-}
-
-const buttonStyle = {
-  padding: '10px 16px',
-  background: '#226C50',
-  color: '#FFFFFF',
-  border: 'none',
-  borderRadius: '8px',
-  cursor: 'pointer',
-}
-
-const cellStyle = {
-  padding: '12px',
-  borderBottom: '1px solid #DFE6DF',
 }

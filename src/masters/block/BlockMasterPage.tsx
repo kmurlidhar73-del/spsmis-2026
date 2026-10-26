@@ -20,7 +20,12 @@ type Block = {
 async function readResponse(response: Response) {
   if (!response.ok) {
     const body = await response.json().catch(() => null)
-    throw new Error(body?.message || 'Request failed. Please try again.')
+
+    throw new Error(
+      typeof body?.message === 'string'
+        ? body.message
+        : 'Request failed. Please try again.'
+    )
   }
 
   return response.json()
@@ -30,15 +35,37 @@ export default function BlockMasterPage() {
   const [districts, setDistricts] = useState<District[]>([])
   const [records, setRecords] = useState<Block[]>([])
   const [editing, setEditing] = useState<Block | null>(null)
+
   const [name, setName] = useState('')
   const [censusCode, setCensusCode] = useState('')
   const [districtId, setDistrictId] = useState('')
   const [remark, setRemark] = useState('')
+  const [searchName, setSearchName] = useState('')
+
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
+
+  const busy = loading || loadFailed || saving
+  const cannotSave = busy || districts.length === 0
+
+  function districtNameFor(record: Block) {
+    return districts.find((district) => district.id === record.districtId)
+      ?.name ?? record.districtName ?? ''
+  }
+
+  const visibleRecords = records
+    .filter((record) =>
+      record.name
+        .toLowerCase()
+        .includes(searchName.trim().toLowerCase())
+    )
+    .sort((a, b) =>
+      districtNameFor(a).localeCompare(districtNameFor(b)) ||
+      a.name.localeCompare(b.name)
+    )
 
   useEffect(() => {
     const controller = new AbortController()
@@ -90,14 +117,32 @@ export default function BlockMasterPage() {
     setRemark('')
   }
 
+  function editRecord(record: Block) {
+    if (busy) return
+
+    setEditing(record)
+    setName(record.name)
+    setCensusCode(record.censusCode)
+    setDistrictId(record.districtId)
+    setRemark(record.remark)
+    setMessage('')
+  }
+
   async function saveRecord() {
+    if (cannotSave) return
+
     if (!name.trim() || !censusCode.trim() || !districtId) {
-      setMessage('Enter Name, Census Code and select a District.')
+      setMessage('Enter Block Name, Census Code and select a District.')
       return
     }
 
     if (!/^\d+$/.test(censusCode.trim())) {
       setMessage('Census Code must contain digits only.')
+      return
+    }
+
+    if (!districts.some((district) => district.id === districtId)) {
+      setMessage('Select a valid District.')
       return
     }
 
@@ -120,6 +165,7 @@ export default function BlockMasterPage() {
       )
 
       const saved: Block = await readResponse(response)
+
       const district = districts.find(
         (item) => item.id === saved.districtId
       )
@@ -130,21 +176,16 @@ export default function BlockMasterPage() {
         stateName: district?.stateName,
       }
 
-      setRecords((previous) => {
-        const updated = editing
+      setRecords((previous) =>
+        previous.some((record) => record.id === saved.id)
           ? previous.map((record) =>
               record.id === saved.id ? savedWithNames : record
             )
           : [...previous, savedWithNames]
-
-        return updated.sort((a, b) =>
-          (a.stateName ?? '').localeCompare(b.stateName ?? '') ||
-          (a.districtName ?? '').localeCompare(b.districtName ?? '') ||
-          a.name.localeCompare(b.name)
-        )
-      })
+      )
 
       clearForm()
+
       setMessage(
         editing
           ? 'Block changes saved to the database.'
@@ -162,251 +203,408 @@ export default function BlockMasterPage() {
   }
 
   return (
-    <main style={{
-      minHeight: '100vh',
-      padding: '32px 20px',
-      background: '#F5F7F4',
-      color: '#173A32',
-      fontFamily: 'Arial, sans-serif',
-    }}>
-      <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
+    <main className="block-master">
+      <style>{`
+        .block-master {
+          min-height: 100vh;
+          padding: 32px 20px;
+          background: #F5F7F4;
+          color: #173A32;
+          font-family: Arial, sans-serif;
+          line-height: 1.5;
+        }
+
+        .block-master,
+        .block-master * {
+          box-sizing: border-box;
+        }
+
+        .block-master .bm-container {
+          max-width: 1100px;
+          margin: 0 auto;
+        }
+
+        .block-master .bm-layout {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+          gap: 20px;
+          align-items: start;
+        }
+
+        .block-master .bm-panel {
+          min-width: 0;
+          background: #FFFFFF;
+          border: 1px solid #B8D3C2;
+          border-radius: 12px;
+          overflow: hidden;
+        }
+.block-master .bm-heading {
+  margin: 0;
+  padding: 16px 20px;
+  background: #226C50;
+  color: #e1ece7;
+  border-bottom: 1px solid #226C50;
+  font-size: 20px;
+}
+
+        .block-master .bm-body {
+          padding: 20px;
+        }
+
+        .block-master fieldset {
+          min-width: 0;
+          border: 0;
+          padding: 0;
+          margin: 0;
+        }
+
+        .block-master .bm-field {
+          margin-bottom: 18px;
+        }
+
+        .block-master label {
+          display: block;
+          margin-bottom: 6px;
+          font-weight: bold;
+        }
+
+        .block-master input,
+        .block-master select,
+        .block-master textarea {
+          display: block;
+          width: 100%;
+          padding: 11px 12px;
+          background: #FFFFFF;
+          color: #173A32;
+          border: 1px solid #AAB9B0;
+          border-radius: 7px;
+          font: inherit;
+        }
+
+        .block-master input[readonly] {
+          background: #F0F5F1;
+        }
+
+        .block-master textarea {
+          resize: vertical;
+        }
+
+        .block-master .bm-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+        }
+
+        .block-master .bm-button {
+          padding: 10px 18px;
+          background: #226C50;
+          color: #FFFFFF;
+          border: 1px solid #226C50;
+          border-radius: 7px;
+          cursor: pointer;
+          font: inherit;
+        }
+
+        .block-master .bm-secondary {
+          background: #FFFFFF;
+          color: #173A32;
+        }
+
+        .block-master button:disabled {
+          cursor: not-allowed;
+          opacity: 0.6;
+        }
+
+        .block-master .bm-record-window {
+          height: 420px;
+          overflow: auto;
+        }
+
+        .block-master table {
+          width: 100%;
+          border-collapse: separate;
+          border-spacing: 0;
+          text-align: left;
+        }
+
+        .block-master th {
+          position: sticky;
+          top: 0;
+          z-index: 1;
+          background: #F0F5F1;
+        }
+
+        .block-master th,
+        .block-master td {
+          padding: 11px 16px;
+          border-bottom: 1px solid #DFE6DF;
+          vertical-align: top;
+          overflow-wrap: anywhere;
+        }
+
+        .block-master .bm-selected td {
+          background: #E8F2EB;
+        }
+
+        .block-master .bm-record-button {
+          display: block;
+          width: 100%;
+          padding: 0;
+          background: transparent;
+          color: #173A32;
+          border: 0;
+          text-align: left;
+          cursor: pointer;
+          font: inherit;
+        }
+
+        .block-master .bm-record-button:hover:not(:disabled) {
+          text-decoration: underline;
+        }
+
+        .block-master .bm-search {
+          padding: 16px 20px;
+          border-top: 1px solid #B8D3C2;
+          background: #F5F7F4;
+        }
+
+        .block-master .bm-note {
+          margin: 8px 0 0;
+          color: #52665C;
+          font-size: 14px;
+        }
+
+        .block-master .bm-empty {
+          padding: 20px;
+        }
+
+        .block-master :is(button, input, select, textarea):focus-visible {
+          outline: 3px solid #8BBBA2;
+          outline-offset: 2px;
+        }
+
+        @media (max-width: 850px) {
+          .block-master .bm-layout {
+            grid-template-columns: minmax(0, 1fr);
+          }
+        }
+      `}</style>
+
+      <div className="bm-container">
         <p>SPS MIS / Administration / Shared Masters</p>
         <h1>Block Master</h1>
 
-        <section style={panelStyle}>
-          <h2 style={{ marginTop: 0 }}>
-            {editing ? 'Edit Block' : 'Add Block'}
-          </h2>
-
+        <div className="bm-layout">
           <form
-            style={{ display: 'grid', gap: '18px' }}
+            className="bm-panel"
             onSubmit={(event) => {
               event.preventDefault()
-
-              if (
-                !saving &&
-                !loading &&
-                !loadFailed &&
-                districts.length > 0
-              ) {
-                void saveRecord()
-              }
+              void saveRecord()
             }}
           >
-            <label>
-              SPS Code
-              <input
-                value={editing?.spsCode ?? 'Generated when saved'}
-                readOnly
-                style={fieldStyle}
-              />
-            </label>
+            <h2 className="bm-heading">
+              {editing ? 'Edit Block' : 'Add Block'}
+            </h2>
 
-            <label>
-              Name
-              <input
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                required
-                disabled={saving}
-                style={fieldStyle}
-              />
-            </label>
+            <div className="bm-body">
+              <fieldset disabled={cannotSave}>
+                <div className="bm-field">
+                  <label htmlFor="block-sps-code">SPS Code</label>
+                  <input
+                    id="block-sps-code"
+                    value={editing?.spsCode ?? ''}
+                    placeholder="Generated when saved"
+                    readOnly
+                  />
+                </div>
 
-            <label>
-              Census Code
-              <input
-                value={censusCode}
-                onChange={(event) => setCensusCode(event.target.value)}
-                inputMode="numeric"
-                required
-                disabled={saving}
-                style={fieldStyle}
-              />
-            </label>
+                <div className="bm-field">
+                  <label htmlFor="block-name">Block Name *</label>
+                  <input
+                    id="block-name"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    required
+                  />
+                </div>
 
-            <label>
-              District
-              <select
-                value={districtId}
-                onChange={(event) => setDistrictId(event.target.value)}
-                required
-                disabled={loading || loadFailed || saving}
-                style={fieldStyle}
-              >
-                <option value="">Select a District</option>
+                <div className="bm-field">
+                  <label htmlFor="block-census-code">Census Code *</label>
+                  <input
+                    id="block-census-code"
+                    value={censusCode}
+                    onChange={(event) => setCensusCode(event.target.value)}
+                    inputMode="numeric"
+                    pattern="[0-9]+"
+                    required
+                  />
+                </div>
 
-                {districts.map((district) => (
-                  <option key={district.id} value={district.id}>
-                    {district.name} — {district.stateName}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <div className="bm-field">
+                  <label htmlFor="block-district">District *</label>
+                  <select
+                    id="block-district"
+                    value={districtId}
+                    onChange={(event) => setDistrictId(event.target.value)}
+                    required
+                  >
+                    <option value="">
+                      {loading ? 'Loading Districts...' : 'Select a District'}
+                    </option>
 
-            <label>
-              Remark
-              <textarea
-                value={remark}
-                onChange={(event) => setRemark(event.target.value)}
-                rows={3}
-                disabled={saving}
-                style={fieldStyle}
-              />
-            </label>
-
-            {!loading && !loadFailed && districts.length === 0 && (
-              <p>Add a District in District Master first.</p>
-            )}
-
-            <div style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '12px',
-            }}>
-              <button
-                type="submit"
-                style={buttonStyle}
-                disabled={
-                  saving ||
-                  loading ||
-                  loadFailed ||
-                  districts.length === 0
-                }
-              >
-                {saving ? 'Saving…' : editing ? 'Save changes' : 'Save'}
-              </button>
-
-              <button
-                type="button"
-                style={buttonStyle}
-                disabled={saving}
-                onClick={() => {
-                  clearForm()
-                  setMessage('')
-                }}
-              >
-                {editing ? 'Cancel edit' : 'Clear'}
-              </button>
-            </div>
-
-            <p role="status" style={{ margin: 0 }}>{message}</p>
-          </form>
-        </section>
-
-        <section style={{ ...panelStyle, marginTop: '24px' }}>
-          <h2 style={{ marginTop: 0 }}>Blocks</h2>
-
-          {loading ? (
-            <p>Loading records…</p>
-          ) : loadFailed ? (
-            <>
-              <p>Unable to load records. Check the backend is running.</p>
-
-              <button
-                type="button"
-                style={buttonStyle}
-                onClick={() => {
-                  setMessage('')
-                  setReloadKey((value) => value + 1)
-                }}
-              >
-                Retry
-              </button>
-            </>
-          ) : records.length === 0 ? (
-            <p>No Blocks added yet.</p>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                textAlign: 'left',
-              }}>
-                <thead>
-                  <tr>
-                    {[
-                      'SPS Code',
-                      'Name',
-                      'Census Code',
-                      'District',
-                      'Remark',
-                      'Action',
-                    ].map((heading) => (
-                      <th key={heading} style={cellStyle}>
-                        {heading}
-                      </th>
+                    {districts.map((district) => (
+                      <option key={district.id} value={district.id}>
+                        {district.name} — {district.stateName}
+                      </option>
                     ))}
-                  </tr>
-                </thead>
+                  </select>
+                </div>
 
-                <tbody>
-                  {records.map((record) => (
-                    <tr key={record.id}>
-                      <td style={cellStyle}>{record.spsCode}</td>
-                      <td style={cellStyle}>{record.name}</td>
-                      <td style={cellStyle}>{record.censusCode}</td>
-                      <td style={cellStyle}>
-                        {record.districtName} — {record.stateName}
-                      </td>
-                      <td style={cellStyle}>{record.remark}</td>
-                      <td style={cellStyle}>
-                        <button
-                          type="button"
-                          style={buttonStyle}
-                          disabled={saving}
-                          onClick={() => {
-                            setEditing(record)
-                            setName(record.name)
-                            setCensusCode(record.censusCode)
-                            setDistrictId(record.districtId)
-                            setRemark(record.remark)
-                            setMessage('')
-                          }}
-                        >
-                          Edit
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                <div className="bm-field">
+                  <label htmlFor="block-remark">Remark</label>
+                  <textarea
+                    id="block-remark"
+                    value={remark}
+                    onChange={(event) => setRemark(event.target.value)}
+                    rows={3}
+                  />
+                </div>
+
+                <div className="bm-actions">
+                  <button type="submit" className="bm-button">
+                    {saving
+                      ? 'Saving...'
+                      : editing
+                        ? 'Save Changes'
+                        : 'Save'}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="bm-button bm-secondary"
+                    onClick={() => {
+                      clearForm()
+                      setMessage('')
+                    }}
+                  >
+                    {editing ? 'Cancel Edit' : 'Clear'}
+                  </button>
+                </div>
+              </fieldset>
+
+              {!loading && !loadFailed && districts.length === 0 && (
+                <p>Add a District in District Master first.</p>
+              )}
+
+              <p role="status">{message}</p>
             </div>
-          )}
-        </section>
+          </form>
+
+          <section
+            className="bm-panel"
+            aria-labelledby="block-records-heading"
+          >
+            <h2 id="block-records-heading" className="bm-heading">
+              Saved Blocks
+            </h2>
+
+            <div
+              className="bm-record-window"
+              role="region"
+              aria-label="Saved Block records"
+              tabIndex={0}
+            >
+              {loading ? (
+                <p className="bm-empty">Loading Blocks...</p>
+              ) : loadFailed ? (
+                <div className="bm-empty">
+                  <p>Unable to load records. Check the backend is running.</p>
+
+                  <button
+                    type="button"
+                    className="bm-button"
+                    onClick={() => {
+                      setMessage('')
+                      setReloadKey((value) => value + 1)
+                    }}
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : visibleRecords.length === 0 ? (
+                <p className="bm-empty">
+                  {records.length === 0
+                    ? 'No Blocks added yet.'
+                    : 'No Blocks match your search.'}
+                </p>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Census Code</th>
+                      <th scope="col">Block Name</th>
+                      <th scope="col">District</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {visibleRecords.map((record) => (
+                      <tr
+                        key={record.id}
+                        className={
+                          editing?.id === record.id ? 'bm-selected' : ''
+                        }
+                      >
+                        <td>{record.censusCode}</td>
+
+                        <td>
+                          <button
+                            type="button"
+                            className="bm-record-button"
+                            disabled={busy}
+                            onClick={() => editRecord(record)}
+                            aria-label={`Edit ${record.name}, ${districtNameFor(record)}`}
+                            aria-pressed={editing?.id === record.id}
+                          >
+                            {record.name}
+                          </button>
+                        </td>
+
+                        <td>{districtNameFor(record)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            <div className="bm-search">
+              <label htmlFor="block-search">Search Block Name</label>
+
+              <input
+                id="block-search"
+                type="search"
+                value={searchName}
+                onChange={(event) => setSearchName(event.target.value)}
+                placeholder="Type a Block Name..."
+                disabled={loading || loadFailed}
+              />
+
+              <p className="bm-note" role="status">
+                {loading
+                  ? 'Loading records...'
+                  : loadFailed
+                    ? 'Records unavailable.'
+                    : `Showing ${visibleRecords.length} of ${records.length} records.`}
+              </p>
+
+              <p className="bm-note">
+                Click a Block Name to edit its details.
+              </p>
+            </div>
+          </section>
+        </div>
       </div>
     </main>
   )
-}
-
-const panelStyle = {
-  background: '#FFFFFF',
-  padding: '24px',
-  border: '1px solid #DFE6DF',
-  borderRadius: '12px',
-}
-
-const fieldStyle = {
-  display: 'block',
-  width: '100%',
-  padding: '12px',
-  marginTop: '8px',
-  border: '1px solid #AAB9B0',
-  borderRadius: '8px',
-  background: '#FFFFFF',
-  color: '#173A32',
-}
-
-const buttonStyle = {
-  padding: '10px 16px',
-  background: '#226C50',
-  color: '#FFFFFF',
-  border: 'none',
-  borderRadius: '8px',
-  cursor: 'pointer',
-}
-
-const cellStyle = {
-  padding: '12px',
-  borderBottom: '1px solid #DFE6DF',
 }

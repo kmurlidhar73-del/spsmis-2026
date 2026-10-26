@@ -28,19 +28,24 @@ type PanchayatRecord = {
   stateName?: string
 }
 
-async function readResponse(response: Response) {
-  if (!response.ok) {
-    const body = await response.json().catch(() => null)
-    throw new Error(body?.message || 'Request failed. Please try again.')
-  }
-
-  return response.json()
-}
-
 type PanchayatMasterPageProps = {
   locationId: string
   locationName: string
   locationSpsCode: string
+}
+
+async function readResponse(response: Response) {
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+
+    throw new Error(
+      typeof body?.message === 'string'
+        ? body.message
+        : 'Request failed. Please try again.'
+    )
+  }
+
+  return response.json()
 }
 
 export default function PanchayatMasterPage({
@@ -50,6 +55,7 @@ export default function PanchayatMasterPage({
 }: PanchayatMasterPageProps) {
   const endpoint =
     `/api/locations/${encodeURIComponent(locationId)}/panchayats`
+
   const [blocks, setBlocks] = useState<BlockRecord[]>([])
   const [subdistricts, setSubdistricts] = useState<SubDistrictRecord[]>([])
   const [records, setRecords] = useState<PanchayatRecord[]>([])
@@ -59,12 +65,15 @@ export default function PanchayatMasterPage({
   const [blockId, setBlockId] = useState('')
   const [subdistrictId, setSubdistrictId] = useState('')
   const [remark, setRemark] = useState('')
+  const [searchName, setSearchName] = useState('')
 
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+
+  const busy = loading || loadFailed || saving
 
   const selectedBlock = blocks.find((block) => block.id === blockId)
 
@@ -73,9 +82,27 @@ export default function PanchayatMasterPage({
       subdistrict.districtId === selectedBlock?.districtId
   )
 
-  const validSelection = availableSubdistricts.some(
-    (subdistrict) => subdistrict.id === subdistrictId
-  )
+  const validSelection =
+    Boolean(selectedBlock) &&
+    availableSubdistricts.some(
+      (subdistrict) => subdistrict.id === subdistrictId
+    )
+
+  function blockNameFor(record: PanchayatRecord) {
+    return (
+      blocks.find((block) => block.id === record.blockId)?.name ??
+      record.blockName ??
+      ''
+    )
+  }
+
+  const visibleRecords = records
+    .filter((record) =>
+      record.name
+        .toLowerCase()
+        .includes(searchName.trim().toLowerCase())
+    )
+    .sort((a, b) => a.name.localeCompare(b.name))
 
   useEffect(() => {
     const controller = new AbortController()
@@ -117,7 +144,7 @@ export default function PanchayatMasterPage({
 
     void loadData()
     return () => controller.abort()
-    }, [reloadKey, endpoint])
+  }, [reloadKey, endpoint])
 
   function clearForm() {
     setEditing(null)
@@ -127,7 +154,20 @@ export default function PanchayatMasterPage({
     setRemark('')
   }
 
+  function editRecord(record: PanchayatRecord) {
+    if (busy) return
+
+    setEditing(record)
+    setName(record.name)
+    setBlockId(record.blockId)
+    setSubdistrictId(record.subdistrictId)
+    setRemark(record.remark)
+    setMessage('')
+  }
+
   async function saveRecord() {
+    if (busy) return
+
     if (!name.trim() || !selectedBlock || !validSelection) {
       setMessage(
         'Enter Panchayat Name and select a Block and matching Sub-District.'
@@ -140,7 +180,7 @@ export default function PanchayatMasterPage({
 
     try {
       const response = await fetch(
-                editing
+        editing
           ? `${endpoint}/${encodeURIComponent(editing.id)}`
           : endpoint,
         {
@@ -160,6 +200,7 @@ export default function PanchayatMasterPage({
       const savedBlock = blocks.find(
         (block) => block.id === saved.blockId
       )
+
       const savedSubdistrict = subdistricts.find(
         (subdistrict) => subdistrict.id === saved.subdistrictId
       )
@@ -172,21 +213,16 @@ export default function PanchayatMasterPage({
         stateName: savedBlock?.stateName,
       }
 
-      setRecords((previous) => {
-        const updated = editing
+      setRecords((previous) =>
+        previous.some((record) => record.id === saved.id)
           ? previous.map((record) =>
               record.id === saved.id ? savedWithNames : record
             )
           : [...previous, savedWithNames]
-
-        return updated.sort((a, b) =>
-          (a.stateName ?? '').localeCompare(b.stateName ?? '') ||
-          (a.districtName ?? '').localeCompare(b.districtName ?? '') ||
-          a.name.localeCompare(b.name)
-        )
-      })
+      )
 
       clearForm()
+
       setMessage(
         editing
           ? 'Panchayat changes saved to the database.'
@@ -204,270 +240,444 @@ export default function PanchayatMasterPage({
   }
 
   return (
-    <main style={{
-      minHeight: '100vh',
-      padding: '32px 20px',
-      background: '#F5F7F4',
-      color: '#173A32',
-      fontFamily: 'Arial, sans-serif',
-    }}>
-      <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
+    <section className="panchayat-master">
+      <style>{`
+        .panchayat-master {
+          padding: 24px 0;
+          background: #F5F7F4;
+          color: #173A32;
+          font-family: Arial, sans-serif;
+          line-height: 1.5;
+        }
+
+        .panchayat-master,
+        .panchayat-master * {
+          box-sizing: border-box;
+        }
+
+        .panchayat-master .pm-container {
+          max-width: 1100px;
+          margin: 0 auto;
+        }
+
+        .panchayat-master .pm-layout {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+          gap: 20px;
+          align-items: start;
+        }
+
+        .panchayat-master .pm-panel {
+          min-width: 0;
+          background: #FFFFFF;
+          border: 1px solid #B8D3C2;
+          border-radius: 12px;
+          overflow: hidden;
+        }
+
+        .panchayat-master .pm-heading {
+          margin: 0;
+          padding: 16px 20px;
+          background: #226C50;
+          color: #E1ECE7;
+          border-bottom: 1px solid #226C50;
+          font-size: 20px;
+        }
+
+        .panchayat-master .pm-body {
+          padding: 20px;
+        }
+
+        .panchayat-master fieldset {
+          min-width: 0;
+          border: 0;
+          padding: 0;
+          margin: 0;
+        }
+
+        .panchayat-master .pm-field {
+          margin-bottom: 18px;
+        }
+
+        .panchayat-master label {
+          display: block;
+          margin-bottom: 6px;
+          font-weight: bold;
+        }
+
+        .panchayat-master input,
+        .panchayat-master select,
+        .panchayat-master textarea {
+          display: block;
+          width: 100%;
+          padding: 11px 12px;
+          background: #FFFFFF;
+          color: #173A32;
+          border: 1px solid #AAB9B0;
+          border-radius: 7px;
+          font: inherit;
+        }
+
+        .panchayat-master input[readonly] {
+          background: #F0F5F1;
+        }
+
+        .panchayat-master textarea {
+          resize: vertical;
+        }
+
+        .panchayat-master .pm-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+        }
+
+        .panchayat-master .pm-button {
+          padding: 10px 18px;
+          background: #226C50;
+          color: #E1ECE7;
+          border: 1px solid #226C50;
+          border-radius: 7px;
+          cursor: pointer;
+          font: inherit;
+        }
+
+        .panchayat-master .pm-secondary {
+          background: #FFFFFF;
+          color: #173A32;
+        }
+
+        .panchayat-master button:disabled {
+          cursor: not-allowed;
+          opacity: 0.6;
+        }
+
+        .panchayat-master .pm-record-window {
+          height: 420px;
+          overflow: auto;
+        }
+
+        .panchayat-master table {
+          width: 100%;
+          border-collapse: separate;
+          border-spacing: 0;
+          text-align: left;
+        }
+
+        .panchayat-master th {
+          position: sticky;
+          top: 0;
+          z-index: 1;
+          background: #F0F5F1;
+        }
+
+        .panchayat-master th,
+        .panchayat-master td {
+          padding: 11px 16px;
+          border-bottom: 1px solid #DFE6DF;
+          vertical-align: top;
+          overflow-wrap: anywhere;
+        }
+
+        .panchayat-master .pm-selected td {
+          background: #E8F2EB;
+        }
+
+        .panchayat-master .pm-record-button {
+          display: block;
+          width: 100%;
+          padding: 0;
+          background: transparent;
+          color: #173A32;
+          border: 0;
+          text-align: left;
+          cursor: pointer;
+          font: inherit;
+        }
+
+        .panchayat-master .pm-record-button:hover:not(:disabled) {
+          text-decoration: underline;
+        }
+
+        .panchayat-master .pm-search {
+          padding: 16px 20px;
+          border-top: 1px solid #B8D3C2;
+          background: #F5F7F4;
+        }
+
+        .panchayat-master .pm-note {
+          margin: 8px 0 0;
+          color: #52665C;
+          font-size: 14px;
+        }
+
+        .panchayat-master .pm-empty {
+          padding: 20px;
+        }
+
+        .panchayat-master :is(button, input, select, textarea):focus-visible {
+          outline: 3px solid #8BBBA2;
+          outline-offset: 2px;
+        }
+
+        @media (max-width: 850px) {
+          .panchayat-master .pm-layout {
+            grid-template-columns: minmax(0, 1fr);
+          }
+        }
+      `}</style>
+
+      <div className="pm-container">
         <p>SPS MIS / Location / Masters</p>
         <h1>Panchayat Master</h1>
+
         <p>
           Location: <strong>{locationName}</strong>
           {' | '}Location SPS Code: <strong>{locationSpsCode}</strong>
         </p>
 
-        <section style={panelStyle}>
-          <h2 style={{ marginTop: 0 }}>
-            {editing ? 'Edit Panchayat' : 'Add Panchayat'}
-          </h2>
-
+        <div className="pm-layout">
           <form
-            style={{ display: 'grid', gap: '18px' }}
+            className="pm-panel"
             onSubmit={(event) => {
               event.preventDefault()
-              if (!saving && !loading && !loadFailed) {
-                void saveRecord()
-              }
+              void saveRecord()
             }}
           >
-            <label>
-              SPS Code
-              <input
-                value={editing?.spsCode ?? 'Generated when saved'}
-                readOnly
-                style={fieldStyle}
-              />
-            </label>
+            <h2 className="pm-heading">
+              {editing ? 'Edit Panchayat' : 'Add Panchayat'}
+            </h2>
 
-            <label>
-              Panchayat Name
-              <input
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                required
-                disabled={saving}
-                style={fieldStyle}
-              />
-            </label>
+            <div className="pm-body">
+              <fieldset disabled={busy}>
+                <div className="pm-field">
+                  <label htmlFor="panchayat-sps-code">SPS Code</label>
+                  <input
+                    id="panchayat-sps-code"
+                    value={editing?.spsCode ?? ''}
+                    placeholder="Generated when saved"
+                    readOnly
+                  />
+                </div>
 
-            <label>
-              Block
-              <select
-                value={blockId}
-                onChange={(event) => {
-                  setBlockId(event.target.value)
-                  setSubdistrictId('')
-                }}
-                required
-                disabled={loading || loadFailed || saving}
-                style={fieldStyle}
-              >
-                <option value="">Select a Block</option>
-                {blocks.map((block) => (
-                  <option key={block.id} value={block.id}>
-                    {block.name} — {block.districtName} — {block.stateName}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <div className="pm-field">
+                  <label htmlFor="panchayat-name">Panchayat Name *</label>
+                  <input
+                    id="panchayat-name"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    required
+                  />
+                </div>
 
-            <label>
-              Sub-District
-              <select
-                value={subdistrictId}
-                onChange={(event) => setSubdistrictId(event.target.value)}
-                required
-                disabled={
-                  loading || loadFailed || saving || !selectedBlock
-                }
-                style={fieldStyle}
-              >
-                <option value="">Select a Sub-District</option>
-                {availableSubdistricts.map((subdistrict) => (
-                  <option key={subdistrict.id} value={subdistrict.id}>
-                    {subdistrict.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <div className="pm-field">
+                  <label htmlFor="panchayat-block">Block *</label>
+                  <select
+                    id="panchayat-block"
+                    value={blockId}
+                    onChange={(event) => {
+                      setBlockId(event.target.value)
+                      setSubdistrictId('')
+                    }}
+                    required
+                  >
+                    <option value="">Select a Block</option>
 
-            {selectedBlock && (
-              <p style={{ margin: 0 }}>
-                District: {selectedBlock.districtName}.
-                Only Sub-Districts from this district are listed.
-              </p>
-            )}
-
-            {!loading && !loadFailed && blocks.length === 0 && (
-              <p>Add a Block in Block Master first.</p>
-            )}
-
-            {!loading &&
-              !loadFailed &&
-              selectedBlock &&
-              availableSubdistricts.length === 0 && (
-                <p>
-                  Add a Sub-District for this district in
-                  Sub-District Master first.
-                </p>
-              )}
-
-            <label>
-              Remark
-              <textarea
-                value={remark}
-                onChange={(event) => setRemark(event.target.value)}
-                rows={3}
-                disabled={saving}
-                style={fieldStyle}
-              />
-            </label>
-
-            <div style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '12px',
-            }}>
-              <button
-                type="submit"
-                style={buttonStyle}
-                disabled={
-                  saving || loading || loadFailed || !validSelection
-                }
-              >
-                {saving ? 'Saving…' : editing ? 'Save changes' : 'Save'}
-              </button>
-
-              <button
-                type="button"
-                style={buttonStyle}
-                disabled={saving}
-                onClick={() => {
-                  clearForm()
-                  setMessage('')
-                }}
-              >
-                {editing ? 'Cancel edit' : 'Clear'}
-              </button>
-            </div>
-
-            <p role="status" style={{ margin: 0 }}>{message}</p>
-          </form>
-        </section>
-
-        <section style={{ ...panelStyle, marginTop: '24px' }}>
-          <h2 style={{ marginTop: 0 }}>Panchayats</h2>
-
-          {loading ? (
-            <p>Loading records…</p>
-          ) : loadFailed ? (
-            <>
-              <p>Unable to load records. Check the backend is running.</p>
-              <button
-                type="button"
-                style={buttonStyle}
-                onClick={() => {
-                  setMessage('')
-                  setReloadKey((value) => value + 1)
-                }}
-              >
-                Retry
-              </button>
-            </>
-          ) : records.length === 0 ? (
-            <p>No Panchayats added yet.</p>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                textAlign: 'left',
-              }}>
-                <thead>
-                  <tr>
-                    {[
-                      'SPS Code',
-                      'Panchayat Name',
-                      'Block',
-                      'Sub-District',
-                      'District',
-                      'Remark',
-                      'Action',
-                    ].map((heading) => (
-                      <th key={heading} style={cellStyle}>{heading}</th>
+                    {blocks.map((block) => (
+                      <option key={block.id} value={block.id}>
+                        {block.name} — {block.districtName} — {block.stateName}
+                      </option>
                     ))}
-                  </tr>
-                </thead>
+                  </select>
+                </div>
 
-                <tbody>
-                  {records.map((record) => (
-                    <tr key={record.id}>
-                      <td style={cellStyle}>{record.spsCode}</td>
-                      <td style={cellStyle}>{record.name}</td>
-                      <td style={cellStyle}>{record.blockName}</td>
-                      <td style={cellStyle}>{record.subdistrictName}</td>
-                      <td style={cellStyle}>{record.districtName}</td>
-                      <td style={cellStyle}>{record.remark}</td>
-                      <td style={cellStyle}>
-                        <button
-                          type="button"
-                          style={buttonStyle}
-                          disabled={saving}
-                          onClick={() => {
-                            setEditing(record)
-                            setName(record.name)
-                            setBlockId(record.blockId)
-                            setSubdistrictId(record.subdistrictId)
-                            setRemark(record.remark)
-                            setMessage('')
-                          }}
-                        >
-                          Edit
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                <div className="pm-field">
+                  <label htmlFor="panchayat-subdistrict">
+                    Sub-District *
+                  </label>
+                  <select
+                    id="panchayat-subdistrict"
+                    value={subdistrictId}
+                    onChange={(event) => setSubdistrictId(event.target.value)}
+                    disabled={!selectedBlock}
+                    required
+                  >
+                    <option value="">Select a Sub-District</option>
+
+                    {availableSubdistricts.map((subdistrict) => (
+                      <option key={subdistrict.id} value={subdistrict.id}>
+                        {subdistrict.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  {selectedBlock && (
+                    <p className="pm-note">
+                      District: {selectedBlock.districtName}.
+                      Only Sub-Districts from this district are listed.
+                    </p>
+                  )}
+                </div>
+
+                {!loading && !loadFailed && blocks.length === 0 && (
+                  <p>Add a Block in Block Master first.</p>
+                )}
+
+                {!loading &&
+                  !loadFailed &&
+                  selectedBlock &&
+                  availableSubdistricts.length === 0 && (
+                    <p>
+                      Add a Sub-District for this district in
+                      Sub-District Master first.
+                    </p>
+                  )}
+
+                <div className="pm-field">
+                  <label htmlFor="panchayat-remark">Remark</label>
+                  <textarea
+                    id="panchayat-remark"
+                    value={remark}
+                    onChange={(event) => setRemark(event.target.value)}
+                    rows={3}
+                  />
+                </div>
+
+                <div className="pm-actions">
+                  <button
+                    type="submit"
+                    className="pm-button"
+                    disabled={!validSelection}
+                  >
+                    {saving
+                      ? 'Saving...'
+                      : editing
+                        ? 'Save Changes'
+                        : 'Save'}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="pm-button pm-secondary"
+                    onClick={() => {
+                      clearForm()
+                      setMessage('')
+                    }}
+                  >
+                    {editing ? 'Cancel Edit' : 'Clear'}
+                  </button>
+                </div>
+              </fieldset>
+
+              <p role="status">{message}</p>
             </div>
-          )}
-        </section>
+          </form>
+
+          <section
+            className="pm-panel"
+            aria-labelledby="panchayat-records-heading"
+          >
+            <h2 id="panchayat-records-heading" className="pm-heading">
+              Saved Panchayats
+            </h2>
+
+            <div
+              className="pm-record-window"
+              role="region"
+              aria-label="Saved Panchayat records"
+              tabIndex={0}
+            >
+              {loading ? (
+                <p className="pm-empty">Loading Panchayats...</p>
+              ) : loadFailed ? (
+                <div className="pm-empty">
+                  <p>Unable to load records. Check the backend is running.</p>
+
+                  <button
+                    type="button"
+                    className="pm-button"
+                    onClick={() => {
+                      setMessage('')
+                      setReloadKey((value) => value + 1)
+                    }}
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : visibleRecords.length === 0 ? (
+                <p className="pm-empty">
+                  {records.length === 0
+                    ? 'No Panchayats added yet.'
+                    : 'No Panchayats match your search.'}
+                </p>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Code</th>
+                      <th scope="col">Name</th>
+                      <th scope="col">Block</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {visibleRecords.map((record) => (
+                      <tr
+                        key={record.id}
+                        className={
+                          editing?.id === record.id ? 'pm-selected' : ''
+                        }
+                      >
+                        <td>{record.spsCode}</td>
+
+                        <td>
+                          <button
+                            type="button"
+                            className="pm-record-button"
+                            disabled={busy}
+                            onClick={() => editRecord(record)}
+                            aria-label={`Edit ${record.name}, ${blockNameFor(record)}`}
+                            aria-pressed={editing?.id === record.id}
+                          >
+                            {record.name}
+                          </button>
+                        </td>
+
+                        <td>{blockNameFor(record)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            <div className="pm-search">
+              <label htmlFor="panchayat-search">Search Name</label>
+
+              <input
+                id="panchayat-search"
+                type="search"
+                value={searchName}
+                onChange={(event) => setSearchName(event.target.value)}
+                placeholder="Type a Panchayat Name..."
+                disabled={loading || loadFailed}
+              />
+
+              <p className="pm-note" role="status">
+                {loading
+                  ? 'Loading records...'
+                  : loadFailed
+                    ? 'Records unavailable.'
+                    : `Showing ${visibleRecords.length} of ${records.length} records.`}
+              </p>
+
+              <p className="pm-note">
+                Click a Name to edit its details.
+              </p>
+            </div>
+          </section>
+        </div>
       </div>
-    </main>
+    </section>
   )
-}
-
-const panelStyle = {
-  background: '#FFFFFF',
-  padding: '24px',
-  border: '1px solid #DFE6DF',
-  borderRadius: '12px',
-}
-
-const fieldStyle = {
-  display: 'block',
-  width: '100%',
-  padding: '12px',
-  marginTop: '8px',
-  border: '1px solid #AAB9B0',
-  borderRadius: '8px',
-  background: '#FFFFFF',
-  color: '#173A32',
-}
-
-const buttonStyle = {
-  padding: '10px 16px',
-  background: '#226C50',
-  color: '#FFFFFF',
-  border: 'none',
-  borderRadius: '8px',
-  cursor: 'pointer',
-}
-
-const cellStyle = {
-  padding: '12px',
-  borderBottom: '1px solid #DFE6DF',
 }

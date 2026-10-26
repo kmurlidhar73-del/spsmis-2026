@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { CSSProperties, FormEvent } from 'react'
+import type { FormEvent } from 'react'
 
 type Category = {
   id: string
@@ -26,6 +26,7 @@ export default function StructureMasterPage() {
   const [categoryId, setCategoryId] = useState('')
   const [name, setName] = useState('')
   const [remark, setRemark] = useState('')
+  const [searchName, setSearchName] = useState('')
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -34,6 +35,18 @@ export default function StructureMasterPage() {
   const [message, setMessage] = useState('')
 
   const busy = loading || saving || Boolean(loadError)
+
+  const visibleStructures = structures
+    .filter((structure) =>
+      structure.name
+        .toLowerCase()
+        .includes(searchName.trim().toLowerCase())
+    )
+    .sort((first, second) =>
+      first.code.localeCompare(second.code, undefined, {
+        numeric: true,
+      })
+    )
 
   useEffect(() => {
     const controller = new AbortController()
@@ -78,7 +91,6 @@ export default function StructureMasterPage() {
     }
 
     void loadRecords()
-
     return () => controller.abort()
   }, [])
 
@@ -97,6 +109,8 @@ export default function StructureMasterPage() {
   }
 
   function editStructure(structure: Structure) {
+    if (busy) return
+
     setEditing(structure)
     setCode(structure.code)
     setCategoryId(structure.categoryId)
@@ -108,7 +122,6 @@ export default function StructureMasterPage() {
 
   async function saveStructure(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-
     if (busy) return
 
     const values = {
@@ -158,17 +171,11 @@ export default function StructureMasterPage() {
 
       const saved: Structure = await response.json()
 
-      setStructures((current) => {
-        const updated = current.some((item) => item.id === saved.id)
+      setStructures((current) =>
+        current.some((item) => item.id === saved.id)
           ? current.map((item) => (item.id === saved.id ? saved : item))
           : [...current, saved]
-
-        return updated.sort((first, second) =>
-          first.code.localeCompare(second.code, undefined, {
-            numeric: true,
-          })
-        )
-      })
+      )
 
       resetFields()
       setMessage('Structure saved successfully.')
@@ -184,227 +191,325 @@ export default function StructureMasterPage() {
   }
 
   return (
-    <section style={pageStyle}>
+    <section className="structure-master">
+      <style>{`
+        .structure-master {
+          color: #173A32;
+          font-family: Arial, sans-serif;
+          line-height: 1.5;
+        }
+        .structure-master * {
+          box-sizing: border-box;
+        }
+        .structure-master .sm-layout {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+          gap: 20px;
+          align-items: start;
+        }
+        .structure-master .sm-panel {
+          min-width: 0;
+          background: #FFFFFF;
+          border: 1px solid #B8D3C2;
+          border-radius: 12px;
+          overflow: hidden;
+        }
+        .structure-master .sm-panel-heading {
+          margin: 0;
+          padding: 16px 20px;
+          background: #E8F2EB;
+          border-bottom: 1px solid #B8D3C2;
+          font-size: 20px;
+        }
+        .structure-master .sm-form-body {
+          padding: 20px;
+        }
+        .structure-master fieldset {
+          min-width: 0;
+          border: 0;
+          padding: 0;
+          margin: 0;
+        }
+        .structure-master .sm-field {
+          margin-bottom: 18px;
+        }
+        .structure-master label {
+          display: block;
+          margin-bottom: 6px;
+          font-weight: bold;
+        }
+        .structure-master input,
+        .structure-master select,
+        .structure-master textarea {
+          display: block;
+          width: 100%;
+          padding: 11px 12px;
+          background: #FFFFFF;
+          color: #173A32;
+          border: 1px solid #AAB9B0;
+          border-radius: 7px;
+          font: inherit;
+        }
+        .structure-master textarea {
+          resize: vertical;
+        }
+        .structure-master .sm-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+        }
+        .structure-master .sm-button {
+          padding: 10px 18px;
+          background: #226C50;
+          color: #FFFFFF;
+          border: 1px solid #226C50;
+          border-radius: 7px;
+          cursor: pointer;
+          font: inherit;
+        }
+        .structure-master .sm-secondary {
+          background: #FFFFFF;
+          color: #173A32;
+        }
+        .structure-master button:disabled {
+          cursor: wait;
+          opacity: 0.6;
+        }
+        .structure-master .sm-record-window {
+          height: 420px;
+          overflow: auto;
+        }
+        .structure-master table {
+          width: 100%;
+          border-collapse: separate;
+          border-spacing: 0;
+          text-align: left;
+        }
+        .structure-master th {
+          position: sticky;
+          top: 0;
+          z-index: 1;
+          background: #F0F5F1;
+        }
+        .structure-master th,
+        .structure-master td {
+          padding: 11px 16px;
+          border-bottom: 1px solid #DFE6DF;
+          vertical-align: top;
+          overflow-wrap: anywhere;
+        }
+        .structure-master .sm-selected td {
+          background: #E8F2EB;
+        }
+        .structure-master .sm-record-button {
+          display: block;
+          width: 100%;
+          padding: 0;
+          background: transparent;
+          color: #173A32;
+          border: 0;
+          text-align: left;
+          cursor: pointer;
+          font: inherit;
+        }
+        .structure-master .sm-record-button:hover {
+          text-decoration: underline;
+        }
+        .structure-master .sm-search {
+          padding: 16px 20px;
+          border-top: 1px solid #B8D3C2;
+          background: #F5F7F4;
+        }
+        .structure-master .sm-note {
+          margin: 8px 0 0;
+          color: #52665C;
+          font-size: 14px;
+        }
+        .structure-master .sm-empty {
+          padding: 20px;
+        }
+        .structure-master .sm-error {
+          color: #A12622;
+        }
+        .structure-master :is(button, input, select, textarea):focus-visible {
+          outline: 3px solid #8BBBA2;
+          outline-offset: 2px;
+        }
+        @media (max-width: 850px) {
+          .structure-master .sm-layout {
+            grid-template-columns: minmax(0, 1fr);
+          }
+        }
+      `}</style>
+
       <p>SPS MIS / Admin / Watershed / Masters</p>
       <h1>Structure Master</h1>
-      <p>Maintain Structure Codes, categories, names and remarks.</p>
 
       {loadError && (
-        <p role="alert" style={{ color: '#A12622' }}>
-          {loadError}
-        </p>
+        <p role="alert" className="sm-error">{loadError}</p>
       )}
 
-      <form onSubmit={saveStructure} style={panelStyle}>
-        <h2 style={{ marginTop: 0 }}>
-          {editing ? 'Edit Structure' : 'Add Structure'}
-        </h2>
+      <div className="sm-layout">
+        <form onSubmit={saveStructure} className="sm-panel">
+          <h2 className="sm-panel-heading">
+            {editing ? 'Edit Structure' : 'Add Structure'}
+          </h2>
 
-        <fieldset
-          disabled={busy}
-          style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
+          <div className="sm-form-body">
+            <fieldset disabled={busy}>
+              <div className="sm-field">
+                <label htmlFor="structure-code">Structure Code *</label>
+                <input
+                  id="structure-code"
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                  inputMode="numeric"
+                  pattern="[0-9]+"
+                  required
+                />
+              </div>
+
+              <div className="sm-field">
+                <label htmlFor="structure-category">Category *</label>
+                <select
+                  id="structure-category"
+                  value={categoryId}
+                  onChange={(event) => setCategoryId(event.target.value)}
+                  required
+                >
+                  <option value="">
+                    {loading ? 'Loading Categories...' : 'Select a Category'}
+                  </option>
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="sm-field">
+                <label htmlFor="structure-name">Structure Name *</label>
+                <input
+                  id="structure-name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="sm-field">
+                <label htmlFor="structure-remark">Remark</label>
+                <textarea
+                  id="structure-remark"
+                  value={remark}
+                  onChange={(event) => setRemark(event.target.value)}
+                  rows={3}
+                />
+              </div>
+
+              <div className="sm-actions">
+                <button type="submit" className="sm-button">
+                  {saving ? 'Saving...' : 'Save'}
+                </button>
+                <button
+                  type="button"
+                  onClick={clearForm}
+                  className="sm-button sm-secondary"
+                >
+                  {editing ? 'Cancel Edit' : 'Clear'}
+                </button>
+              </div>
+            </fieldset>
+
+            {error && (
+              <p role="alert" className="sm-error">{error}</p>
+            )}
+            <p role="status">{message}</p>
+          </div>
+        </form>
+
+        <section
+          className="sm-panel"
+          aria-labelledby="structure-records-heading"
         >
-          <label htmlFor="structure-code">Structure Code *</label>
-          <input
-            id="structure-code"
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-            inputMode="numeric"
-            pattern="[0-9]+"
-            required
-            style={fieldStyle}
-          />
-
-          <label htmlFor="structure-category" style={labelStyle}>
-            Category *
-          </label>
-          <select
-            id="structure-category"
-            value={categoryId}
-            onChange={(event) => setCategoryId(event.target.value)}
-            required
-            style={fieldStyle}
-          >
-            <option value="">
-              {loading ? 'Loading Categories...' : 'Select a Category'}
-            </option>
-
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
-
-          <label htmlFor="structure-name" style={labelStyle}>
-            Structure Name *
-          </label>
-          <input
-            id="structure-name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            required
-            style={fieldStyle}
-          />
-
-          <label htmlFor="structure-remark" style={labelStyle}>
-            Remark
-          </label>
-          <textarea
-            id="structure-remark"
-            value={remark}
-            onChange={(event) => setRemark(event.target.value)}
-            rows={3}
-            style={{ ...fieldStyle, resize: 'vertical' }}
-          />
+          <h2 id="structure-records-heading" className="sm-panel-heading">
+            Saved Structures
+          </h2>
 
           <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '12px',
-              marginTop: '24px',
-            }}
+            className="sm-record-window"
+            role="region"
+            aria-label="Saved Structure records"
+            tabIndex={0}
           >
-            <button type="submit" style={buttonStyle}>
-              {saving ? 'Saving...' : 'Save'}
-            </button>
-
-            <button
-              type="button"
-              onClick={clearForm}
-              style={secondaryButtonStyle}
-            >
-              {editing ? 'Cancel Edit' : 'Clear'}
-            </button>
-          </div>
-        </fieldset>
-      </form>
-
-      {error && (
-        <p role="alert" style={{ color: '#A12622' }}>
-          {error}
-        </p>
-      )}
-
-      <p role="status">{message}</p>
-
-      <section style={panelStyle} aria-labelledby="structure-list-heading">
-        <h2 id="structure-list-heading" style={{ marginTop: 0 }}>
-          Saved Structures ({structures.length})
-        </h2>
-
-        {loading ? (
-          <p>Loading Structures...</p>
-        ) : loadError ? (
-          <p>Refresh the page after checking the backend.</p>
-        ) : structures.length === 0 ? (
-          <p>No Structures added yet.</p>
-        ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table
-              style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                textAlign: 'left',
-              }}
-            >
-              <thead>
-                <tr>
-                  <th scope="col" style={cellStyle}>Code</th>
-                  <th scope="col" style={cellStyle}>Category</th>
-                  <th scope="col" style={cellStyle}>Structure Name</th>
-                  <th scope="col" style={cellStyle}>Remark</th>
-                  <th scope="col" style={cellStyle}>Action</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {structures.map((structure) => (
-                  <tr key={structure.id}>
-                    <td style={cellStyle}>{structure.code}</td>
-                    <td style={cellStyle}>
-                      {categories.find(
-                        (category) => category.id === structure.categoryId
-                      )?.name ?? 'Category unavailable'}
-                    </td>
-                    <td style={cellStyle}>{structure.name}</td>
-                    <td style={cellStyle}>{structure.remark}</td>
-                    <td style={cellStyle}>
-                      <button
-                        type="button"
-                        onClick={() => editStructure(structure)}
-                        disabled={busy}
-                        style={secondaryButtonStyle}
-                        aria-label={`Edit ${structure.name}`}
-                      >
-                        Edit
-                      </button>
-                    </td>
+            {loading ? (
+              <p className="sm-empty">Loading Structures...</p>
+            ) : loadError ? (
+              <p className="sm-empty">
+                Check the backend and refresh the page.
+              </p>
+            ) : visibleStructures.length === 0 ? (
+              <p className="sm-empty">
+                {structures.length === 0
+                  ? 'No Structures added yet.'
+                  : 'No Structures match your search.'}
+              </p>
+            ) : (
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Code</th>
+                    <th scope="col">Structure Name</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {visibleStructures.map((structure) => (
+                    <tr
+                      key={structure.id}
+                      className={
+                        editing?.id === structure.id ? 'sm-selected' : ''
+                      }
+                    >
+                      <td>{structure.code}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="sm-record-button"
+                          disabled={busy}
+                          onClick={() => editStructure(structure)}
+                          aria-label={`Edit ${structure.name}, Code ${structure.code}`}
+                          aria-pressed={editing?.id === structure.id}
+                        >
+                          {structure.name}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
-        )}
-      </section>
+
+          <div className="sm-search">
+            <label htmlFor="structure-search">Search Structure Name</label>
+            <input
+              id="structure-search"
+              type="search"
+              value={searchName}
+              onChange={(event) => setSearchName(event.target.value)}
+              placeholder="Type a Structure Name..."
+              disabled={loading || Boolean(loadError)}
+            />
+            <p className="sm-note" role="status">
+              Showing {visibleStructures.length} of {structures.length} records.
+            </p>
+            <p className="sm-note">
+              Click a Structure Name to edit its details.
+            </p>
+          </div>
+        </section>
+      </div>
     </section>
   )
-}
-
-const pageStyle: CSSProperties = {
-  padding: '24px',
-  background: '#F5F7F4',
-  color: '#173A32',
-  fontFamily: 'Arial, sans-serif',
-  lineHeight: 1.5,
-}
-
-const panelStyle: CSSProperties = {
-  padding: '24px',
-  marginTop: '24px',
-  background: '#FFFFFF',
-  border: '1px solid #DFE6DF',
-  borderRadius: '12px',
-}
-
-const labelStyle: CSSProperties = {
-  display: 'block',
-  marginTop: '20px',
-}
-
-const fieldStyle: CSSProperties = {
-  display: 'block',
-  width: '100%',
-  boxSizing: 'border-box',
-  marginTop: '8px',
-  padding: '12px',
-  border: '1px solid #AAB9B0',
-  borderRadius: '8px',
-  background: '#FFFFFF',
-  color: '#173A32',
-  fontFamily: 'inherit',
-  fontSize: '16px',
-}
-
-const buttonStyle: CSSProperties = {
-  padding: '10px 18px',
-  border: '1px solid #226C50',
-  borderRadius: '8px',
-  background: '#226C50',
-  color: '#FFFFFF',
-  cursor: 'pointer',
-  fontFamily: 'inherit',
-  fontSize: '15px',
-}
-
-const secondaryButtonStyle: CSSProperties = {
-  ...buttonStyle,
-  background: '#FFFFFF',
-  color: '#173A32',
-}
-
-const cellStyle: CSSProperties = {
-  padding: '12px',
-  borderBottom: '1px solid #DFE6DF',
 }

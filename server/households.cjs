@@ -134,7 +134,32 @@ module.exports = function createHouseholdRouter(pool) {
       handleError(error, res)
     }
   })
+  router.get('/member-records', async (req, res) => {
+    try {
+      const result = await pool.query(
+        `SELECT
+           m.id::text AS id,
+           m.household_id::text AS "householdId",
+           m.name,
+           m.father_husband_name AS "fatherHusbandName",
+           v.name AS "villageName",
+           m.account_number AS "accountNumber"
+         FROM public.members m
+         JOIN public.households h
+           ON h.id = m.household_id
+         JOIN public.villages v
+           ON v.id = h.village_id
+         WHERE h.location_id = $1
+           AND m.location_id = $1
+         ORDER BY m.name, m.father_husband_name, m.id`,
+        [req.params.locationId]
+      )
 
+      res.json(result.rows)
+    } catch (error) {
+      handleError(error, res)
+    }
+  })
   router.get('/:id', async (req, res) => {
     if (!validId(req.params.id)) {
       return res.status(400).json({ message: 'Invalid Household ID.' })

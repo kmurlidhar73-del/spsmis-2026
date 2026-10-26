@@ -10,7 +10,12 @@ type StateRecord = {
 async function readResponse(response: Response) {
   if (!response.ok) {
     const body = await response.json().catch(() => null)
-    throw new Error(body?.message || 'Request failed. Please try again.')
+
+    throw new Error(
+      typeof body?.message === 'string'
+        ? body.message
+        : 'Request failed. Please try again.'
+    )
   }
 
   return response.json()
@@ -22,13 +27,16 @@ export default function StateMasterPage() {
   const [censusCode, setCensusCode] = useState('')
   const [editing, setEditing] = useState<StateRecord | null>(null)
   const [searchName, setSearchName] = useState('')
-  const [message, setMessage] = useState('')
+
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
 
-  const busy = saving || loading || loadFailed
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+
+  const busy = loading || loadFailed || saving
 
   const visibleRecords = records
     .filter((record) =>
@@ -36,7 +44,7 @@ export default function StateMasterPage() {
         .toLowerCase()
         .includes(searchName.trim().toLowerCase())
     )
-    .sort((a, b) => a.name.localeCompare(b.name))
+    .sort((first, second) => first.name.localeCompare(second.name))
 
   useEffect(() => {
     const controller = new AbortController()
@@ -44,11 +52,13 @@ export default function StateMasterPage() {
     async function loadStates() {
       setLoading(true)
       setLoadFailed(false)
+      setError('')
 
       try {
         const response = await fetch('/api/states', {
           signal: controller.signal,
         })
+
         const data: StateRecord[] = await readResponse(response)
 
         if (!controller.signal.aborted) {
@@ -57,10 +67,10 @@ export default function StateMasterPage() {
       } catch (error) {
         if (!controller.signal.aborted) {
           setLoadFailed(true)
-          setMessage(
+          setError(
             error instanceof Error
               ? error.message
-              : 'Unable to load states.'
+              : 'Unable to load States.'
           )
         }
       } finally {
@@ -75,10 +85,16 @@ export default function StateMasterPage() {
     return () => controller.abort()
   }, [reloadKey])
 
-  function clearForm() {
+  function resetFields() {
+    setEditing(null)
     setName('')
     setCensusCode('')
-    setEditing(null)
+  }
+
+  function clearForm() {
+    resetFields()
+    setError('')
+    setMessage('')
   }
 
   function editRecord(record: StateRecord) {
@@ -87,27 +103,32 @@ export default function StateMasterPage() {
     setEditing(record)
     setName(record.name)
     setCensusCode(record.censusCode)
+    setError('')
     setMessage('')
   }
 
   async function saveRecord() {
     if (busy) return
 
+    setError('')
+    setMessage('')
+
     const cleanName = name.trim()
     const cleanCensusCode = censusCode.trim()
 
     if (!cleanName || !cleanCensusCode) {
-      setMessage('Enter both State Name and Census Code.')
+      setError('Enter both State Name and Census Code.')
       return
     }
 
     if (!/^\d+$/.test(cleanCensusCode)) {
-      setMessage('Census Code must contain digits only.')
+      setError('Census Code must contain digits only.')
       return
     }
 
+    const wasEditing = editing !== null
+
     setSaving(true)
-    setMessage('')
 
     try {
       const response = await fetch(
@@ -134,17 +155,18 @@ export default function StateMasterPage() {
         return updated.sort((a, b) => a.name.localeCompare(b.name))
       })
 
-      clearForm()
+      resetFields()
+
       setMessage(
-        editing
+        wasEditing
           ? 'State changes saved to the database.'
           : 'State saved to the database.'
       )
     } catch (error) {
-      setMessage(
+      setError(
         error instanceof Error
           ? error.message
-          : 'Unable to save. Please try again.'
+          : 'Unable to save State. Please try again.'
       )
     } finally {
       setSaving(false)
@@ -155,150 +177,323 @@ export default function StateMasterPage() {
     <main className="state-master">
       <style>{`
         .state-master {
+          --stm-navy: #142D4E;
+          --stm-teal: #087F8C;
+          --stm-background: #F4F7FB;
+          --stm-surface: #FFFFFF;
+          --stm-pale-blue: #E8EFF8;
+          --stm-text: #243449;
+          --stm-muted: #64748B;
+          --stm-border: #D8E1EC;
+          --stm-error: #B42318;
+
           min-height: 100vh;
-          padding: 32px 20px;
-          background: #F5F7F4;
-          color: #173A32;
+          padding: 32px 24px;
+          background: var(--stm-background);
+          color: var(--stm-text);
           font-family: Arial, sans-serif;
+          font-size: 15px;
           line-height: 1.5;
         }
+
+        .state-master,
         .state-master * {
           box-sizing: border-box;
         }
+
         .state-master .stm-container {
-          max-width: 1100px;
+          max-width: 1200px;
           margin: 0 auto;
         }
+
+        .state-master .stm-breadcrumb {
+          margin: 0 0 12px;
+          color: var(--stm-muted);
+          font-size: 13px;
+        }
+
+        .state-master .stm-page-heading {
+          margin: 0;
+          color: var(--stm-navy);
+          font-size: 30px;
+          line-height: 1.25;
+        }
+
+        .state-master .stm-description {
+          margin: 10px 0 26px;
+          color: var(--stm-muted);
+        }
+
         .state-master .stm-layout {
           display: grid;
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-          gap: 20px;
+          grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+          gap: 24px;
           align-items: start;
         }
+
         .state-master .stm-panel {
           min-width: 0;
-          background: #FFFFFF;
-          border: 1px solid #B8D3C2;
-          border-radius: 12px;
           overflow: hidden;
+          background: var(--stm-surface);
+          border: 1px solid var(--stm-border);
+          border-radius: 10px;
+          box-shadow: 0 3px 14px rgba(20, 45, 78, 0.04);
         }
-        .state-master .stm-heading {
+
+        .state-master .stm-panel-header {
+          padding: 18px 22px;
+          background: var(--stm-navy);
+          color: #D5E2F1;
+        }
+
+        .state-master .stm-panel-title {
           margin: 0;
-          padding: 16px 20px;
-          background: #E8F2EB;
-          border-bottom: 1px solid #B8D3C2;
-          font-size: 20px;
+          font-size: 18px;
+          line-height: 1.4;
         }
-        .state-master .stm-body {
-          padding: 20px;
+
+        .state-master .stm-panel-description {
+          margin: 5px 0 0;
+          color: #D5E2F1;
+          font-size: 13px;
         }
+
+        .state-master .stm-form-body {
+          padding: 24px 22px;
+        }
+
         .state-master fieldset {
           min-width: 0;
-          border: 0;
-          padding: 0;
           margin: 0;
+          padding: 0;
+          border: 0;
         }
+
         .state-master .stm-field {
-          margin-bottom: 18px;
+          margin-bottom: 20px;
         }
+
         .state-master label {
           display: block;
-          margin-bottom: 6px;
+          margin-bottom: 7px;
+          color: var(--stm-text);
+          font-size: 14px;
           font-weight: bold;
         }
+
+        .state-master .stm-required {
+          color: var(--stm-error);
+        }
+
         .state-master input {
           display: block;
           width: 100%;
+          min-height: 44px;
           padding: 11px 12px;
-          background: #FFFFFF;
-          color: #173A32;
-          border: 1px solid #AAB9B0;
+          border: 1px solid var(--stm-border);
           border-radius: 7px;
+          background: var(--stm-surface);
+          color: var(--stm-text);
           font: inherit;
         }
-        .state-master input[readonly] {
-          background: #F0F5F1;
+
+        .state-master input::placeholder {
+          color: var(--stm-muted);
+          opacity: 1;
         }
+
+        .state-master input[readonly] {
+          background: #F0F4F9;
+          color: #52657D;
+        }
+
+        .state-master .stm-field-note {
+          margin: 6px 0 0;
+          color: var(--stm-muted);
+          font-size: 12px;
+        }
+
         .state-master .stm-actions {
           display: flex;
           flex-wrap: wrap;
-          gap: 10px;
+          gap: 12px;
+          padding-top: 4px;
         }
+
         .state-master .stm-button {
+          min-height: 44px;
           padding: 10px 18px;
-          background: #226C50;
-          color: #FFFFFF;
-          border: 1px solid #226C50;
+          border: 1px solid var(--stm-teal);
           border-radius: 7px;
-          cursor: pointer;
+          background: var(--stm-teal);
+          color: #FFFFFF;
           font: inherit;
+          font-weight: bold;
+          cursor: pointer;
         }
+
+        .state-master .stm-button:hover:not(:disabled) {
+          background: #066B76;
+          border-color: #066B76;
+        }
+
         .state-master .stm-secondary {
           background: #FFFFFF;
-          color: #173A32;
+          border-color: #B9C8DA;
+          color: var(--stm-navy);
         }
+
+        .state-master .stm-secondary:hover:not(:disabled) {
+          background: var(--stm-pale-blue);
+          border-color: #B9C8DA;
+        }
+
         .state-master button:disabled {
-          cursor: wait;
-          opacity: 0.6;
+          opacity: 0.55;
+          cursor: not-allowed;
         }
+
+        .state-master .stm-required-note {
+          margin: 16px 0 0;
+          color: var(--stm-muted);
+          font-size: 12px;
+        }
+
+        .state-master .stm-feedback {
+          margin: 16px 0 0;
+          padding: 12px;
+          border-radius: 7px;
+          font-size: 14px;
+        }
+
+        .state-master .stm-error {
+          background: #FEF3F2;
+          color: var(--stm-error);
+          border: 1px solid #FECDCA;
+        }
+
+        .state-master .stm-success {
+          background: #EAF7F8;
+          color: #08636C;
+          border: 1px solid #B8E0E4;
+        }
+
         .state-master .stm-record-window {
           height: 420px;
           overflow: auto;
         }
+
         .state-master table {
           width: 100%;
-          border-collapse: separate;
           border-spacing: 0;
+          border-collapse: separate;
+          table-layout: fixed;
           text-align: left;
         }
+
+        .state-master .stm-code-column {
+          width: 38%;
+        }
+
         .state-master th {
           position: sticky;
           top: 0;
           z-index: 1;
-          background: #F0F5F1;
+          background: var(--stm-pale-blue);
+          color: var(--stm-navy);
+          font-size: 13px;
         }
+
         .state-master th,
         .state-master td {
-          padding: 11px 16px;
-          border-bottom: 1px solid #DFE6DF;
+          padding: 13px 18px;
+          border-bottom: 1px solid var(--stm-border);
           vertical-align: top;
           overflow-wrap: anywhere;
         }
-        .state-master .stm-selected td {
-          background: #E8F2EB;
+
+        .state-master td {
+          font-size: 14px;
         }
+
+        .state-master tbody tr:hover td {
+          background: #F4F8FC;
+        }
+
+        .state-master .stm-selected td,
+        .state-master .stm-selected:hover td {
+          background: var(--stm-pale-blue);
+        }
+
+        .state-master .stm-selected td:first-child {
+          box-shadow: inset 3px 0 0 var(--stm-teal);
+        }
+
         .state-master .stm-record-button {
           display: block;
           width: 100%;
+          margin: 0;
           padding: 0;
-          background: transparent;
-          color: #173A32;
           border: 0;
+          background: transparent;
+          color: var(--stm-navy);
           text-align: left;
-          cursor: pointer;
           font: inherit;
+          font-weight: bold;
+          cursor: pointer;
         }
-        .state-master .stm-record-button:hover {
+
+        .state-master .stm-record-button:hover:not(:disabled) {
+          color: var(--stm-teal);
           text-decoration: underline;
         }
-        .state-master .stm-search {
-          padding: 16px 20px;
-          border-top: 1px solid #B8D3C2;
-          background: #F5F7F4;
-        }
-        .state-master .stm-note {
-          margin: 8px 0 0;
-          color: #52665C;
-          font-size: 14px;
-        }
+
         .state-master .stm-empty {
-          padding: 20px;
+          padding: 22px;
+          color: var(--stm-muted);
         }
-        .state-master :is(button, input):focus-visible {
-          outline: 3px solid #8BBBA2;
-          outline-offset: 2px;
+
+        .state-master .stm-search {
+          padding: 18px 22px;
+          border-top: 1px solid var(--stm-border);
+          background: #F8FAFD;
         }
+
+        .state-master .stm-search-input {
+          position: relative;
+        }
+
+        .state-master .stm-search-icon {
+          position: absolute;
+          top: 50%;
+          left: 13px;
+          width: 18px;
+          height: 18px;
+          color: var(--stm-muted);
+          transform: translateY(-50%);
+          pointer-events: none;
+        }
+
+        .state-master .stm-search-input input {
+          padding-left: 40px;
+        }
+
+        .state-master .stm-note {
+          margin: 9px 0 0;
+          color: var(--stm-muted);
+          font-size: 12px;
+        }
+
+        .state-master :is(button, input, .stm-record-window):focus-visible {
+          outline: 3px solid #8FCBD2;
+          outline-offset: 3px;
+        }
+
         @media (max-width: 850px) {
+          .state-master {
+            padding: 24px 16px;
+          }
+
           .state-master .stm-layout {
             grid-template-columns: minmax(0, 1fr);
           }
@@ -306,8 +501,15 @@ export default function StateMasterPage() {
       `}</style>
 
       <div className="stm-container">
-        <p>SPS MIS / Administration / Shared Masters</p>
-        <h1>State Master</h1>
+        <p className="stm-breadcrumb">
+          Administration / Shared Masters / State
+        </p>
+
+        <h1 className="stm-page-heading">State Master</h1>
+
+        <p className="stm-description">
+          Manage State names and Census Codes.
+        </p>
 
         <div className="stm-layout">
           <form
@@ -317,42 +519,61 @@ export default function StateMasterPage() {
               void saveRecord()
             }}
           >
-            <h2 className="stm-heading">
-              {editing ? 'Edit State' : 'Add State'}
-            </h2>
+            <header className="stm-panel-header">
+              <h2 className="stm-panel-title">
+                {editing ? 'Edit State' : 'Add State'}
+              </h2>
 
-            <div className="stm-body">
+              <p className="stm-panel-description">
+                {editing
+                  ? 'Update the selected State record.'
+                  : 'Enter details to create a State record.'}
+              </p>
+            </header>
+
+            <div className="stm-form-body">
               <fieldset disabled={busy}>
                 <div className="stm-field">
                   <label htmlFor="state-auto-code">
-                    Auto-generated Code
+                    Auto-generated State Code
                   </label>
+
                   <input
                     id="state-auto-code"
                     value={editing?.code ?? ''}
                     placeholder="Generated when saved"
                     readOnly
                   />
+
+                  <p className="stm-field-note">
+                    Assigned automatically by SPS MIS.
+                  </p>
                 </div>
 
                 <div className="stm-field">
-                  <label htmlFor="state-name">State Name *</label>
+                  <label htmlFor="state-name">
+                    State Name <span className="stm-required">*</span>
+                  </label>
+
                   <input
                     id="state-name"
                     value={name}
                     onChange={(event) => setName(event.target.value)}
+                    placeholder="Enter State Name"
                     required
                   />
                 </div>
 
                 <div className="stm-field">
                   <label htmlFor="state-census-code">
-                    State Census Code *
+                    Census Code <span className="stm-required">*</span>
                   </label>
+
                   <input
                     id="state-census-code"
                     value={censusCode}
                     onChange={(event) => setCensusCode(event.target.value)}
+                    placeholder="Enter Census Code"
                     inputMode="numeric"
                     pattern="[0-9]+"
                     required
@@ -371,17 +592,30 @@ export default function StateMasterPage() {
                   <button
                     type="button"
                     className="stm-button stm-secondary"
-                    onClick={() => {
-                      clearForm()
-                      setMessage('')
-                    }}
+                    onClick={clearForm}
                   >
                     {editing ? 'Cancel Edit' : 'Clear'}
                   </button>
                 </div>
+
+                <p className="stm-required-note">
+                  * Required fields
+                </p>
               </fieldset>
 
-              <p role="status">{message}</p>
+              {error && (
+                <p role="alert" className="stm-feedback stm-error">
+                  {error}
+                </p>
+              )}
+
+              <div role="status" aria-live="polite">
+                {message && (
+                  <p className="stm-feedback stm-success">
+                    {message}
+                  </p>
+                )}
+              </div>
             </div>
           </form>
 
@@ -389,9 +623,18 @@ export default function StateMasterPage() {
             className="stm-panel"
             aria-labelledby="state-records-heading"
           >
-            <h2 id="state-records-heading" className="stm-heading">
-              Saved States
-            </h2>
+            <header className="stm-panel-header">
+              <h2
+                id="state-records-heading"
+                className="stm-panel-title"
+              >
+                Saved States
+              </h2>
+
+              <p className="stm-panel-description">
+                Select a State Name to edit its details.
+              </p>
+            </header>
 
             <div
               className="stm-record-window"
@@ -406,11 +649,13 @@ export default function StateMasterPage() {
                   <p>
                     Could not load States. Check that the backend is running.
                   </p>
+
                   <button
                     type="button"
                     className="stm-button"
                     onClick={() => {
                       setMessage('')
+                      setError('')
                       setReloadKey((value) => value + 1)
                     }}
                   >
@@ -425,6 +670,11 @@ export default function StateMasterPage() {
                 </p>
               ) : (
                 <table>
+                  <colgroup>
+                    <col className="stm-code-column" />
+                    <col />
+                  </colgroup>
+
                   <thead>
                     <tr>
                       <th scope="col">State Census Code</th>
@@ -437,10 +687,13 @@ export default function StateMasterPage() {
                       <tr
                         key={record.id}
                         className={
-                          editing?.id === record.id ? 'stm-selected' : ''
+                          editing?.id === record.id
+                            ? 'stm-selected'
+                            : ''
                         }
                       >
                         <td>{record.censusCode}</td>
+
                         <td>
                           <button
                             type="button"
@@ -461,18 +714,42 @@ export default function StateMasterPage() {
             </div>
 
             <div className="stm-search">
-              <label htmlFor="state-search">Search State Name</label>
-              <input
-                id="state-search"
-                type="search"
-                value={searchName}
-                onChange={(event) => setSearchName(event.target.value)}
-                placeholder="Type a State Name..."
-                disabled={loading || loadFailed}
-              />
+              <label htmlFor="state-search">
+                Search State Name
+              </label>
+
+              <div className="stm-search-input">
+                <svg
+                  className="stm-search-icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="10.5" cy="10.5" r="6.5" />
+                  <path d="m16 16 4.5 4.5" />
+                </svg>
+
+                <input
+                  id="state-search"
+                  type="search"
+                  value={searchName}
+                  onChange={(event) => setSearchName(event.target.value)}
+                  placeholder="Type a State Name..."
+                  disabled={loading || loadFailed}
+                />
+              </div>
+
               <p className="stm-note" role="status">
-                Showing {visibleRecords.length} of {records.length} records.
+                {loading
+                  ? 'Loading records...'
+                  : loadFailed
+                    ? 'Records unavailable.'
+                    : `Showing ${visibleRecords.length} of ${records.length} records.`}
               </p>
+
               <p className="stm-note">
                 Click a State Name to edit its details.
               </p>

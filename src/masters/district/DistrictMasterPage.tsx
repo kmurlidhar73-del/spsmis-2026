@@ -30,11 +30,32 @@ export default function DistrictMasterPage() {
   const [censusCode, setCensusCode] = useState('')
   const [stateId, setStateId] = useState('')
   const [editing, setEditing] = useState<DistrictRecord | null>(null)
+  const [searchName, setSearchName] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+
+  const busy = loading || loadFailed || saving
+  const cannotSave = busy || states.length === 0
+
+  function stateNameFor(record: DistrictRecord) {
+    return states.find((state) => state.id === record.stateId)?.name
+      ?? record.stateName
+      ?? ''
+  }
+
+  const visibleRecords = records
+    .filter((record) =>
+      record.name
+        .toLowerCase()
+        .includes(searchName.trim().toLowerCase())
+    )
+    .sort((a, b) =>
+      stateNameFor(a).localeCompare(stateNameFor(b)) ||
+      a.name.localeCompare(b.name)
+    )
 
   useEffect(() => {
     const controller = new AbortController()
@@ -85,7 +106,19 @@ export default function DistrictMasterPage() {
     setStateId('')
   }
 
+  function editRecord(record: DistrictRecord) {
+    if (busy) return
+
+    setEditing(record)
+    setName(record.name)
+    setCensusCode(record.censusCode)
+    setStateId(record.stateId)
+    setMessage('')
+  }
+
   async function saveRecord() {
+    if (cannotSave) return
+
     if (!name.trim() || !censusCode.trim() || !stateId) {
       setMessage('Enter District Name, Census Code and select a State.')
       return
@@ -93,6 +126,11 @@ export default function DistrictMasterPage() {
 
     if (!/^\d+$/.test(censusCode.trim())) {
       setMessage('Census Code must contain digits only.')
+      return
+    }
+
+    if (!states.some((state) => state.id === stateId)) {
+      setMessage('Select a valid State.')
       return
     }
 
@@ -119,18 +157,13 @@ export default function DistrictMasterPage() {
         (state) => state.id === saved.stateId
       )?.name
 
-      setRecords((previous) => {
-        const updated = editing
+      setRecords((previous) =>
+        previous.some((record) => record.id === saved.id)
           ? previous.map((record) =>
               record.id === saved.id ? saved : record
             )
           : [...previous, saved]
-
-        return updated.sort((a, b) =>
-          (a.stateName ?? '').localeCompare(b.stateName ?? '') ||
-          a.name.localeCompare(b.name)
-        )
-      })
+      )
 
       clearForm()
       setMessage(
@@ -150,222 +183,358 @@ export default function DistrictMasterPage() {
   }
 
   return (
-    <main style={{
-      minHeight: '100vh',
-      padding: '32px 20px',
-      background: '#F5F7F4',
-      color: '#173A32',
-      fontFamily: 'Arial, sans-serif',
-    }}>
-      <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
+    <main className="district-master">
+      <style>{`
+        .district-master {
+          min-height: 100vh;
+          padding: 32px 20px;
+          background: #F3F6FA;
+          color: #142D4E;
+          font-family: Arial, sans-serif;
+          line-height: 1.5;
+        }
+        .district-master * {
+          box-sizing: border-box;
+        }
+        .district-master .dm-container {
+          max-width: 1100px;
+          margin: 0 auto;
+        }
+        .district-master .dm-layout {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+          gap: 20px;
+          align-items: start;
+        }
+        .district-master .dm-panel {
+          min-width: 0;
+          background: #FFFFFF;
+          border: 1px solid #C5D2E2;
+          border-radius: 12px;
+          overflow: hidden;
+        }
+        .district-master .dm-heading {
+          margin: 0;
+          padding: 16px 20px;
+          background: #142D4E;
+          color: #FFFFFF;
+          font-size: 20px;
+        }
+        .district-master .dm-body {
+          padding: 20px;
+        }
+        .district-master fieldset {
+          min-width: 0;
+          border: 0;
+          padding: 0;
+          margin: 0;
+        }
+        .district-master .dm-field {
+          margin-bottom: 18px;
+        }
+        .district-master label {
+          display: block;
+          margin-bottom: 6px;
+          font-weight: bold;
+        }
+        .district-master input,
+        .district-master select {
+          display: block;
+          width: 100%;
+          padding: 11px 12px;
+          background: #FFFFFF;
+          color: #142D4E;
+          border: 1px solid #A8B9CE;
+          border-radius: 7px;
+          font: inherit;
+        }
+        .district-master input[readonly] {
+          background: #EDF2F8;
+        }
+        .district-master .dm-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+        }
+        .district-master .dm-button {
+          padding: 10px 18px;
+          background: #142D4E;
+          color: #FFFFFF;
+          border: 1px solid #142D4E;
+          border-radius: 7px;
+          cursor: pointer;
+          font: inherit;
+        }
+        .district-master .dm-secondary {
+          background: #FFFFFF;
+          color: #142D4E;
+        }
+        .district-master button:disabled {
+          cursor: wait;
+          opacity: 0.6;
+        }
+        .district-master .dm-record-window {
+          height: 420px;
+          overflow: auto;
+        }
+        .district-master table {
+          width: 100%;
+          border-collapse: separate;
+          border-spacing: 0;
+          text-align: left;
+        }
+        .district-master th {
+          position: sticky;
+          top: 0;
+          z-index: 1;
+          background: #E7EEF7;
+        }
+        .district-master th,
+        .district-master td {
+          padding: 11px 16px;
+          border-bottom: 1px solid #DCE4EE;
+          vertical-align: top;
+          overflow-wrap: anywhere;
+        }
+        .district-master .dm-selected td {
+          background: #E1EBF8;
+        }
+        .district-master .dm-record-button {
+          display: block;
+          width: 100%;
+          padding: 0;
+          background: transparent;
+          color: #142D4E;
+          border: 0;
+          text-align: left;
+          cursor: pointer;
+          font: inherit;
+        }
+        .district-master .dm-record-button:hover {
+          text-decoration: underline;
+        }
+        .district-master .dm-search {
+          padding: 16px 20px;
+          border-top: 1px solid #C5D2E2;
+          background: #EDF2F8;
+        }
+        .district-master .dm-note {
+          margin: 8px 0 0;
+          color: #4D6078;
+          font-size: 14px;
+        }
+        .district-master .dm-empty {
+          padding: 20px;
+        }
+        .district-master :is(button, input, select):focus-visible {
+          outline: 3px solid #729BD0;
+          outline-offset: 2px;
+        }
+        @media (max-width: 850px) {
+          .district-master .dm-layout {
+            grid-template-columns: minmax(0, 1fr);
+          }
+        }
+      `}</style>
+
+      <div className="dm-container">
         <p>SPS MIS / Administration / Shared Masters</p>
         <h1>District Master</h1>
 
-        <p style={{ lineHeight: 1.6 }}>
-          Each district is linked to a State Master record.
-          The DT code format remains provisional.
-        </p>
-
-        <section style={panelStyle}>
-          <h2 style={{ marginTop: 0 }}>
-            {editing ? 'Edit district' : 'Add district'}
-          </h2>
-
+        <div className="dm-layout">
           <form
-            style={{ display: 'grid', gap: '18px' }}
+            className="dm-panel"
             onSubmit={(event) => {
               event.preventDefault()
-              if (!saving && !loading && !loadFailed && states.length > 0) {
-                void saveRecord()
-              }
+              void saveRecord()
             }}
           >
-            <label>
-              Auto-generated District Code
-              <input
-                value={editing?.code ?? 'Generated when saved'}
-                readOnly
-                style={fieldStyle}
-              />
-            </label>
+            <h2 className="dm-heading">
+              {editing ? 'Edit District' : 'Add District'}
+            </h2>
 
-            <label>
-              State
-              <select
-                value={stateId}
-                onChange={(event) => setStateId(event.target.value)}
-                required
-                disabled={loading || loadFailed || saving}
-                style={fieldStyle}
-              >
-                <option value="">Select a State</option>
-                {states.map((state) => (
-                  <option key={state.id} value={state.id}>
-                    {state.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="dm-body">
+              <fieldset disabled={cannotSave}>
+                <div className="dm-field">
+                  <label htmlFor="district-auto-code">
+                    Auto-generated District Code
+                  </label>
+                  <input
+                    id="district-auto-code"
+                    value={editing?.code ?? ''}
+                    placeholder="Generated when saved"
+                    readOnly
+                  />
+                </div>
 
-            <label>
-              District Name
-              <input
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                required
-                disabled={saving}
-                style={fieldStyle}
-              />
-            </label>
+                <div className="dm-field">
+                  <label htmlFor="district-state">State *</label>
+                  <select
+                    id="district-state"
+                    value={stateId}
+                    onChange={(event) => setStateId(event.target.value)}
+                    required
+                  >
+                    <option value="">
+                      {loading ? 'Loading States...' : 'Select a State'}
+                    </option>
+                    {states.map((state) => (
+                      <option key={state.id} value={state.id}>
+                        {state.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-            <label>
-              Census Code
-              <input
-                value={censusCode}
-                onChange={(event) => setCensusCode(event.target.value)}
-                inputMode="numeric"
-                required
-                disabled={saving}
-                style={fieldStyle}
-              />
-            </label>
+                <div className="dm-field">
+                  <label htmlFor="district-name">District Name *</label>
+                  <input
+                    id="district-name"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    required
+                  />
+                </div>
 
-            {!loading && !loadFailed && states.length === 0 && (
-              <p>Add a state in State Master before adding districts.</p>
-            )}
+                <div className="dm-field">
+                  <label htmlFor="district-census-code">
+                    Census Code *
+                  </label>
+                  <input
+                    id="district-census-code"
+                    value={censusCode}
+                    onChange={(event) => setCensusCode(event.target.value)}
+                    inputMode="numeric"
+                    pattern="[0-9]+"
+                    required
+                  />
+                </div>
 
-            <div style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '12px',
-            }}>
-              <button
-                type="submit"
-                style={buttonStyle}
-                disabled={
-                  saving || loading || loadFailed || states.length === 0
-                }
-              >
-                {saving ? 'Saving…' : editing ? 'Save changes' : 'Save'}
-              </button>
+                <div className="dm-actions">
+                  <button type="submit" className="dm-button">
+                    {saving
+                      ? 'Saving...'
+                      : editing
+                        ? 'Save Changes'
+                        : 'Save'}
+                  </button>
 
-              <button
-                type="button"
-                style={buttonStyle}
-                disabled={saving}
-                onClick={() => {
-                  clearForm()
-                  setMessage('')
-                }}
-              >
-                {editing ? 'Cancel edit' : 'Clear'}
-              </button>
+                  <button
+                    type="button"
+                    className="dm-button dm-secondary"
+                    onClick={() => {
+                      clearForm()
+                      setMessage('')
+                    }}
+                  >
+                    {editing ? 'Cancel Edit' : 'Clear'}
+                  </button>
+                </div>
+              </fieldset>
+
+              {!loading && !loadFailed && states.length === 0 && (
+                <p>Add a State in State Master before adding Districts.</p>
+              )}
+
+              <p role="status">{message}</p>
             </div>
-
-            <p role="status" style={{ margin: 0 }}>{message}</p>
           </form>
-        </section>
 
-        <section style={{ ...panelStyle, marginTop: '24px' }}>
-          <h2 style={{ marginTop: 0 }}>Districts</h2>
+          <section
+            className="dm-panel"
+            aria-labelledby="district-records-heading"
+          >
+            <h2 id="district-records-heading" className="dm-heading">
+              Saved Districts
+            </h2>
 
-          {loading ? (
-            <p>Loading records…</p>
-          ) : loadFailed ? (
-            <>
-              <p>Unable to load records. Check the backend is running.</p>
-              <button
-                type="button"
-                style={buttonStyle}
-                onClick={() => {
-                  setMessage('')
-                  setReloadKey((value) => value + 1)
-                }}
-              >
-                Retry
-              </button>
-            </>
-          ) : records.length === 0 ? (
-            <p>No districts added yet.</p>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                textAlign: 'left',
-              }}>
-                <thead>
-                  <tr>
-                    {['Code', 'District Name', 'Census Code', 'State', 'Action']
-                      .map((heading) => (
-                        <th key={heading} style={cellStyle}>{heading}</th>
-                      ))}
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {records.map((record) => (
-                    <tr key={record.id}>
-                      <td style={cellStyle}>{record.code}</td>
-                      <td style={cellStyle}>{record.name}</td>
-                      <td style={cellStyle}>{record.censusCode}</td>
-                      <td style={cellStyle}>{record.stateName}</td>
-                      <td style={cellStyle}>
-                        <button
-                          type="button"
-                          style={buttonStyle}
-                          disabled={saving}
-                          onClick={() => {
-                            setEditing(record)
-                            setName(record.name)
-                            setCensusCode(record.censusCode)
-                            setStateId(record.stateId)
-                            setMessage('')
-                          }}
-                        >
-                          Edit
-                        </button>
-                      </td>
+            <div
+              className="dm-record-window"
+              role="region"
+              aria-label="Saved District records"
+              tabIndex={0}
+            >
+              {loading ? (
+                <p className="dm-empty">Loading Districts...</p>
+              ) : loadFailed ? (
+                <div className="dm-empty">
+                  <p>Unable to load records. Check the backend is running.</p>
+                  <button
+                    type="button"
+                    className="dm-button"
+                    onClick={() => {
+                      setMessage('')
+                      setReloadKey((value) => value + 1)
+                    }}
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : visibleRecords.length === 0 ? (
+                <p className="dm-empty">
+                  {records.length === 0
+                    ? 'No Districts added yet.'
+                    : 'No Districts match your search.'}
+                </p>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Census Code</th>
+                      <th scope="col">District Name</th>
+                      <th scope="col">State</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+
+                  <tbody>
+                    {visibleRecords.map((record) => (
+                      <tr
+                        key={record.id}
+                        className={
+                          editing?.id === record.id ? 'dm-selected' : ''
+                        }
+                      >
+                        <td>{record.censusCode}</td>
+                        <td>
+                          <button
+                            type="button"
+                            className="dm-record-button"
+                            disabled={busy}
+                            onClick={() => editRecord(record)}
+                            aria-label={`Edit ${record.name}, ${stateNameFor(record)}`}
+                            aria-pressed={editing?.id === record.id}
+                          >
+                            {record.name}
+                          </button>
+                        </td>
+                        <td>{stateNameFor(record)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </div>
-          )}
-        </section>
+
+            <div className="dm-search">
+              <label htmlFor="district-search">Search District Name</label>
+              <input
+                id="district-search"
+                type="search"
+                value={searchName}
+                onChange={(event) => setSearchName(event.target.value)}
+                placeholder="Type a District Name..."
+                disabled={loading || loadFailed}
+              />
+              <p className="dm-note" role="status">
+                Showing {visibleRecords.length} of {records.length} records.
+              </p>
+              <p className="dm-note">
+                Click a District Name to edit its details.
+              </p>
+            </div>
+          </section>
+        </div>
       </div>
     </main>
   )
-}
-
-const panelStyle = {
-  background: '#FFFFFF',
-  padding: '24px',
-  border: '1px solid #DFE6DF',
-  borderRadius: '12px',
-}
-
-const fieldStyle = {
-  display: 'block',
-  width: '100%',
-  padding: '12px',
-  marginTop: '8px',
-  border: '1px solid #AAB9B0',
-  borderRadius: '8px',
-  background: '#FFFFFF',
-  color: '#173A32',
-}
-
-const buttonStyle = {
-  padding: '10px 16px',
-  background: '#226C50',
-  color: '#FFFFFF',
-  border: 'none',
-  borderRadius: '8px',
-  cursor: 'pointer',
-}
-
-const cellStyle = {
-  padding: '12px',
-  borderBottom: '1px solid #DFE6DF',
 }

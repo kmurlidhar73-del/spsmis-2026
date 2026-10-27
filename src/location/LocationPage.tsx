@@ -11,6 +11,7 @@ type Location = {
 
 const modules = [
   'General Entry',
+  'Estimation',
   'Structure Entry',
   'Financial Entry',
   'Weather Entry',

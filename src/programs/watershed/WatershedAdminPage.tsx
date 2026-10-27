@@ -2,10 +2,13 @@ import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import StructureCategoryMasterPage from './masters/StructureCategoryMasterPage'
 import StructureMasterPage from './masters/StructureMasterPage'
+import SorEntryMasterPage from './masters/SorEntryMasterPage'
+import SorTaskMasterPage from './masters/SorTaskMasterPage'
 
 export default function WatershedAdminPage() {
-  const [activeMaster, setActiveMaster] =
-    useState<'category' | 'structure' | null>(null)
+    const [activeMaster, setActiveMaster] = useState<
+    'category' | 'structure' | 'sor-entry' | 'sor-task' | null
+  >(null)
 
   return (
     <main
@@ -54,8 +57,29 @@ export default function WatershedAdminPage() {
           >
             <strong>Structure Master →</strong>
           </button>
-        </div>
 
+          <button
+            type="button"
+            aria-pressed={activeMaster === 'sor-entry'}
+            onClick={() => setActiveMaster('sor-entry')}
+            style={buttonStyle}
+          >
+            <strong>SOR Entry Master →</strong>
+          </button>
+          <button
+            type="button"
+            aria-pressed={activeMaster === 'sor-task'}
+            onClick={() => setActiveMaster('sor-task')}
+            style={buttonStyle}
+          >
+            <strong>SOR Task Master →</strong>
+          </button>
+        </div>
+        {activeMaster === 'sor-task' && (
+          <div style={{ marginTop: '24px' }}>
+            <SorTaskMasterPage />
+          </div>
+        )}
         {activeMaster !== null && (
           <div style={{ marginTop: '24px' }}>
             <button
@@ -77,6 +101,12 @@ export default function WatershedAdminPage() {
         {activeMaster === 'structure' && (
           <div style={{ marginTop: '24px' }}>
             <StructureMasterPage />
+          </div>
+        )}
+
+        {activeMaster === 'sor-entry' && (
+          <div style={{ marginTop: '24px' }}>
+            <SorEntryMasterPage />
           </div>
         )}
       </div>

@@ -38,6 +38,14 @@ app.use(
   '/api/watershed/structures',
   require('./programs/watershed/structures.cjs')(pool)
 )
+app.use(
+  '/api/watershed/sor-entries',
+  require('./programs/watershed/sor-entries.cjs')(pool)
+)
+app.use(
+  '/api/watershed/sor-entries/:sorId/tasks',
+  require('./programs/watershed/sor-tasks.cjs')(pool)
+)
 function validateState(body) {
   const name =
     typeof body?.name === 'string' ? body.name.trim() : ''

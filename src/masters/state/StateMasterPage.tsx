@@ -243,7 +243,7 @@ export default function StateMasterPage() {
         .state-master .stm-panel-header {
           padding: 18px 22px;
           background: var(--stm-navy);
-          color: #D5E2F1;
+          color: #FFFFFF;
         }
 
         .state-master .stm-panel-title {

@@ -242,7 +242,7 @@ export default function BlockMasterPage() {
   margin: 0;
   padding: 16px 20px;
   background: #226C50;
-  color: #e1ece7;
+  color: #E1ECE7;
   border-bottom: 1px solid #226C50;
   font-size: 20px;
 }

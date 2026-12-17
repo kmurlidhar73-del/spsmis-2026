@@ -1,3 +1,4 @@
+
 import { useState } from 'react'
 
 const programs = [
@@ -19,6 +20,8 @@ const masters = [
   'Bank Master',
   'Program Master',
   'Funder Master',
+  'Staff Master',
+  'Vendor Master',
 ]
 
 type AdminPageProps = {
@@ -30,7 +33,10 @@ type AdminPageProps = {
   onOpenBankMaster: () => void
   onOpenFunderMaster: () => void
   onOpenWatershed: () => void
+  onOpenStaffMaster?: () => void
+  onOpenVendorMaster: () => void
 }
+
 export default function AdminPage({
   onOpenStateMaster,
   onOpenDistrictMaster,
@@ -40,21 +46,27 @@ export default function AdminPage({
   onOpenBankMaster,
   onOpenFunderMaster,
   onOpenWatershed,
+  onOpenStaffMaster,
+  onOpenVendorMaster,
 }: AdminPageProps) {
   const [message, setMessage] = useState('')
 
   return (
-    <main style={{
-      minHeight: '100vh',
-      background: '#F5F7F4',
-      color: '#173A32',
-      fontFamily: 'Arial, sans-serif',
-    }}>
-      <header style={{
-        background: '#173A32',
-        color: '#FFFFFF',
-        padding: '24px',
-      }}>
+    <main
+      style={{
+        minHeight: '100vh',
+        background: '#F5F7F4',
+        color: '#173A32',
+        fontFamily: 'Arial, sans-serif',
+      }}
+    >
+      <header
+        style={{
+          background: '#173A32',
+          color: '#FFFFFF',
+          padding: '24px',
+        }}
+      >
         <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
           <h1 style={{ margin: '0 0 8px' }}>SPS MIS</h1>
           <p style={{ margin: 0 }}>
@@ -63,11 +75,13 @@ export default function AdminPage({
         </div>
       </header>
 
-      <div style={{
-        maxWidth: '1100px',
-        margin: '0 auto',
-        padding: '32px 24px',
-      }}>
+      <div
+        style={{
+          maxWidth: '1100px',
+          margin: '0 auto',
+          padding: '32px 24px',
+        }}
+      >
         <p style={{ color: '#52665C' }}>
           Administration / Overview
         </p>
@@ -81,14 +95,16 @@ export default function AdminPage({
           across locations and village clusters.
         </p>
 
-        <div style={{
-          background: '#E8F2EB',
-          border: '1px solid #B8D3C2',
-          borderRadius: '10px',
-          padding: '16px',
-          margin: '24px 0',
-          lineHeight: 1.5,
-        }}>
+        <div
+          style={{
+            background: '#E8F2EB',
+            border: '1px solid #B8D3C2',
+            borderRadius: '10px',
+            padding: '16px',
+            margin: '24px 0',
+            lineHeight: 1.5,
+          }}
+        >
           <strong>Development preview</strong>
           <br />
           Account verification and permissions are not connected yet.
@@ -106,24 +122,27 @@ export default function AdminPage({
                 type="button"
                 style={cardStyle}
                 onClick={() => {
-  if (program === 'Watershed') {
-    onOpenWatershed()
-  } else {
-    setMessage(
-      `${program}: program name and scope to be confirmed.`
-    )
-  }
-}}
-      >
-      <strong style={{ fontSize: '18px' }}>
-       {program}
+                  if (program === 'Watershed') {
+                    onOpenWatershed()
+                  } else {
+                    setMessage(
+                      `${program}: program name and scope to be confirmed.`
+                    )
+                  }
+                }}
+              >
+                <strong style={{ fontSize: '18px' }}>
+                  {program}
                 </strong>
-                <span style={{
-                  display: 'block',
-                  marginTop: '12px',
-                  fontSize: '13px',
-                  color: '#52665C',
-                }}>
+
+                <span
+                  style={{
+                    display: 'block',
+                    marginTop: '12px',
+                    fontSize: '13px',
+                    color: '#52665C',
+                  }}
+                >
                   {program === 'Watershed'
                     ? 'First development phase →'
                     : 'Future phase · Proposed program'}
@@ -138,6 +157,7 @@ export default function AdminPage({
           style={{ marginTop: '40px' }}
         >
           <h2 id="masters-heading">Shared masters</h2>
+
           <p>
             Common records used across SPS programs.
             Program-specific masters will sit within each program.
@@ -149,8 +169,8 @@ export default function AdminPage({
                 key={master}
                 type="button"
                 style={cardStyle}
-                               onClick={() => {
-                                     if (master === 'State Master') {
+                onClick={() => {
+                  if (master === 'State Master') {
                     onOpenStateMaster()
                   } else if (master === 'District Master') {
                     onOpenDistrictMaster()
@@ -164,6 +184,16 @@ export default function AdminPage({
                     onOpenBankMaster()
                   } else if (master === 'Funder Master') {
                     onOpenFunderMaster()
+                  } else if (master === 'Staff Master') {
+                    if (onOpenStaffMaster) {
+                      onOpenStaffMaster()
+                    } else {
+                      setMessage(
+                        'Staff Master screen is not connected yet.'
+                      )
+                    }
+                  } else if (master === 'Vendor Master') {
+                    onOpenVendorMaster()
                   } else {
                     setMessage(
                       `${master} selected. The master form is not connected yet.`
@@ -172,12 +202,15 @@ export default function AdminPage({
                 }}
               >
                 <strong>{master}</strong>
-                <span style={{
-                  display: 'block',
-                  marginTop: '10px',
-                  fontSize: '13px',
-                  color: '#52665C',
-                }}>
+
+                <span
+                  style={{
+                    display: 'block',
+                    marginTop: '10px',
+                    fontSize: '13px',
+                    color: '#52665C',
+                  }}
+                >
                   Admin management →
                 </span>
               </button>

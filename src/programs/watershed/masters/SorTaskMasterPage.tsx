@@ -241,7 +241,8 @@ export default function SorTaskMasterPage() {
         }
         .sor-task-master .st-layout {
           display: grid;
-          grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+          width: 100%;
+          grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.7fr);
           gap: 24px;
           align-items: start;
         }
@@ -322,11 +323,36 @@ export default function SorTaskMasterPage() {
         .sor-task-master .st-records {
           max-height: 520px;
           overflow: auto;
-        }
-        .sor-task-master table {
           width: 100%;
+        }
+        .sor-task-master .st-records table {
+          width: 100%;
+          min-width: 0;
+          table-layout: fixed;
           border-collapse: collapse;
           text-align: left;
+        }
+        .sor-task-master .st-records th:nth-child(1),
+        .sor-task-master .st-records td:nth-child(1) {
+          width: 17%;
+        }
+        .sor-task-master .st-records th:nth-child(2),
+        .sor-task-master .st-records td:nth-child(2) {
+          width: 53%;
+        }
+        .sor-task-master .st-records th:nth-child(3),
+        .sor-task-master .st-records td:nth-child(3) {
+          width: 10%;
+          white-space: nowrap;
+        }
+        .sor-task-master .st-records th:nth-child(4),
+        .sor-task-master .st-records td:nth-child(4) {
+          width: 11%;
+          white-space: nowrap;
+        }
+        .sor-task-master .st-records th:nth-child(5),
+        .sor-task-master .st-records td:nth-child(5) {
+          width: 9%;
         }
         .sor-task-master th,
         .sor-task-master td {
@@ -349,7 +375,7 @@ export default function SorTaskMasterPage() {
           font-size: 13px;
           color: #52665C;
         }
-        @media (max-width: 900px) {
+        @media (max-width: 650px) {
           .sor-task-master .st-layout {
             grid-template-columns: minmax(0, 1fr);
           }
@@ -494,6 +520,7 @@ export default function SorTaskMasterPage() {
                         <option value="CUM" />
                         <option value="SQM" />
                         <option value="RM" />
+                        <option value="KM" />
                         <option value="KG" />
                         <option value="MT" />
                         <option value="Number" />

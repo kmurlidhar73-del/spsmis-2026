@@ -3,6 +3,9 @@ import type { CSSProperties } from 'react'
 import VillageMasterPage from '../masters/village/VillageMasterPage'
 import PanchayatMasterPage from '../masters/panchayat/PanchayatMasterPage'
 import HouseholdMasterPage from '../masters/household/HouseholdMasterPage'
+import LandRecordMasterPage from '../programs/watershed/masters/LandRecordMasterPage'
+import EstimatesWorkspace from '../programs/watershed/estimates/pages/EstimatesWorkspace'
+
 type Location = {
   id: string
   spsCode: string
@@ -25,8 +28,11 @@ export default function LocationPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  const [activeMaster, setActiveMaster] =
-  useState<'village' | 'panchayat' | 'household' | null>(null)
+  const [showEstimation, setShowEstimation] = useState(false)
+  const [activeMaster, setActiveMaster] = useState<
+  'village' | 'panchayat' | 'household' | 'land-record' | null
+  >(null)
+
   const selectedLocation = locations.find(
     (location) => location.id === locationId
   )
@@ -85,7 +91,7 @@ export default function LocationPage() {
           padding: '24px',
         }}
       >
-        <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
+        <div style={{ maxWidth: '1600px', margin: '0 auto' }}>
           <h1 style={{ margin: '0 0 8px' }}>SPS MIS</h1>
           <p style={{ margin: 0 }}>
             Integrated Management Information System
@@ -95,7 +101,7 @@ export default function LocationPage() {
 
       <div
         style={{
-          maxWidth: '1100px',
+          maxWidth: '1600px',
           margin: '0 auto',
           padding: '32px 24px',
         }}
@@ -112,6 +118,7 @@ export default function LocationPage() {
           onChange={(event) => {
             setLocationId(event.target.value)
             setActiveMaster(null)
+            setShowEstimation(false)
             setTab('programs')
             setMessage('')
           }}
@@ -180,6 +187,8 @@ export default function LocationPage() {
                 aria-pressed={tab === 'programs'}
                 onClick={() => {
                   setTab('programs')
+                  setActiveMaster(null)
+                  setShowEstimation(false)
                   setMessage('')
                 }}
                 style={cardStyle}
@@ -192,6 +201,7 @@ export default function LocationPage() {
                 aria-pressed={tab === 'masters'}
                 onClick={() => {
                   setTab('masters')
+                  setActiveMaster(null)
                   setMessage('')
                 }}
                 style={cardStyle}
@@ -205,32 +215,47 @@ export default function LocationPage() {
                 <h2 id="watershed-heading">Watershed workspace</h2>
                 <p>Watershed is the first SPS program being developed.</p>
 
-                <div style={gridStyle}>
-                  {modules.map((name) => (
-                    <button
-                      key={name}
-                      type="button"
-                      style={cardStyle}
-                      onClick={() =>
-                        setMessage(
-                          `${name}: its record list will be connected next.`
-                        )
-                      }
-                    >
-                      <strong>{name}</strong>
-                    </button>
-                  ))}
-                </div>
+                {showEstimation ? (
+                  <EstimatesWorkspace
+                    key={selectedLocation.id}
+                    locationId={selectedLocation.id}
+                    locationName={selectedLocation.name}
+                    locationSpsCode={selectedLocation.spsCode}
+                    onClose={() => setShowEstimation(false)}
+                  />
+                ) : (
+                  <div style={gridStyle}>
+                    {modules.map((name) => (
+                      <button
+                        key={name}
+                        type="button"
+                        style={cardStyle}
+                        onClick={() => {
+                          if (name === 'Estimation') {
+                            setMessage('')
+                            setShowEstimation(true)
+                          } else {
+                            setMessage(
+                              `${name}: its record list will be connected next.`
+                            )
+                          }
+                        }}
+                      >
+                        <strong>{name}</strong>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </section>
             )}
 
-                {tab === 'masters' && (
-                <section aria-labelledby="location-masters-heading">
+            {tab === 'masters' && (
+              <section aria-labelledby="location-masters-heading">
                 <h2 id="location-masters-heading">Location masters</h2>
 
                 <p>
-                  Manage Panchayats and villages belonging to{' '}
-                  {selectedLocation.name}.
+                  Manage Panchayats, villages, households and land records
+                  belonging to {selectedLocation.name}.
                 </p>
 
                 <div style={gridStyle}>
@@ -251,6 +276,7 @@ export default function LocationPage() {
                   >
                     <strong>Village Master →</strong>
                   </button>
+
                   <button
                     type="button"
                     style={cardStyle}
@@ -259,7 +285,17 @@ export default function LocationPage() {
                   >
                     <strong>Household & Member Master →</strong>
                   </button>
+
+                  <button
+                    type="button"
+                    style={cardStyle}
+                    aria-pressed={activeMaster === 'land-record'}
+                    onClick={() => setActiveMaster('land-record')}
+                  >
+                    <strong>Land Record Master →</strong>
+                  </button>
                 </div>
+
                 {activeMaster === 'household' && (
                   <div style={{ marginTop: '24px' }}>
                     <HouseholdMasterPage
@@ -270,6 +306,7 @@ export default function LocationPage() {
                     />
                   </div>
                 )}
+
                 {activeMaster === 'panchayat' && (
                   <div style={{ marginTop: '24px' }}>
                     <PanchayatMasterPage
@@ -291,8 +328,20 @@ export default function LocationPage() {
                     />
                   </div>
                 )}
-          </section>
+
+                {activeMaster === 'land-record' && (
+                  <div style={{ marginTop: '24px' }}>
+                    <LandRecordMasterPage
+                      key={selectedLocation.id}
+                      locationId={selectedLocation.id}
+                      locationName={selectedLocation.name}
+                      locationSpsCode={selectedLocation.spsCode}
+                    />
+                  </div>
+                )}
+              </section>
             )}
+
             <p role="status" style={{ marginTop: '24px' }}>
               {message}
             </p>

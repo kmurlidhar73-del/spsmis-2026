@@ -17,7 +17,7 @@ app.disable('x-powered-by')
 app.use(express.json({ limit: '20kb' }))
 app.use('/api/blocks', require('./blocks.cjs')(pool))
 app.use('/api/banks', require('./banks.cjs')(pool))
-
+app.use('/api/vendors', require('./vendors.cjs')(pool))
 app.use('/api/subdistricts', require('./subdistricts.cjs')(pool))
 app.use(
   '/api/locations/:locationId/panchayats',
@@ -29,7 +29,7 @@ app.use(
   require('./villages.cjs')(pool)
 )
 app.use('/api/funders', require('./funders.cjs')(pool))
-app.use('/api/funders', require('./funders.cjs')(pool))
+app.use('/api/staff', require('./staff.cjs')(pool))
 app.use(
   '/api/watershed/structure-categories',
   require('./programs/watershed/structure-categories.cjs')(pool)
@@ -39,12 +39,21 @@ app.use(
   require('./programs/watershed/structures.cjs')(pool)
 )
 app.use(
+  '/api/watershed/land-records',
+  require('./programs/watershed/land-records.cjs')(pool)
+)
+app.use(
   '/api/watershed/sor-entries',
   require('./programs/watershed/sor-entries.cjs')(pool)
 )
 app.use(
   '/api/watershed/sor-entries/:sorId/tasks',
   require('./programs/watershed/sor-tasks.cjs')(pool)
+)
+
+app.use(
+  '/api/watershed/estimates',
+  require('./programs/watershed/estimates/estimates.cjs')(pool)
 )
 function validateState(body) {
   const name =

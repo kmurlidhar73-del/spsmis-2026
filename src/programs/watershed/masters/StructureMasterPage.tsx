@@ -27,6 +27,7 @@ export default function StructureMasterPage() {
   const [name, setName] = useState('')
   const [remark, setRemark] = useState('')
   const [searchName, setSearchName] = useState('')
+  const [searchCategory, setSearchCategory] = useState('')
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -42,6 +43,13 @@ export default function StructureMasterPage() {
         .toLowerCase()
         .includes(searchName.trim().toLowerCase())
     )
+    .filter((structure) => {
+      const categoryName =
+        categories.find((category) => category.id === structure.categoryId)?.name ?? ''
+      return categoryName
+        .toLowerCase()
+        .includes(searchCategory.trim().toLowerCase())
+    })
     .sort((first, second) =>
       first.code.localeCompare(second.code, undefined, {
         numeric: true,
@@ -320,6 +328,23 @@ export default function StructureMasterPage() {
           border-top: 1px solid #B8D3C2;
           background: #F5F7F4;
         }
+        .structure-master .sm-search-controls {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          gap: 12px;
+          align-items: end;
+        }
+        .structure-master .sm-search-field {
+          min-width: 0;
+        }
+        .structure-master .sm-search-field label {
+          margin-bottom: 6px;
+        }
+        @media (max-width: 520px) {
+          .structure-master .sm-search-controls {
+            grid-template-columns: minmax(0, 1fr);
+          }
+        }
         .structure-master .sm-note {
           margin: 8px 0 0;
           color: #52665C;
@@ -461,6 +486,7 @@ export default function StructureMasterPage() {
                   <tr>
                     <th scope="col">Code</th>
                     <th scope="col">Structure Name</th>
+                    <th scope="col">Category</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -484,6 +510,11 @@ export default function StructureMasterPage() {
                           {structure.name}
                         </button>
                       </td>
+                      <td>
+                        {categories.find(
+                          (category) => category.id === structure.categoryId
+                        )?.name ?? 'Category not found'}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -492,15 +523,32 @@ export default function StructureMasterPage() {
           </div>
 
           <div className="sm-search">
-            <label htmlFor="structure-search">Search Structure Name</label>
-            <input
-              id="structure-search"
-              type="search"
-              value={searchName}
-              onChange={(event) => setSearchName(event.target.value)}
-              placeholder="Type a Structure Name..."
-              disabled={loading || Boolean(loadError)}
-            />
+            <div className="sm-search-controls">
+              <div className="sm-search-field">
+                <label htmlFor="structure-search">Search Structure Name</label>
+                <input
+                  id="structure-search"
+                  type="search"
+                  value={searchName}
+                  onChange={(event) => setSearchName(event.target.value)}
+                  placeholder="Type a Structure Name..."
+                  disabled={loading || Boolean(loadError)}
+                />
+              </div>
+
+              <div className="sm-search-field">
+                <label htmlFor="structure-category-search">Search Category</label>
+                <input
+                  id="structure-category-search"
+                  type="search"
+                  value={searchCategory}
+                  onChange={(event) => setSearchCategory(event.target.value)}
+                  placeholder="Type a Category Name..."
+                  disabled={loading || Boolean(loadError)}
+                />
+              </div>
+            </div>
+
             <p className="sm-note" role="status">
               Showing {visibleStructures.length} of {structures.length} records.
             </p>

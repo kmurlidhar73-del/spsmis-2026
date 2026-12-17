@@ -5,10 +5,19 @@ import StructureMasterPage from './masters/StructureMasterPage'
 import SorEntryMasterPage from './masters/SorEntryMasterPage'
 import SorTaskMasterPage from './masters/SorTaskMasterPage'
 
+type ActiveMaster =
+  | 'category'
+  | 'structure'
+  | 'sor-entry'
+  | 'sor-task'
+  | null
+
 export default function WatershedAdminPage() {
-    const [activeMaster, setActiveMaster] = useState<
-    'category' | 'structure' | 'sor-entry' | 'sor-task' | null
-  >(null)
+  const [activeMaster, setActiveMaster] = useState<ActiveMaster>(null)
+
+  const closeSections = () => {
+    setActiveMaster(null)
+  }
 
   return (
     <main
@@ -33,17 +42,13 @@ export default function WatershedAdminPage() {
 
         <h2>Masters</h2>
 
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '16px',
-          }}
-        >
+        <div style={buttonContainerStyle}>
           <button
             type="button"
-            aria-pressed={activeMaster === 'category'}
-            onClick={() => setActiveMaster('category')}
+            onClick={() => {
+              closeSections()
+              setActiveMaster('category')
+            }}
             style={buttonStyle}
           >
             <strong>Structure Category Master →</strong>
@@ -51,8 +56,10 @@ export default function WatershedAdminPage() {
 
           <button
             type="button"
-            aria-pressed={activeMaster === 'structure'}
-            onClick={() => setActiveMaster('structure')}
+            onClick={() => {
+              closeSections()
+              setActiveMaster('structure')
+            }}
             style={buttonStyle}
           >
             <strong>Structure Master →</strong>
@@ -60,53 +67,37 @@ export default function WatershedAdminPage() {
 
           <button
             type="button"
-            aria-pressed={activeMaster === 'sor-entry'}
-            onClick={() => setActiveMaster('sor-entry')}
+            onClick={() => {
+              closeSections()
+              setActiveMaster('sor-entry')
+            }}
             style={buttonStyle}
           >
             <strong>SOR Entry Master →</strong>
           </button>
+
           <button
             type="button"
-            aria-pressed={activeMaster === 'sor-task'}
-            onClick={() => setActiveMaster('sor-task')}
+            onClick={() => {
+              closeSections()
+              setActiveMaster('sor-task')
+            }}
             style={buttonStyle}
           >
             <strong>SOR Task Master →</strong>
           </button>
         </div>
-        {activeMaster === 'sor-task' && (
-          <div style={{ marginTop: '24px' }}>
-            <SorTaskMasterPage />
-          </div>
-        )}
+
         {activeMaster !== null && (
           <div style={{ marginTop: '24px' }}>
-            <button
-              type="button"
-              onClick={() => setActiveMaster(null)}
-              style={buttonStyle}
-            >
-              Close Master
+            <button onClick={closeSections} style={buttonStyle}>
+              ← Back to Watershed
             </button>
-          </div>
-        )}
 
-        {activeMaster === 'category' && (
-          <div style={{ marginTop: '24px' }}>
-            <StructureCategoryMasterPage />
-          </div>
-        )}
-
-        {activeMaster === 'structure' && (
-          <div style={{ marginTop: '24px' }}>
-            <StructureMasterPage />
-          </div>
-        )}
-
-        {activeMaster === 'sor-entry' && (
-          <div style={{ marginTop: '24px' }}>
-            <SorEntryMasterPage />
+            {activeMaster === 'category' && <StructureCategoryMasterPage />}
+            {activeMaster === 'structure' && <StructureMasterPage />}
+            {activeMaster === 'sor-entry' && <SorEntryMasterPage />}
+            {activeMaster === 'sor-task' && <SorTaskMasterPage />}
           </div>
         )}
       </div>
@@ -114,8 +105,14 @@ export default function WatershedAdminPage() {
   )
 }
 
+const buttonContainerStyle: CSSProperties = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '16px',
+}
+
 const buttonStyle: CSSProperties = {
-  padding: '20px',
+  padding: '16px 20px',
   background: '#FFFFFF',
   color: '#173A32',
   border: '1px solid #B8D3C2',
@@ -123,5 +120,5 @@ const buttonStyle: CSSProperties = {
   textAlign: 'left',
   cursor: 'pointer',
   fontFamily: 'inherit',
-  fontSize: '16px',
+  fontSize: '15px',
 }

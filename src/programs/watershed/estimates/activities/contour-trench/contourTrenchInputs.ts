@@ -1,0 +1,55 @@
+// Everything the field staff type or choose on the Contour Trench
+// Input Sheet. All values are kept as text so typing feels natural;
+// they are converted to numbers when the estimate is calculated.
+// Basic Detail, Quantity Sheet, Abstract and Drawing are generated from this.
+
+export type ContourTrenchInputs = {
+  // Basic details
+  projectName: string
+  workName: string
+  villageId: string
+  landRecordId: string
+  funderId: string
+  latitude: string
+  longitude: string
+  sorId: string
+
+  // Area (ha)
+  areaHa: string
+  netAreaHa: string
+  slopePct: string
+
+  // One trench (typed once) and how many per hectare
+  topWidth: string
+  bottomWidth: string
+  depth: string
+  avgLength: string
+  trenchesPerHa: string
+
+  // Soil types of the excavation (%). Rock is the rest.
+  softPct: string
+  hardPct: string
+  murrumPct: string
+}
+
+export const emptyContourTrenchInputs: ContourTrenchInputs = {
+  projectName: '',
+  workName: '',
+  villageId: '',
+  landRecordId: '',
+  funderId: '',
+  latitude: '',
+  longitude: '',
+  sorId: '',
+  areaHa: '',
+  netAreaHa: '',
+  slopePct: '',
+  topWidth: '',
+  bottomWidth: '',
+  depth: '',
+  avgLength: '',
+  trenchesPerHa: '',
+  softPct: '',
+  hardPct: '',
+  murrumPct: '',
+}

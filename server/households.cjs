@@ -140,10 +140,14 @@ module.exports = function createHouseholdRouter(pool) {
         `SELECT
            m.id::text AS id,
            m.household_id::text AS "householdId",
+           m.sps_code AS "spsCode",
            m.name,
            m.father_husband_name AS "fatherHusbandName",
            v.name AS "villageName",
-           m.account_number AS "accountNumber"
+           m.account_number AS "accountNumber",
+           h.category,
+           h.family_sssm_id AS "familySssmId",
+           m.member_sssm_id AS "memberSssmId"
          FROM public.members m
          JOIN public.households h
            ON h.id = m.household_id

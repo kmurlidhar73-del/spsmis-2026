@@ -1,3 +1,4 @@
+
 import { useState } from 'react'
 import LoginPage from './auth/LoginPage'
 import AdminPage from './admin/AdminPage'
@@ -9,7 +10,10 @@ import SubDistrictMasterPage from './masters/subdistrict/SubDistrictMasterPage'
 import LocationMasterPage from './masters/location/LocationMasterPage'
 import BankMasterPage from './masters/bank/BankMasterPage'
 import FunderMasterPage from './masters/funder/FunderMasterPage'
+import StaffMasterPage from './masters/staff/StaffMasterPage'
+import VendorMasterPage from './masters/vendors/VendorMasterPage'
 import WatershedAdminPage from './programs/watershed/WatershedAdminPage'
+
 type Screen =
   | 'login'
   | 'admin'
@@ -21,8 +25,11 @@ type Screen =
   | 'subdistrict'
   | 'location-master'
   | 'funder'
+  | 'staff'
+  | 'vendor'
   | 'watershed-admin'
-  export default function App() {
+
+export default function App() {
   const [screen, setScreen] = useState<Screen>('login')
 
   return (
@@ -44,7 +51,7 @@ type Screen =
           Preview screens:
         </strong>
 
-               {([
+        {([
           ['login', 'Login'],
           ['admin', 'Admin View'],
           ['location', 'Location View'],
@@ -69,17 +76,22 @@ type Screen =
       </nav>
 
       {screen === 'login' && <LoginPage />}
-     {screen === 'admin' && (  <AdminPage
-    onOpenStateMaster={() => setScreen('state')}
-    onOpenDistrictMaster={() => setScreen('district')}
-    onOpenBlockMaster={() => setScreen('block')}
-    onOpenSubDistrictMaster={() => setScreen('subdistrict')}
-    onOpenLocationMaster={() => setScreen('location-master')}
-    onOpenBankMaster={() => setScreen('bank')}
-    onOpenFunderMaster={() => setScreen('funder')}
-    onOpenWatershed={() => setScreen('watershed-admin')}
-  />
-)}
+
+      {screen === 'admin' && (
+        <AdminPage
+          onOpenStateMaster={() => setScreen('state')}
+          onOpenDistrictMaster={() => setScreen('district')}
+          onOpenBlockMaster={() => setScreen('block')}
+          onOpenSubDistrictMaster={() => setScreen('subdistrict')}
+          onOpenLocationMaster={() => setScreen('location-master')}
+          onOpenBankMaster={() => setScreen('bank')}
+          onOpenFunderMaster={() => setScreen('funder')}
+          onOpenStaffMaster={() => setScreen('staff')}
+          onOpenVendorMaster={() => setScreen('vendor')}
+          onOpenWatershed={() => setScreen('watershed-admin')}
+        />
+      )}
+
       {screen === 'location' && <LocationPage />}
       {screen === 'state' && <StateMasterPage />}
       {screen === 'district' && <DistrictMasterPage />}
@@ -88,6 +100,10 @@ type Screen =
       {screen === 'location-master' && <LocationMasterPage />}
       {screen === 'bank' && <BankMasterPage />}
       {screen === 'funder' && <FunderMasterPage />}
+      {screen === 'staff' && <StaffMasterPage />}
+      {screen === 'vendor' && (
+        <VendorMasterPage onClose={() => setScreen('admin')} />
+      )}
       {screen === 'watershed-admin' && <WatershedAdminPage />}
     </>
   )

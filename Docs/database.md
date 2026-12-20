@@ -23,6 +23,8 @@ been moved, one row in that structure's technical table, plus participants.
 | 211 | Stone Farm Bunding | `estimate_stone_farm_bunding` | moved (migration 019) |
 | 210 | Diversion Drain | `estimate_diversion_drain` | moved (migration 020) |
 | 202 | Contour Bund | `estimate_contour_bund` | moved (migration 021) |
+| 203 | Farm Bunding | `estimate_farm_bunding` | moved (migration 022) |
+| 201 | Contour Trench | `estimate_contour_trench` | moved (migration 023) |
 | all others | | JSON column `watershed_estimates.inputs` | not moved yet |
 
 Estimates saved before a structure was moved are not copied. Such an estimate
@@ -171,6 +173,65 @@ checks that the task belongs to the SOR chosen in the estimate. The task's
 description, unit and rate stay in the SOR Master, not in this table.
 
 View: `view_estimate_contour_bund` (shows the task number too).
+
+### estimate_farm_bunding (203)
+
+Same columns and rules as `estimate_contour_bund`. One row per estimate. A box left empty in a draft is stored as empty (NULL),
+never as 0. Bottom width, excavation by machine and disintegrated rock are
+calculated on the screen, not stored. The table refuses soft + hard + murrum
+above 100 (empty counts as 0).
+
+| Column | Input Sheet box | Allowed |
+|---|---|---|
+| `area_ha` | Area for treatment | 0 to 1,000,000 |
+| `top_width_m` | Top width | 0 to 100 |
+| `us_slope` | Upstream (US) side slope | 0 to 100 |
+| `ds_slope` | Downstream (DS) side slope | 0 to 100 |
+| `height_m` | Height | 0 to 100 |
+| `total_length_m` | Total length | 0 to 10,000,000 |
+| `labour_pct` | Excavation by labour | 0 to 100 |
+| `soft_pct` | In soft soil / ordinary soil | 0 to 100 |
+| `hard_pct` | In hard soil | 0 to 100 |
+| `murrum_pct` | In murrum | 0 to 100 |
+| `outlet_number` | Number of outlets | whole number, 0 to 100,000 |
+| `outlet_length_m` | Outlet length | 0 to 1,000 |
+| `outlet_top_width_m` | Outlet top width | 0 to 1,000 |
+| `outlet_bottom_width_m` | Outlet bottom width | 0 to 1,000 |
+| `outlet_height_m` | Outlet height | 0 to 1,000 |
+| `lead_km` | Lead | 0 to 1,000 |
+| `transport_pct` | Transportation required | 0 to 100 |
+| `transport_task_id` | Transportation task | a task of the chosen SOR |
+
+`transport_task_id` is a real link to `watershed_sor_tasks`: a task that is
+used in an estimate cannot be deleted from the SOR Master. The server also
+checks that the task belongs to the SOR chosen in the estimate. The task's
+description, unit and rate stay in the SOR Master, not in this table.
+
+View: `view_estimate_farm_bunding` (shows the task number too).
+
+### estimate_contour_trench (201)
+
+One row per estimate. A box left empty in a draft is stored as empty (NULL),
+never as 0. Total length of contour trench and disintegrated rock are
+calculated on the screen, not stored. The table refuses: top width smaller
+than bottom width, net treatable area more than total area, and soft + hard +
+murrum above 100 (empty counts as 0). There is no transportation task.
+
+| Column | Input Sheet box | Allowed |
+|---|---|---|
+| `area_ha` | Total area for treatment | 0 to 1,000,000 |
+| `net_area_ha` | Net treatable area | 0 to 1,000,000 |
+| `slope_pct` | Average slope of the treatable area | 0 to 100 |
+| `top_width_m` | Top width of contour trench | 0 to 100 |
+| `bottom_width_m` | Bottom width of contour trench | 0 to 100 |
+| `depth_m` | Depth of contour trench | 0 to 100 |
+| `avg_length_m` | Average length of trench | 0 to 100,000 |
+| `trenches_per_ha` | Number of trenches per ha | 0 to 100,000 |
+| `soft_pct` | In soft soil / ordinary soil | 0 to 100 |
+| `hard_pct` | In hard soil | 0 to 100 |
+| `murrum_pct` | In hard murrum | 0 to 100 |
+
+View: `view_estimate_contour_trench`.
 
 ## Rules for new tables
 

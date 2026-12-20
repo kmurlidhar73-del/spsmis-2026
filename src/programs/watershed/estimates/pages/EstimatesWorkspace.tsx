@@ -738,6 +738,7 @@ export default function EstimatesWorkspace({
     const isDrain = openStructure.code === DIVERSION_DRAIN_CODE
     const isStone = openStructure.code === STONE_FARM_BUNDING_CODE
     const isContour = openStructure.code === CONTOUR_BUND_CODE
+    const isFarmBunding = openStructure.code === FARM_BUNDING_CODE
 
     // Values for the four-line heading shown on every sheet.
     const headingVillage = villages.find(
@@ -842,6 +843,11 @@ export default function EstimatesWorkspace({
               locationSpsCode={locationSpsCode}
               inputs={inputs}
               onChange={changeInputs}
+           
+              participants={inputs.participants}
+              onParticipantsChange={(rows) =>
+                changeInputs({ participants: rows })
+              }
             />
           ) : isDrain ? (
             <DiversionDrainInputSheet
@@ -886,12 +892,16 @@ export default function EstimatesWorkspace({
               locationSpsCode={locationSpsCode}
               inputs={inputs}
               onChange={changeInputs}
+              participants={inputs.participants}
+              onParticipantsChange={(rows) =>
+                changeInputs({ participants: rows })
+              }
             />
           )}
 
           {/* Structures on their own tables show Participants as a sub-tab
               inside their own Input Sheet. */}
-          {!isStone && !isDrain && !isContour && (
+          {!isStone && !isDrain && !isContour && !isFarmBunding && !isContourTrench && (
             <ParticipantsEditor
               locationId={locationId}
               rows={inputs.participants}

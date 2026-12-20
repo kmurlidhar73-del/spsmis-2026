@@ -53,3 +53,25 @@ export const emptyContourTrenchInputs: ContourTrenchInputs = {
   hardPct: '',
   murrumPct: '',
 }
+
+// ---- What is still to fill in the Technical Details sub-tab ---------------
+// Used for the count shown next to the sub-tab name. (Basic Information is
+// counted in components/commonInputs.ts, the same for every structure.)
+
+const technicalFields: (keyof ContourTrenchInputs)[] = [
+  'areaHa',
+  'netAreaHa',
+  'slopePct',
+  'topWidth',
+  'bottomWidth',
+  'depth',
+  'avgLength',
+  'trenchesPerHa',
+  'softPct',
+  'hardPct',
+  'murrumPct',
+]
+
+export function technicalToFill(inputs: ContourTrenchInputs) {
+  return technicalFields.filter((key) => inputs[key].trim() === '').length
+}

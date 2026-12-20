@@ -22,7 +22,7 @@ export type FarmBundingInputs = {
   height: string
   totalLength: string
 
-    // Excavation by labour (%). Machine % is 100 minus this.
+  // Excavation by labour (%). Machine % is 100 minus this.
   labourPct: string
 
   // Soil types of the labour excavation (%)
@@ -70,4 +70,41 @@ export const emptyFarmBundingInputs: FarmBundingInputs = {
   leadKm: '',
   transportPct: '',
   transportTaskId: '',
+}
+
+// ---- What is still to fill in the Technical Details sub-tab ---------------
+// Used for the count shown next to the sub-tab name. (Basic Information is
+// counted in components/commonInputs.ts, the same for every structure.)
+// The transportation task is counted only when Transportation required is
+// more than 0%.
+
+const technicalFields: (keyof FarmBundingInputs)[] = [
+  'areaHa',
+  'topWidth',
+  'usSlope',
+  'dsSlope',
+  'height',
+  'totalLength',
+  'labourPct',
+  'softPct',
+  'hardPct',
+  'murrumPct',
+  'outletNumber',
+  'outletLength',
+  'outletTopWidth',
+  'outletBottomWidth',
+  'outletHeight',
+  'leadKm',
+  'transportPct',
+]
+
+export function technicalToFill(inputs: FarmBundingInputs) {
+  const empty = technicalFields.filter(
+    (key) => inputs[key].trim() === ''
+  ).length
+
+  const needsTask =
+    Number(inputs.transportPct) > 0 && inputs.transportTaskId.trim() === ''
+
+  return empty + (needsTask ? 1 : 0)
 }

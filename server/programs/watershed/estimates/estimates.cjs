@@ -15,8 +15,8 @@ const express = require('express')
 // WHERE THE DATA IS SAVED (see docs/database.md)
 //   - Common details of every estimate: table watershed_estimates.
 //   - Structures that already have their own tables (type.table below,
-//     today 211 Stone Farm Bunding, 210 Diversion Drain and 202 Contour
-//     Bund): technical inputs in
+//     today 211 Stone Farm Bunding, 210 Diversion Drain, 202 Contour Bund, 203 Farm
+//     Bunding and 201 Contour Trench): technical inputs in
 //     estimate_<structure> and participants in estimate_participants.
 //   - Every other structure still keeps its inputs, with its
 //     participants, in the JSON column watershed_estimates.inputs until
@@ -454,6 +454,22 @@ module.exports = function createEstimateRouter(pool) {
       name: 'Contour Trench',
       numbers: CONTOUR_TRENCH_NUMBERS,
       hasTransport: false,
+      // Saved in its own table (migration 023). columns: [Input Sheet key,
+      // column of the table]. Same order as CONTOUR_TRENCH_NUMBERS.
+      table: 'estimate_contour_trench',
+      columns: [
+        ['areaHa', 'area_ha'],
+        ['netAreaHa', 'net_area_ha'],
+        ['slopePct', 'slope_pct'],
+        ['topWidth', 'top_width_m'],
+        ['bottomWidth', 'bottom_width_m'],
+        ['depth', 'depth_m'],
+        ['avgLength', 'avg_length_m'],
+        ['trenchesPerHa', 'trenches_per_ha'],
+        ['softPct', 'soft_pct'],
+        ['hardPct', 'hard_pct'],
+        ['murrumPct', 'murrum_pct'],
+      ],
       check(inputs) {
         if (
           inputs.topWidth !== '' &&
@@ -507,6 +523,29 @@ module.exports = function createEstimateRouter(pool) {
       name: 'Farm Bunding',
       numbers: FARM_BUNDING_NUMBERS,
       hasTransport: true,
+      // Saved in its own table (migration 022). Same columns as Contour
+      // Bund; the transportation task is a link to watershed_sor_tasks.
+      table: 'estimate_farm_bunding',
+      columns: [
+        ['areaHa', 'area_ha'],
+        ['topWidth', 'top_width_m'],
+        ['usSlope', 'us_slope'],
+        ['dsSlope', 'ds_slope'],
+        ['height', 'height_m'],
+        ['totalLength', 'total_length_m'],
+        ['labourPct', 'labour_pct'],
+        ['softPct', 'soft_pct'],
+        ['hardPct', 'hard_pct'],
+        ['murrumPct', 'murrum_pct'],
+        ['outletNumber', 'outlet_number'],
+        ['outletLength', 'outlet_length_m'],
+        ['outletTopWidth', 'outlet_top_width_m'],
+        ['outletBottomWidth', 'outlet_bottom_width_m'],
+        ['outletHeight', 'outlet_height_m'],
+        ['leadKm', 'lead_km'],
+        ['transportPct', 'transport_pct'],
+        ['transportTaskId', 'transport_task_id'],
+      ],
     },
     204: {
       name: 'Boulder Check',

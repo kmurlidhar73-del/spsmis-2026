@@ -831,6 +831,11 @@ export default function EstimatesWorkspace({
               locationSpsCode={locationSpsCode}
               inputs={inputs}
               onChange={changeInputs}
+           
+              participants={inputs.participants}
+              onParticipantsChange={(rows) =>
+                changeInputs({ participants: rows })
+              }
             />
           ) : isGabion ? (
             <GabionInputSheet
@@ -923,7 +928,7 @@ export default function EstimatesWorkspace({
 
           {/* Structures on their own tables show Participants as a sub-tab
               inside their own Input Sheet. */}
-          {!isStone && !isDrain && !isContour && !isFarmBunding && !isContourTrench && !isBoulder && !isGabion && (
+          {!isStone && !isDrain && !isContour && !isFarmBunding && !isContourTrench && !isBoulder && !isGabion && !isFarmPond && (
             <ParticipantsEditor
               locationId={locationId}
               rows={inputs.participants}

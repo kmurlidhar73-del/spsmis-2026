@@ -27,6 +27,7 @@ been moved, one row in that structure's technical table, plus participants.
 | 201 | Contour Trench | `estimate_contour_trench` | moved (migration 023) |
 | 204 | Boulder Check | `estimate_boulder_check` and `estimate_boulder_check_readings` | moved (migration 024) |
 | 205 | Gabion | `estimate_gabion` | moved (migration 025) |
+| 103 | Farm Pond | `estimate_farm_pond` | moved (migration 026) |
 | all others | | JSON column `watershed_estimates.inputs` | not moved yet |
 
 Estimates saved before a structure was moved are not copied. Such an estimate
@@ -309,6 +310,49 @@ participants' Length is not asked (Gabion is Drainage Line Treatment).
 
 `transport_task_id` is a real link to `watershed_sor_tasks`. View:
 `view_estimate_gabion` (shows the task number too).
+
+### estimate_farm_pond (103)
+
+One row per estimate. A box left empty in a draft is stored as empty (NULL),
+never as 0. Peak discharge, weir length, outlet length, bottom length and
+width, excavation by machine and hard rock requiring blasting are calculated
+on the screen, not stored. The table refuses soft + hard + murrum +
+disintegrated rock above 100, and Lift 1 + Lift 2 above 100 (empty counts as
+0). The extra lift is separate from transportation and applies even when no
+transportation is needed. The participants' Length is not asked (Farm Pond is
+Water Harvesting).
+
+| Column | Input Sheet box | Allowed |
+|---|---|---|
+| `catchment_ha` | Catchment area | 0 to 1,000,000 |
+| `dickens_c` | Dicken's coefficient (C) | 0 to 1,000 |
+| `flow_height_m` | Height of flow over weir | 0 to 100 |
+| `top_length_m`, `top_width_m` | Top length, top width of Farm Pond | 0 to 10,000 each |
+| `depth_m` | Depth of Farm Pond | 0 to 5 |
+| `side_slope` | Side slope (V:H) 1 : | 0 to 100 |
+| `deduction_cum` | Deduction quantity due to undulation | 0 to 10,000,000 |
+| `labour_pct` | Excavation by labour | 0 to 100 |
+| `soft_pct`, `hard_pct`, `murrum_pct`, `rock_pct` | Soil types of labour excavation | 0 to 100 each, together at most 100 |
+| `bund_length_m` | Length of bund | 0 to 100,000 |
+| `dressing_width_m` | Bund dressing width | 0 to 1,000 |
+| `dressing_thickness_m` | Dressing thickness | 0 to 100 |
+| `soil_transport_pct` | Soil transportation required | 0 to 100 |
+| `soil_lead_km` | Soil transportation lead | 0 to 1,000 |
+| `soil_transport_task_id` | Soil transportation task | a task of the chosen SOR |
+| `lift1_pct`, `lift2_pct` | Lift 1.5 to 3 m, Lift 3 to 4.5 m | 0 to 100 each, together at most 100 |
+| `inlet_length_m`, `inlet_width_m` | Length, width of inlet | 0 to 1,000 each |
+| `inlet_depth_m` | Depth of inlet | 0 to 100 |
+| `outlet_width_m` | Width of outlet | 0 to 1,000 |
+| `outlet_depth_m` | Depth of outlet | 0 to 100 |
+| `pitch_length_m` | Length of stone pitching | 0 to 100,000 |
+| `pitch_height_m` | Height of stone pitching | 0 to 1,000 |
+| `pitch_thickness_m` | Thickness of stone pitching | 0 to 100 |
+| `lead_km` | Stone transportation lead | 0 to 1,000 |
+| `transport_pct` | Stone transportation required | 0 to 100 |
+| `transport_task_id` | Stone transportation task | a task of the chosen SOR |
+
+Both task columns are real links to `watershed_sor_tasks`. View:
+`view_estimate_farm_pond` (shows both task numbers).
 
 ## Rules for new tables
 

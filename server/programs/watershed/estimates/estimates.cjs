@@ -16,7 +16,7 @@ const express = require('express')
 //   - Common details of every estimate: table watershed_estimates.
 //   - Structures that already have their own tables (type.table below,
 //     today 211 Stone Farm Bunding, 210 Diversion Drain, 202 Contour Bund, 203 Farm
-//     Bunding, 201 Contour Trench, 204 Boulder Check and 205 Gabion): technical inputs in
+//     Bunding, 201 Contour Trench, 204 Boulder Check, 205 Gabion and 103 Farm Pond): technical inputs in
 //     estimate_<structure> and participants in estimate_participants.
 //   - Every other structure still keeps its inputs, with its
 //     participants, in the JSON column watershed_estimates.inputs until
@@ -172,7 +172,7 @@ module.exports = function createEstimateRouter(pool) {
     ['flowHeight', 'Height of flow over weir (m)', 100],
     ['topLength', 'Top length of pond (m)', 10000],
     ['topWidth', 'Top width of pond (m)', 10000],
-    ['depth', 'Depth of pond (m)', 100],
+    ['depth', 'Depth of pond (m)', 5],
     ['sideSlope', 'Side slope', 100],
     ['deduction', 'Deduction quantity due to undulation (cum)', 10000000],
     ['labourPct', 'Excavation by labour (%)', 100],
@@ -436,6 +436,44 @@ module.exports = function createEstimateRouter(pool) {
       numbers: FARM_POND_NUMBERS,
       hasTransport: true,
       hasSoilTransport: true,
+      // Saved in its own table (migration 026). columns: [Input Sheet key,
+      // column of the table]. Both transportation tasks (soil and stone)
+      // are links to watershed_sor_tasks.
+      table: 'estimate_farm_pond',
+      columns: [
+        ['catchmentHa', 'catchment_ha'],
+        ['dickensC', 'dickens_c'],
+        ['flowHeight', 'flow_height_m'],
+        ['topLength', 'top_length_m'],
+        ['topWidth', 'top_width_m'],
+        ['depth', 'depth_m'],
+        ['sideSlope', 'side_slope'],
+        ['deduction', 'deduction_cum'],
+        ['labourPct', 'labour_pct'],
+        ['softPct', 'soft_pct'],
+        ['hardPct', 'hard_pct'],
+        ['murrumPct', 'murrum_pct'],
+        ['rockPct', 'rock_pct'],
+        ['bundLength', 'bund_length_m'],
+        ['dressingWidth', 'dressing_width_m'],
+        ['dressingThickness', 'dressing_thickness_m'],
+        ['soilTransportPct', 'soil_transport_pct'],
+        ['soilLeadKm', 'soil_lead_km'],
+        ['soilTransportTaskId', 'soil_transport_task_id'],
+        ['lift1Pct', 'lift1_pct'],
+        ['lift2Pct', 'lift2_pct'],
+        ['inletLength', 'inlet_length_m'],
+        ['inletWidth', 'inlet_width_m'],
+        ['inletDepth', 'inlet_depth_m'],
+        ['outletWidth', 'outlet_width_m'],
+        ['outletDepth', 'outlet_depth_m'],
+        ['pitchLength', 'pitch_length_m'],
+        ['pitchHeight', 'pitch_height_m'],
+        ['pitchThickness', 'pitch_thickness_m'],
+        ['leadKm', 'lead_km'],
+        ['transportPct', 'transport_pct'],
+        ['transportTaskId', 'transport_task_id'],
+      ],
       check(inputs) {
         const soil =
           Number(inputs.softPct || 0) +
@@ -445,6 +483,10 @@ module.exports = function createEstimateRouter(pool) {
 
         if (soil > 100) {
           return 'Soft, hard, murrum and disintegrated rock together cannot be more than 100%.'
+        }
+
+        if (Number(inputs.lift1Pct || 0) + Number(inputs.lift2Pct || 0) > 100) {
+          return 'Lift 1.5 to 3 m and Lift 3 to 4.5 m together cannot be more than 100%.'
         }
 
         return null

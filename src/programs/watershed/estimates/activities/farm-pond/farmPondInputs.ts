@@ -107,3 +107,57 @@ export const emptyFarmPondInputs: FarmPondInputs = {
   transportPct: '',
   transportTaskId: '',
 }
+
+// ---- What is still to fill in the Technical Details sub-tab ---------------
+// Used for the count shown next to the sub-tab name. (Basic Information is
+// counted in components/commonInputs.ts, the same for every structure.)
+// Each transportation task is counted only when its own "required" % is
+// more than 0. The extra lift shares are separate from transportation and
+// are always counted.
+
+const technicalFields: (keyof FarmPondInputs)[] = [
+  'catchmentHa',
+  'dickensC',
+  'flowHeight',
+  'topLength',
+  'topWidth',
+  'depth',
+  'sideSlope',
+  'deduction',
+  'labourPct',
+  'softPct',
+  'hardPct',
+  'murrumPct',
+  'rockPct',
+  'bundLength',
+  'dressingWidth',
+  'dressingThickness',
+  'soilTransportPct',
+  'soilLeadKm',
+  'lift1Pct',
+  'lift2Pct',
+  'inletLength',
+  'inletWidth',
+  'inletDepth',
+  'outletWidth',
+  'outletDepth',
+  'pitchLength',
+  'pitchHeight',
+  'pitchThickness',
+  'leadKm',
+  'transportPct',
+]
+
+export function technicalToFill(inputs: FarmPondInputs) {
+  const empty = technicalFields.filter(
+    (key) => inputs[key].trim() === ''
+  ).length
+
+  const needsSoilTask =
+    Number(inputs.soilTransportPct) > 0 &&
+    inputs.soilTransportTaskId.trim() === ''
+  const needsStoneTask =
+    Number(inputs.transportPct) > 0 && inputs.transportTaskId.trim() === ''
+
+  return empty + (needsSoilTask ? 1 : 0) + (needsStoneTask ? 1 : 0)
+}

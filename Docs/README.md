@@ -48,7 +48,7 @@ To check that the code builds: save all files, then `npm.cmd run build`.
 ## The Input Sheet sub-tabs
 
 A structure that is on its own tables has an Input Sheet with one sub-tab per
-table behind the estimate (today Stone Farm Bunding, Diversion Drain, Contour Bund, Farm Bunding, Contour Trench, Boulder Check and Gabion; the other
+table behind the estimate (today Stone Farm Bunding, Diversion Drain, Contour Bund, Farm Bunding, Contour Trench, Boulder Check, Gabion and Farm Pond; the other
 structures still have the old single Input Sheet until each is moved):
 
 | Sub-tab | Table | File |

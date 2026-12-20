@@ -25,6 +25,8 @@ been moved, one row in that structure's technical table, plus participants.
 | 202 | Contour Bund | `estimate_contour_bund` | moved (migration 021) |
 | 203 | Farm Bunding | `estimate_farm_bunding` | moved (migration 022) |
 | 201 | Contour Trench | `estimate_contour_trench` | moved (migration 023) |
+| 204 | Boulder Check | `estimate_boulder_check` and `estimate_boulder_check_readings` | moved (migration 024) |
+| 205 | Gabion | `estimate_gabion` | moved (migration 025) |
 | all others | | JSON column `watershed_estimates.inputs` | not moved yet |
 
 Estimates saved before a structure was moved are not copied. Such an estimate
@@ -232,6 +234,81 @@ murrum above 100 (empty counts as 0). There is no transportation task.
 | `murrum_pct` | In hard murrum | 0 to 100 |
 
 View: `view_estimate_contour_trench`.
+
+### estimate_boulder_check (204)
+
+One row per estimate. A box left empty in a draft is stored as empty (NULL),
+never as 0. Length and height of the Boulder Check (from the Measurement
+Sheet) and disintegrated rock are calculated on the screen, not stored. The
+table refuses soft + hard + murrum above 100 (empty counts as 0).
+
+| Column | Input Sheet box | Allowed |
+|---|---|---|
+| `area_ha` | Area for treatment | 0 to 1,000,000 |
+| `top_width_m` | Top width of Boulder Check | 0 to 100 |
+| `us_slope` | Upstream (US) side slope | 0 to 100 |
+| `ds_slope` | Downstream (DS) side slope | 0 to 100 |
+| `foundation_depth_m` | Depth of foundation trench | 0 to 100 |
+| `foundation_width_m` | Width of foundation trench | 0 to 100 |
+| `number_of_checks` | Number of Boulder Checks | whole number, 0 to 100,000 |
+| `soft_pct` | In soft soil / ordinary soil | 0 to 100 |
+| `hard_pct` | In hard soil | 0 to 100 |
+| `murrum_pct` | In murrum | 0 to 100 |
+| `lead_km` | Lead | 0 to 1,000 |
+| `transport_pct` | Transportation required | 0 to 100 |
+| `transport_task_id` | Transportation task | a task of the chosen SOR |
+
+`transport_task_id` is a real link to `watershed_sor_tasks` (same as Contour
+Bund). View: `view_estimate_boulder_check` (shows the task number too).
+
+### estimate_boulder_check_readings (204)
+
+The Measurement Sheet: one row per reading taken in the field, kept in order
+by `row_no` (1, 2, 3 ...; at most 100). Primary key (`estimate_id`, `row_no`).
+Same filter columns as the other tables; deleting the estimate deletes its
+readings. A draft may keep a box of a row empty. The server (not the table)
+checks that the chainage grows from row to row.
+
+| Column | Input Sheet box | Allowed |
+|---|---|---|
+| `row_no` | Sr. No. | 1 to 100 |
+| `chainage_m` | Chainage (m) | 0 to 100,000 |
+| `height_m` | Height (m) | 0 to 100,000 |
+
+View: `view_estimate_boulder_check_readings`.
+
+### estimate_gabion (205)
+
+One row per estimate. A box left empty in a draft is stored as empty (NULL),
+never as 0. Peak discharge, depth of flow, boxes per metre in the head wall,
+boxes in each side wall, excavation by machine and hard rock requiring
+blasting are calculated on the screen, not stored. The table refuses soft +
+hard + murrum + disintegrated rock above 100 (empty counts as 0). The
+participants' Length is not asked (Gabion is Drainage Line Treatment).
+
+| Column | Input Sheet box | Allowed |
+|---|---|---|
+| `catchment_ha` | Catchment area | 0 to 1,000,000 |
+| `dickens_c` | Dicken's coefficient (C) | 0 to 1,000 |
+| `nala_slope_pct` | Slope of the nala bed | 0 to 100 |
+| `box_length_m`, `box_width_m`, `box_height_m` | Length, width, height of box | 0 to 100 each |
+| `mesh_width_m` | Width of GI wire mesh (information only) | 0 to 100 |
+| `mesh_gauge` | Gauge of GI wire mesh (information only) | 0 to 1,000 |
+| `foundation_depth_m` | Depth of foundation | 0 to 100 |
+| `head_length_m` | Length of head wall | 0 to 10,000 |
+| `head_steps` | Number of steps in head wall | whole number, 0 to 50 |
+| `side_length_m` | Length of side wall (both side walls) | 0 to 10,000 |
+| `key_length_left_m`, `key_length_right_m` | Length of key wall (left, right) | 0 to 10,000 each |
+| `key_across` | Boxes across in key wall | whole number, 0 to 50 |
+| `apron_length_m`, `apron_width_m` | Length, width of apron | 0 to 10,000 each |
+| `labour_pct` | Excavation by labour | 0 to 100 |
+| `soft_pct`, `hard_pct`, `murrum_pct`, `rock_pct` | Soil types of labour excavation | 0 to 100 each, together at most 100 |
+| `lead_km` | Lead | 0 to 1,000 |
+| `transport_pct` | Transportation required | 0 to 100 |
+| `transport_task_id` | Transportation task | a task of the chosen SOR |
+
+`transport_task_id` is a real link to `watershed_sor_tasks`. View:
+`view_estimate_gabion` (shows the task number too).
 
 ## Rules for new tables
 

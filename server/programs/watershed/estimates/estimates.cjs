@@ -16,7 +16,7 @@ const express = require('express')
 //   - Common details of every estimate: table watershed_estimates.
 //   - Structures that already have their own tables (type.table below,
 //     today 211 Stone Farm Bunding, 210 Diversion Drain, 202 Contour Bund, 203 Farm
-//     Bunding and 201 Contour Trench): technical inputs in
+//     Bunding, 201 Contour Trench, 204 Boulder Check and 205 Gabion): technical inputs in
 //     estimate_<structure> and participants in estimate_participants.
 //   - Every other structure still keeps its inputs, with its
 //     participants, in the JSON column watershed_estimates.inputs until
@@ -552,11 +552,75 @@ module.exports = function createEstimateRouter(pool) {
       numbers: BOULDER_CHECK_NUMBERS,
       hasTransport: true,
       hasReadings: true,
+      // Saved in its own tables (migration 024): the design in
+      // estimate_boulder_check and the Measurement Sheet rows in
+      // estimate_boulder_check_readings. columns: [Input Sheet key, column].
+      table: 'estimate_boulder_check',
+      readingsTable: 'estimate_boulder_check_readings',
+      columns: [
+        ['areaHa', 'area_ha'],
+        ['topWidth', 'top_width_m'],
+        ['usSlope', 'us_slope'],
+        ['dsSlope', 'ds_slope'],
+        ['foundationDepth', 'foundation_depth_m'],
+        ['foundationWidth', 'foundation_width_m'],
+        ['numberOfChecks', 'number_of_checks'],
+        ['softPct', 'soft_pct'],
+        ['hardPct', 'hard_pct'],
+        ['murrumPct', 'murrum_pct'],
+        ['leadKm', 'lead_km'],
+        ['transportPct', 'transport_pct'],
+        ['transportTaskId', 'transport_task_id'],
+      ],
     },
     205: {
       name: 'Gabion',
       numbers: GABION_NUMBERS,
       hasTransport: true,
+      // Saved in its own table (migration 025). columns: [Input Sheet key,
+      // column of the table]. The transportation task is a link to
+      // watershed_sor_tasks.
+      table: 'estimate_gabion',
+      columns: [
+        ['catchmentHa', 'catchment_ha'],
+        ['dickensC', 'dickens_c'],
+        ['nalaSlopePct', 'nala_slope_pct'],
+        ['boxLength', 'box_length_m'],
+        ['boxWidth', 'box_width_m'],
+        ['boxHeight', 'box_height_m'],
+        ['meshWidth', 'mesh_width_m'],
+        ['meshGauge', 'mesh_gauge'],
+        ['foundationDepth', 'foundation_depth_m'],
+        ['headLength', 'head_length_m'],
+        ['headSteps', 'head_steps'],
+        ['sideLength', 'side_length_m'],
+        ['keyLengthLeft', 'key_length_left_m'],
+        ['keyLengthRight', 'key_length_right_m'],
+        ['keyAcross', 'key_across'],
+        ['apronLength', 'apron_length_m'],
+        ['apronWidth', 'apron_width_m'],
+        ['labourPct', 'labour_pct'],
+        ['softPct', 'soft_pct'],
+        ['hardPct', 'hard_pct'],
+        ['murrumPct', 'murrum_pct'],
+        ['rockPct', 'rock_pct'],
+        ['leadKm', 'lead_km'],
+        ['transportPct', 'transport_pct'],
+        ['transportTaskId', 'transport_task_id'],
+      ],
+      check(inputs) {
+        const soil =
+          Number(inputs.softPct || 0) +
+          Number(inputs.hardPct || 0) +
+          Number(inputs.murrumPct || 0) +
+          Number(inputs.rockPct || 0)
+
+        if (soil > 100) {
+          return 'Soft, hard, murrum and disintegrated rock together cannot be more than 100%.'
+        }
+
+        return null
+      },
     },
     210: {
       name: 'Diversion Drain',
@@ -1223,10 +1287,47 @@ module.exports = function createEstimateRouter(pool) {
     }
   }
 
+  // The Measurement Sheet of a Boulder Check: the old rows are removed and
+  // the rows sent by the screen are saved again, in the same order.
+  async function saveReadings(client, type, estimateId, rows) {
+    const filter = await readFilterColumns(client, estimateId)
+
+    await client.query(
+      `DELETE FROM public.${type.readingsTable} WHERE estimate_id = $1`,
+      [estimateId]
+    )
+
+    for (let index = 0; index < rows.length; index += 1) {
+      const row = rows[index]
+      const empty = (value) => (value === '' ? null : value)
+
+      await client.query(
+        `INSERT INTO public.${type.readingsTable}
+           (estimate_id, location_sps_code, village_census_code, village_id,
+            structure_code, row_no, chainage_m, height_m)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          estimateId,
+          filter.location_sps_code,
+          filter.village_census_code,
+          filter.village_id,
+          filter.structure_code,
+          index + 1,
+          empty(row.chainage),
+          empty(row.height),
+        ]
+      )
+    }
+  }
+
   // Saves everything of a structure that has its own tables.
   async function saveOwnTables(client, type, estimateId, inputs) {
     await saveTechnical(client, type, estimateId, inputs)
     await saveParticipants(client, estimateId, inputs.participants ?? [])
+
+    if (type.readingsTable) {
+      await saveReadings(client, type, estimateId, inputs.readings ?? [])
+    }
   }
 
   // Runs the saving steps in one transaction: either everything of an
@@ -1409,6 +1510,38 @@ module.exports = function createEstimateRouter(pool) {
         latitude: row.latitude ?? '',
         longitude: row.longitude ?? '',
       })
+    }
+
+    // Measurement Sheet rows (structures with a readings table).
+    for (const code of codes) {
+      const type = ESTIMATE_TYPES[code]
+
+      if (!type.readingsTable) continue
+
+      const movedIds = own
+        .filter(
+          (record) => record.structureCode === code && moved.has(record.id)
+        )
+        .map((record) => record.id)
+
+      for (const id of movedIds) byId.get(id).readings = []
+
+      const readings = await pool.query(
+        `SELECT estimate_id::text AS "estimateId",
+                trim_scale(chainage_m)::text AS chainage,
+                trim_scale(height_m)::text AS height
+         FROM public.${type.readingsTable}
+         WHERE estimate_id = ANY($1::bigint[])
+         ORDER BY estimate_id, row_no`,
+        [movedIds]
+      )
+
+      for (const row of readings.rows) {
+        byId.get(row.estimateId).readings.push({
+          chainage: row.chainage ?? '',
+          height: row.height ?? '',
+        })
+      }
     }
 
     return records

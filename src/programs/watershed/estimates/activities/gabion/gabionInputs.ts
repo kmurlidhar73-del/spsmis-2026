@@ -88,3 +88,48 @@ export const emptyGabionInputs: GabionInputs = {
   transportPct: '',
   transportTaskId: '',
 }
+
+// ---- What is still to fill in the Technical Details sub-tab ---------------
+// Used for the count shown next to the sub-tab name. (Basic Information is
+// counted in components/commonInputs.ts, the same for every structure.)
+// The transportation task is counted only when Transportation required is
+// more than 0%. The wire mesh gauge is information only but is still a box
+// to fill.
+
+const technicalFields: (keyof GabionInputs)[] = [
+  'catchmentHa',
+  'dickensC',
+  'nalaSlopePct',
+  'boxLength',
+  'boxWidth',
+  'boxHeight',
+  'meshWidth',
+  'meshGauge',
+  'foundationDepth',
+  'headLength',
+  'headSteps',
+  'sideLength',
+  'keyLengthLeft',
+  'keyLengthRight',
+  'keyAcross',
+  'apronLength',
+  'apronWidth',
+  'labourPct',
+  'softPct',
+  'hardPct',
+  'murrumPct',
+  'rockPct',
+  'leadKm',
+  'transportPct',
+]
+
+export function technicalToFill(inputs: GabionInputs) {
+  const empty = technicalFields.filter(
+    (key) => inputs[key].trim() === ''
+  ).length
+
+  const needsTask =
+    Number(inputs.transportPct) > 0 && inputs.transportTaskId.trim() === ''
+
+  return empty + (needsTask ? 1 : 0)
+}

@@ -73,3 +73,48 @@ export const emptyBoulderCheckInputs: BoulderCheckInputs = {
   transportPct: '',
   transportTaskId: '',
 }
+
+// ---- What is still to fill in the sub-tabs -------------------------------
+// Used for the count shown next to the sub-tab names. (Basic Information is
+// counted in components/commonInputs.ts, the same for every structure.)
+// The transportation task is counted only when Transportation required is
+// more than 0%.
+
+const technicalFields: (keyof BoulderCheckInputs)[] = [
+  'areaHa',
+  'topWidth',
+  'usSlope',
+  'dsSlope',
+  'foundationDepth',
+  'foundationWidth',
+  'numberOfChecks',
+  'softPct',
+  'hardPct',
+  'murrumPct',
+  'leadKm',
+  'transportPct',
+]
+
+export function technicalToFill(inputs: BoulderCheckInputs) {
+  const empty = technicalFields.filter(
+    (key) => String(inputs[key]).trim() === ''
+  ).length
+
+  const needsTask =
+    Number(inputs.transportPct) > 0 && inputs.transportTaskId.trim() === ''
+
+  return empty + (needsTask ? 1 : 0)
+}
+
+// Measurement Sheet: it counts 1 until there are at least two complete
+// readings and every row is filled (the estimate needs two or more).
+export function measurementToFill(inputs: BoulderCheckInputs) {
+  const rows = inputs.readings.filter(
+    (row) => row.chainage.trim() !== '' || row.height.trim() !== ''
+  )
+  const incomplete = rows.some(
+    (row) => row.chainage.trim() === '' || row.height.trim() === ''
+  )
+
+  return incomplete || rows.length < 2 ? 1 : 0
+}

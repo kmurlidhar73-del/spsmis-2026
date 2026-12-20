@@ -839,6 +839,11 @@ export default function EstimatesWorkspace({
               locationSpsCode={locationSpsCode}
               inputs={inputs}
               onChange={changeInputs}
+           
+              participants={inputs.participants}
+              onParticipantsChange={(rows) =>
+                changeInputs({ participants: rows })
+              }
             />
           ) : isBoulder ? (
             <BoulderCheckInputSheet
@@ -847,6 +852,11 @@ export default function EstimatesWorkspace({
               locationSpsCode={locationSpsCode}
               inputs={inputs}
               onChange={changeInputs}
+           
+              participants={inputs.participants}
+              onParticipantsChange={(rows) =>
+                changeInputs({ participants: rows })
+              }
             />
           ) : isContourTrench ? (
             <ContourTrenchInputSheet
@@ -913,7 +923,7 @@ export default function EstimatesWorkspace({
 
           {/* Structures on their own tables show Participants as a sub-tab
               inside their own Input Sheet. */}
-          {!isStone && !isDrain && !isContour && !isFarmBunding && !isContourTrench && (
+          {!isStone && !isDrain && !isContour && !isFarmBunding && !isContourTrench && !isBoulder && !isGabion && (
             <ParticipantsEditor
               locationId={locationId}
               rows={inputs.participants}

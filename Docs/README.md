@@ -48,7 +48,7 @@ To check that the code builds: save all files, then `npm.cmd run build`.
 ## The Input Sheet sub-tabs
 
 A structure that is on its own tables has an Input Sheet with one sub-tab per
-table behind the estimate (today Stone Farm Bunding, Diversion Drain, Contour Bund, Farm Bunding, Contour Trench, Boulder Check, Gabion, Farm Pond, Earthen Dam and Stop Dam; the other
+table behind the estimate (today Stone Farm Bunding, Diversion Drain, Contour Bund, Farm Bunding, Contour Trench, Boulder Check, Gabion, Farm Pond, Earthen Dam, Stop Dam and Naala Training; the other
 structures still have the old single Input Sheet until each is moved):
 
 | Sub-tab | Table | File |
@@ -58,6 +58,8 @@ structures still have the old single Input Sheet until each is moved):
 | Participants | `estimate_participants` | `components/ParticipantsEditor.tsx` |
 | Measurement Sheet | `estimate_boulder_check_readings` (only Boulder Check) | `BoulderCheckMeasurementSheet.tsx` |
 | Level Book | `estimate_level_rows` (Earthen Dam and Stop Dam); the bench mark is in the structure's own table | `EarthenDamLevelBook.tsx`, `StopDamLevelBook.tsx` |
+
+Naala Training (209) has only Basic Information, Technical Details and Participants (the Participant Length box is hidden). It has no Drawing tab: print and Excel carry Basic Detail, Quantity Sheet, Abstract and Participant List (Excel also the Input Sheet).
 
 Rules:
 

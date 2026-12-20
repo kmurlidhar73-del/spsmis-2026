@@ -22,6 +22,14 @@ import EarthenDamAbstractSheet from '../activities/earthen-dam/EarthenDamAbstrac
 import EarthenDamBasicDetail from '../activities/earthen-dam/EarthenDamBasicDetail'
 import EarthenDamDrawing from '../activities/earthen-dam/EarthenDamDrawing'
 import EarthenDamPrintView from '../activities/earthen-dam/EarthenDamPrintView'
+import NaalaTrainingInputSheet from '../activities/naala-training/NaalaTrainingInputSheet'
+import NaalaTrainingQuantitySheet from '../activities/naala-training/NaalaTrainingQuantitySheet'
+import NaalaTrainingAbstractSheet from '../activities/naala-training/NaalaTrainingAbstractSheet'
+import NaalaTrainingBasicDetail from '../activities/naala-training/NaalaTrainingBasicDetail'
+import NaalaTrainingPrintView from '../activities/naala-training/NaalaTrainingPrintView'
+import { computeNaalaTrainingTotal } from '../activities/naala-training/naalaTrainingTotal'
+import { emptyNaalaTrainingInputs } from '../activities/naala-training/naalaTrainingInputs'
+import type { NaalaTrainingInputs } from '../activities/naala-training/naalaTrainingInputs'
 import StopDamInputSheet from '../activities/stop-dam/StopDamInputSheet'
 import StopDamQuantitySheet from '../activities/stop-dam/StopDamQuantitySheet'
 import StopDamAbstractSheet from '../activities/stop-dam/StopDamAbstractSheet'
@@ -130,6 +138,7 @@ type AllInputs = FarmBundingInputs &
   FarmPondInputs &
   EarthenDamInputs &
   StopDamInputs &
+  NaalaTrainingInputs &
   BoulderCheckInputs &
   ContourTrenchInputs &
   DiversionDrainInputs &
@@ -148,6 +157,7 @@ const emptyInputs: AllInputs = {
   ...emptyFarmPondInputs,
   ...emptyEarthenDamInputs,
   ...emptyStopDamInputs,
+  ...emptyNaalaTrainingInputs,
   participants: [],
 }
 
@@ -160,6 +170,7 @@ const GABION_CODE = '205'
 const FARM_POND_CODE = '103'
 const EARTHEN_DAM_CODE = '101'
 const STOP_DAM_CODE = '105'
+const NAALA_TRAINING_CODE = '209'
 const DIVERSION_DRAIN_CODE = '210'
 const STONE_FARM_BUNDING_CODE = '211'
 
@@ -215,6 +226,7 @@ const estimateReady = new Set([
   FARM_POND_CODE,
   EARTHEN_DAM_CODE,
   STOP_DAM_CODE,
+  NAALA_TRAINING_CODE,
   DIVERSION_DRAIN_CODE,
   STONE_FARM_BUNDING_CODE,
 ])
@@ -507,7 +519,9 @@ export default function EstimatesWorkspace({
     try {
       // Cost at the SOR rates of this moment (null if not complete yet).
       const grandTotal =
-        openStructure.code === STOP_DAM_CODE
+        openStructure.code === NAALA_TRAINING_CODE
+          ? await computeNaalaTrainingTotal(inputs)
+          : openStructure.code === STOP_DAM_CODE
           ? await computeStopDamTotal(inputs)
           : openStructure.code === EARTHEN_DAM_CODE
           ? await computeEarthenDamTotal(inputs)
@@ -601,7 +615,11 @@ export default function EstimatesWorkspace({
       )
       let bytes: Uint8Array
 
-      if (openStructure?.code === STOP_DAM_CODE) {
+      if (openStructure?.code === NAALA_TRAINING_CODE) {
+        const naalaTraining = await import('../export/naalaTrainingExcel')
+
+        bytes = await naalaTraining.buildNaalaTrainingExcel(inputs, data)
+      } else if (openStructure?.code === STOP_DAM_CODE) {
         const stopDam = await import('../export/stopDamExcel')
 
         bytes = await stopDam.buildStopDamExcel(inputs, data)
@@ -745,6 +763,7 @@ export default function EstimatesWorkspace({
     const isFarmPond = openStructure.code === FARM_POND_CODE
     const isEarthenDam = openStructure.code === EARTHEN_DAM_CODE
     const isStopDam = openStructure.code === STOP_DAM_CODE
+    const isNaala = openStructure.code === NAALA_TRAINING_CODE
     const isContourTrench = openStructure.code === CONTOUR_TRENCH_CODE
     const isDrain = openStructure.code === DIVERSION_DRAIN_CODE
     const isStone = openStructure.code === STONE_FARM_BUNDING_CODE
@@ -793,6 +812,7 @@ export default function EstimatesWorkspace({
         <nav aria-label="Estimate sheets" style={tabRowStyle}>
           {estimateTabs
             .filter((tab) => tab !== 'Design' || isStopDam)
+            .filter((tab) => tab !== 'Drawing' || !isNaala)
             .map((tab) => (
             <button
               key={tab}
@@ -808,7 +828,19 @@ export default function EstimatesWorkspace({
 
         {/* Kept mounted (only hidden) so nothing typed is lost on tab change. */}
         <div hidden={activeTab !== 'Input Sheet'}>
-          {isStopDam ? (
+          {isNaala ? (
+            <NaalaTrainingInputSheet
+              locationId={locationId}
+              locationName={locationName}
+              locationSpsCode={locationSpsCode}
+              inputs={inputs}
+              onChange={changeInputs}
+              participants={inputs.participants}
+              onParticipantsChange={(rows) =>
+                changeInputs({ participants: rows })
+              }
+            />
+          ) : isStopDam ? (
             <StopDamInputSheet
               locationId={locationId}
               locationName={locationName}
@@ -938,7 +970,7 @@ export default function EstimatesWorkspace({
 
           {/* Structures on their own tables show Participants as a sub-tab
               inside their own Input Sheet. */}
-          {!isStone && !isDrain && !isContour && !isFarmBunding && !isContourTrench && !isBoulder && !isGabion && !isFarmPond && !isEarthenDam && !isStopDam && (
+          {!isStone && !isDrain && !isContour && !isFarmBunding && !isContourTrench && !isBoulder && !isGabion && !isFarmPond && !isEarthenDam && !isStopDam && !isNaala && (
             <ParticipantsEditor
               locationId={locationId}
               rows={inputs.participants}
@@ -956,7 +988,13 @@ export default function EstimatesWorkspace({
         )}
 
         {activeTab === 'Quantity Sheet' &&
-          (isStopDam ? (
+          (isNaala ? (
+            <NaalaTrainingQuantitySheet
+              inputs={inputs}
+              locationName={locationName}
+              {...headingProps}
+            />
+          ) : isStopDam ? (
             <StopDamQuantitySheet
               inputs={inputs}
               locationName={locationName}
@@ -1019,7 +1057,13 @@ export default function EstimatesWorkspace({
           ))}
 
         {activeTab === 'Abstract' &&
-          (isStopDam ? (
+          (isNaala ? (
+            <NaalaTrainingAbstractSheet
+              inputs={inputs}
+              locationName={locationName}
+              {...headingProps}
+            />
+          ) : isStopDam ? (
             <StopDamAbstractSheet
               inputs={inputs}
               locationName={locationName}
@@ -1082,7 +1126,14 @@ export default function EstimatesWorkspace({
           ))}
 
         {activeTab === 'Basic Detail' &&
-          (isStopDam ? (
+          (isNaala ? (
+            <NaalaTrainingBasicDetail
+              inputs={inputs}
+              locationId={locationId}
+              locationName={locationName}
+              {...headingProps}
+            />
+          ) : isStopDam ? (
             <StopDamBasicDetail
               inputs={inputs}
               locationId={locationId}
@@ -1228,7 +1279,14 @@ export default function EstimatesWorkspace({
         )}
 
         {/* Print / PDF of the whole estimate (invisible on screen). */}
-        {isStopDam ? (
+        {isNaala ? (
+          <NaalaTrainingPrintView
+            inputs={inputs}
+            locationId={locationId}
+            locationName={locationName}
+            {...printProps}
+          />
+        ) : isStopDam ? (
           <StopDamPrintView
             inputs={inputs}
             locationId={locationId}

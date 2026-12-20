@@ -5,7 +5,7 @@ const express = require('express')
 //
 // Supported structures: 101 Earthen Dam, 103 Farm Pond, 105 Stop Dam,
 // 201 Contour Trench, 202 Contour Bund, 203 Farm Bunding,
-// 204 Boulder Check, 205 Gabion, 210 Diversion Drain,
+// 204 Boulder Check, 205 Gabion, 209 Naala Training, 210 Diversion Drain,
 // 211 Stone Farm Bunding.
 //
 // Staff fill in the Input Sheet only. This route saves those values as a
@@ -16,7 +16,7 @@ const express = require('express')
 //   - Common details of every estimate: table watershed_estimates.
 //   - Structures that already have their own tables (type.table below,
 //     today 211 Stone Farm Bunding, 210 Diversion Drain, 202 Contour Bund, 203 Farm
-//     Bunding, 201 Contour Trench, 204 Boulder Check, 205 Gabion, 103 Farm Pond, 101 Earthen Dam and 105 Stop Dam): technical inputs in
+//     Bunding, 201 Contour Trench, 204 Boulder Check, 205 Gabion, 103 Farm Pond, 101 Earthen Dam, 105 Stop Dam and 209 Naala Training): technical inputs in
 //     estimate_<structure> and participants in estimate_participants.
 //   - Every other structure still keeps its inputs, with its
 //     participants, in the JSON column watershed_estimates.inputs until
@@ -156,6 +156,25 @@ module.exports = function createEstimateRouter(pool) {
     ['keyAcross', 'Boxes across in key wall', 50, true],
     ['apronLength', 'Length of apron (m)', 10000],
     ['apronWidth', 'Width of apron (m)', 10000],
+    ['labourPct', 'Excavation by labour (%)', 100],
+    ['softPct', 'Soft soil (%)', 100],
+    ['hardPct', 'Hard soil (%)', 100],
+    ['murrumPct', 'Murrum (%)', 100],
+    ['rockPct', 'Disintegrated rock (%)', 100],
+    ['leadKm', 'Lead (km)', 1000],
+    ['transportPct', 'Transportation required (%)', 100],
+  ]
+
+  // ---- Input Sheet numbers of a Naala Training ------------------------
+  const NAALA_TRAINING_NUMBERS = [
+    ['catchmentHa', 'Catchment area (ha)', 1000000],
+    ['nalaSlopePct', 'Slope of the nala bed (%)', 100],
+    ['leftLength', 'Length of treatment, left side (m)', 100000],
+    ['leftWidth', 'Width of treatment, left side (m)', 1000],
+    ['leftDepth', 'Average depth of treatment, left side (m)', 100],
+    ['rightLength', 'Length of treatment, right side (m)', 100000],
+    ['rightWidth', 'Width of treatment, right side (m)', 1000],
+    ['rightDepth', 'Average depth of treatment, right side (m)', 100],
     ['labourPct', 'Excavation by labour (%)', 100],
     ['softPct', 'Soft soil (%)', 100],
     ['hardPct', 'Hard soil (%)', 100],
@@ -795,6 +814,48 @@ module.exports = function createEstimateRouter(pool) {
         ['keyAcross', 'key_across'],
         ['apronLength', 'apron_length_m'],
         ['apronWidth', 'apron_width_m'],
+        ['labourPct', 'labour_pct'],
+        ['softPct', 'soft_pct'],
+        ['hardPct', 'hard_pct'],
+        ['murrumPct', 'murrum_pct'],
+        ['rockPct', 'rock_pct'],
+        ['leadKm', 'lead_km'],
+        ['transportPct', 'transport_pct'],
+        ['transportTaskId', 'transport_task_id'],
+      ],
+      check(inputs) {
+        const soil =
+          Number(inputs.softPct || 0) +
+          Number(inputs.hardPct || 0) +
+          Number(inputs.murrumPct || 0) +
+          Number(inputs.rockPct || 0)
+
+        if (soil > 100) {
+          return 'Soft, hard, murrum and disintegrated rock together cannot be more than 100%.'
+        }
+
+        return null
+      },
+    },
+    209: {
+      name: 'Naala Training',
+      numbers: NAALA_TRAINING_NUMBERS,
+      hasTransport: true,
+      textKeys: ['googleLink'],
+      // Saved in its own table (migration 029). columns: [Input Sheet key,
+      // column of the table, 'text' for a text box]. The transportation
+      // task is a link to watershed_sor_tasks.
+      table: 'estimate_naala_training',
+      columns: [
+        ['catchmentHa', 'catchment_ha'],
+        ['nalaSlopePct', 'nala_slope_pct'],
+        ['googleLink', 'google_link', 'text'],
+        ['leftLength', 'left_length_m'],
+        ['leftWidth', 'left_width_m'],
+        ['leftDepth', 'left_depth_m'],
+        ['rightLength', 'right_length_m'],
+        ['rightWidth', 'right_width_m'],
+        ['rightDepth', 'right_depth_m'],
         ['labourPct', 'labour_pct'],
         ['softPct', 'soft_pct'],
         ['hardPct', 'hard_pct'],

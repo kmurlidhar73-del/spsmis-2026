@@ -30,6 +30,7 @@ been moved, one row in that structure's technical table, plus participants.
 | 103 | Farm Pond | `estimate_farm_pond` | moved (migration 026) |
 | 101 | Earthen Dam | `estimate_earthen_dam` and `estimate_level_rows` | moved (migration 027) |
 | 105 | Stop Dam | `estimate_stop_dam` and `estimate_level_rows` | moved (migration 028) |
+| 209 | Naala Training | `estimate_naala_training` | moved (migration 029) |
 | all others | | JSON column `watershed_estimates.inputs` | not moved yet |
 
 Estimates saved before a structure was moved are not copied. Such an estimate
@@ -443,100 +444,126 @@ the four materials of the super structure above 100; plaster 1:4 + plaster 1:5
 
 | Column | Input Sheet box | Allowed |
 |---|---|---|
-| `catchment_ha` | Stop Dam: catchment ha | 0 to 1,000,000 |
-| `dickens_c` | Stop Dam: dickens c | 0 to 1,000,000 |
-| `nala_slope_pct` | Stop Dam: nala slope pct | 0 to 100 |
-| `submergence_ha` | Stop Dam: submergence ha | 0 to 100 |
-| `command_ha` | Stop Dam: command ha | 0 to 1,000,000 |
-| `wells` | Stop Dam: wells | whole number 0 to 1,000 |
-| `tubewells` | Stop Dam: tubewells | whole number 0 to 1,000 |
+| `catchment_ha` | Catchment area | 0 to 1,000,000 |
+| `dickens_c` | Dicken's coefficient (C) | 0 to 1,000,000 |
+| `nala_slope_pct` | Slope of nala | 0 to 100 |
+| `submergence_ha` | Area of submergence | 0 to 100 |
+| `command_ha` | Command area (from the beneficiary list) | 0 to 1,000,000 |
+| `wells` | Number of wells in the command | whole number 0 to 1,000 |
+| `tubewells` | Number of tubewells in the command | whole number 0 to 1,000 |
 | `google_link` | Google location link | text, up to 500 characters |
-| `gravity_rrm` | Stop Dam: gravity rrm | 0 or 1 |
-| `k_value` | Stop Dam: k value | 0 to 1,000,000 |
-| `clear_length_m` | Stop Dam: clear length | 0 to 1,000,000 |
-| `clear_width_m` | Stop Dam: clear width | 0 to 1,000,000 |
-| `head_length_m` | Stop Dam: head length | 0 to 1,000,000 |
-| `dam_height_m` | Stop Dam: dam height | 0 to 1,000,000 |
-| `top_width_adopted_m` | Stop Dam: top width adopted | 0 to 1,000,000 |
-| `bottom_width_adopted_m` | Stop Dam: bottom width adopted | 0 to 1,000,000 |
-| `foundation_depth_adopted_m` | Stop Dam: foundation depth adopted | 0 to 1,000,000 |
-| `us_apron_length_adopted_m` | Stop Dam: us apron length adopted | 0 to 1,000,000 |
-| `us_apron_thickness_adopted_m` | Stop Dam: us apron thickness adopted | 0 to 1,000,000 |
-| `us_apron_width_m` | Stop Dam: us apron width | 0 to 1,000,000 |
-| `ds_apron_length_adopted_m` | Stop Dam: ds apron length adopted | 0 to 1,000,000 |
-| `ds_apron_thickness_adopted_m` | Stop Dam: ds apron thickness adopted | 0 to 1,000,000 |
-| `baffle_height_m` | Stop Dam: baffle height | 0 to 1,000,000 |
-| `baffle_thickness_m` | Stop Dam: baffle thickness | 0 to 1,000,000 |
-| `baffle_depth_m` | Stop Dam: baffle depth | 0 to 1,000,000 |
-| `wing_angle_degree` | Stop Dam: wing angle | 0 to 80 |
-| `wing_extension_m` | Stop Dam: wing extension | 0 to 1,000,000 |
-| `wing_height_adopted_m` | Stop Dam: wing height adopted | 0 to 1,000,000 |
-| `wing_ds_end_height_m` | Stop Dam: wing ds end height | 0 to 1,000,000 |
-| `wing_us_end_height_m` | Stop Dam: wing us end height | 0 to 1,000,000 |
-| `wing_top_width_m` | Stop Dam: wing top width | 0 to 1,000,000 |
-| `wing_bottom_width_m` | Stop Dam: wing bottom width | 0 to 1,000,000 |
-| `wing_depth_m` | Stop Dam: wing depth | 0 to 1,000,000 |
-| `key_length_left_m` | Stop Dam: key length left | 0 to 1,000,000 |
-| `key_length_right_m` | Stop Dam: key length right | 0 to 1,000,000 |
-| `key_top_width_m` | Stop Dam: key top width | 0 to 1,000,000 |
-| `key_bottom_width_m` | Stop Dam: key bottom width | 0 to 1,000,000 |
-| `key_height_m` | Stop Dam: key height | 0 to 1,000,000 |
-| `key_depth_m` | Stop Dam: key depth | 0 to 1,000,000 |
-| `work_head_m` | Stop Dam: work head | 0 to 1,000,000 |
-| `work_key_m` | Stop Dam: work key | 0 to 1,000,000 |
-| `work_wing_m` | Stop Dam: work wing | 0 to 1,000,000 |
-| `work_baffle_m` | Stop Dam: work baffle | 0 to 1,000,000 |
-| `nala_left_length_m` | Stop Dam: nala left length | 0 to 1,000,000 |
-| `nala_left_width_m` | Stop Dam: nala left width | 0 to 1,000,000 |
-| `nala_left_depth_m` | Stop Dam: nala left depth | 0 to 1,000,000 |
-| `nala_right_length_m` | Stop Dam: nala right length | 0 to 1,000,000 |
-| `nala_right_width_m` | Stop Dam: nala right width | 0 to 1,000,000 |
-| `nala_right_depth_m` | Stop Dam: nala right depth | 0 to 1,000,000 |
-| `gate_height_m` | Stop Dam: gate height | 0 to 1,000,000 |
-| `gate_count` | Stop Dam: gate count | whole number 0 to 1,000 |
-| `shutter_count` | Stop Dam: shutter count | whole number 0 to 1,000 |
-| `end_piers` | Stop Dam: end piers | whole number 0 to 1,000 |
-| `gate_width_m` | Stop Dam: gate width | 0 to 1,000,000 |
-| `middle_pier_length_m` | Stop Dam: middle pier length | 0 to 1,000,000 |
-| `left_end_pier_m` | Stop Dam: left end pier | 0 to 1,000,000 |
-| `shutter_angles` | Stop Dam: shutter angles | whole number 0 to 1,000 |
-| `bm_bs` | Stop Dam: bm bs | 0 to 1,000,000 |
-| `bm_rl` | Stop Dam: bm rl | 0 to 100,000 |
-| `labour_pct` | Stop Dam: labour pct | 0 to 100 |
-| `soft_pct` | Stop Dam: soft pct | 0 to 100 |
-| `hard_pct` | Stop Dam: hard pct | 0 to 100 |
-| `murrum_pct` | Stop Dam: murrum pct | 0 to 100 |
-| `rock_pct` | Stop Dam: rock pct | 0 to 100 |
-| `gl_pcc136_pct` | Stop Dam: gl pcc136 | 0 to 100 |
-| `gl_pcc124_pct` | Stop Dam: gl pcc124 | 0 to 100 |
-| `gl_rrm14_pct` | Stop Dam: gl rrm14 | 0 to 100 |
-| `gl_rrm15_pct` | Stop Dam: gl rrm15 | 0 to 100 |
-| `su_pcc136_pct` | Stop Dam: su pcc136 | 0 to 100 |
-| `su_pcc124_pct` | Stop Dam: su pcc124 | 0 to 100 |
-| `su_rrm14_pct` | Stop Dam: su rrm14 | 0 to 100 |
-| `su_rrm15_pct` | Stop Dam: su rrm15 | 0 to 100 |
-| `plaster14_pct` | Stop Dam: plaster14 | 0 to 100 |
-| `plaster15_pct` | Stop Dam: plaster15 | 0 to 100 |
-| `pointing_pct` | Stop Dam: pointing | 0 to 1,000,000 |
-| `agg40_km` | Stop Dam: agg40 km | 0 to 1,000,000 |
-| `agg40_pct` | Stop Dam: agg40 pct | 0 to 100 |
+| `gravity_rrm` | Dam wall of gravity RRM masonry: Yes / No | 0 or 1 |
+| `k_value` | Constant for the hydraulic gradient (K) | 0 to 1,000,000 |
+| `clear_length_m` | Site clearance: length | 0 to 1,000,000 |
+| `clear_width_m` | Site clearance: width | 0 to 1,000,000 |
+| `head_length_m` | Length of head wall (L) | 0 to 1,000,000 |
+| `dam_height_m` | Height of Head wall, Adopted (H) | 0 to 1,000,000 |
+| `top_width_adopted_m` | Top width, Adopted | 0 to 1,000,000 |
+| `bottom_width_adopted_m` | Bottom width, Adopted | 0 to 1,000,000 |
+| `foundation_depth_adopted_m` | Average foundation depth, Adopted | 0 to 1,000,000 |
+| `us_apron_length_adopted_m` | Up stream apron: length, Adopted | 0 to 1,000,000 |
+| `us_apron_thickness_adopted_m` | Up stream apron: thickness, Adopted | 0 to 1,000,000 |
+| `us_apron_width_m` | Up stream apron: width | 0 to 1,000,000 |
+| `ds_apron_length_adopted_m` | Down stream apron: length, Adopted | 0 to 1,000,000 |
+| `ds_apron_thickness_adopted_m` | Down stream apron: thickness, Adopted | 0 to 1,000,000 |
+| `baffle_height_m` | Baffle wall: height above ground | 0 to 1,000,000 |
+| `baffle_thickness_m` | Baffle wall: thickness | 0 to 1,000,000 |
+| `baffle_depth_m` | Baffle wall: depth of foundation | 0 to 1,000,000 |
+| `wing_angle_degree` | Wing wall: angle with the axis of the dam (degrees) | 0 to 80 |
+| `wing_extension_m` | Wing wall: extension beyond the baffle wall | 0 to 1,000,000 |
+| `wing_height_adopted_m` | Wing wall: height above ground at the bank, Adopted | 0 to 1,000,000 |
+| `wing_ds_end_height_m` | Wing wall: height at the D/S end | 0 to 1,000,000 |
+| `wing_us_end_height_m` | Wing wall: height at the U/S end | 0 to 1,000,000 |
+| `wing_top_width_m` | Wing wall: top width | 0 to 1,000,000 |
+| `wing_bottom_width_m` | Wing wall: bottom width | 0 to 1,000,000 |
+| `wing_depth_m` | Wing wall: depth of foundation | 0 to 1,000,000 |
+| `key_length_left_m` | Key wall: length (left) | 0 to 1,000,000 |
+| `key_length_right_m` | Key wall: length (right) | 0 to 1,000,000 |
+| `key_top_width_m` | Key wall: top width | 0 to 1,000,000 |
+| `key_bottom_width_m` | Key wall: bottom width | 0 to 1,000,000 |
+| `key_height_m` | Key wall: height above ground level | 0 to 1,000,000 |
+| `key_depth_m` | Key wall: depth of foundation | 0 to 1,000,000 |
+| `work_head_m` | Working space: head wall | 0 to 1,000,000 |
+| `work_key_m` | Working space: key wall | 0 to 1,000,000 |
+| `work_wing_m` | Working space: wing wall | 0 to 1,000,000 |
+| `work_baffle_m` | Working space: baffle wall | 0 to 1,000,000 |
+| `nala_left_length_m` | Left side: length | 0 to 1,000,000 |
+| `nala_left_width_m` | Left side: width | 0 to 1,000,000 |
+| `nala_left_depth_m` | Left side: depth | 0 to 1,000,000 |
+| `nala_right_length_m` | Right side: length | 0 to 1,000,000 |
+| `nala_right_width_m` | Right side: width | 0 to 1,000,000 |
+| `nala_right_depth_m` | Right side: depth | 0 to 1,000,000 |
+| `gate_height_m` | Gate opening: height | 0 to 1,000,000 |
+| `gate_count` | Number of gate openings | whole number 0 to 1,000 |
+| `shutter_count` | Number of shutters | whole number 0 to 1,000 |
+| `end_piers` | Number of end piers | whole number 0 to 1,000 |
+| `gate_width_m` | Gate opening: width | 0 to 1,000,000 |
+| `middle_pier_length_m` | Length of each middle pier | 0 to 1,000,000 |
+| `left_end_pier_m` | Length of left end pier | 0 to 1,000,000 |
+| `shutter_angles` | Number of angles in a shutter | whole number 0 to 1,000 |
+| `bm_bs` | Bench mark back sight | 0 to 1,000,000 |
+| `bm_rl` | Bench mark RL | 0 to 100,000 |
+| `labour_pct` | Excavation by labour | 0 to 100 |
+| `soft_pct` | Loose or soft soil | 0 to 100 |
+| `hard_pct` | Dense or hard soil | 0 to 100 |
+| `murrum_pct` | Hard moorum | 0 to 100 |
+| `rock_pct` | Disintegrated or soft rock | 0 to 100 |
+| `gl_pcc136_pct` | Up to ground level: PCC 1:3:6 | 0 to 100 |
+| `gl_pcc124_pct` | Up to ground level: PCC 1:2:4 | 0 to 100 |
+| `gl_rrm14_pct` | Up to ground level: RRM in cement mortar 1:4 | 0 to 100 |
+| `gl_rrm15_pct` | Up to ground level: RRM in cement mortar 1:5 | 0 to 100 |
+| `su_pcc136_pct` | Super structure: PCC 1:3:6 | 0 to 100 |
+| `su_pcc124_pct` | Super structure: PCC 1:2:4 | 0 to 100 |
+| `su_rrm14_pct` | Super structure: RRM in cement mortar 1:4 | 0 to 100 |
+| `su_rrm15_pct` | Super structure: RRM in cement mortar 1:5 | 0 to 100 |
+| `plaster14_pct` | Plastering: cement mortar 1:4 | 0 to 100 |
+| `plaster15_pct` | Plastering: cement mortar 1:5 | 0 to 100 |
+| `pointing_pct` | Raised and cut pointing | 0 to 1,000,000 |
+| `agg40_km` | 40 mm aggregate transportation lead (km) | 0 to 1,000,000 |
+| `agg40_pct` | 40 mm aggregate transportation required (%) | 0 to 100 |
 | `agg40_task_id` | 40 mm aggregate transportation task | a task of the chosen SOR |
-| `agg20_km` | Stop Dam: agg20 km | 0 to 1,000,000 |
-| `agg20_pct` | Stop Dam: agg20 pct | 0 to 100 |
+| `agg20_km` | 20 mm aggregate transportation lead (km) | 0 to 1,000,000 |
+| `agg20_pct` | 20 mm aggregate transportation required (%) | 0 to 100 |
 | `agg20_task_id` | 20 mm aggregate transportation task | a task of the chosen SOR |
-| `sand_km` | Stop Dam: sand km | 0 to 1,000,000 |
-| `sand_pct` | Stop Dam: sand pct | 0 to 100 |
+| `sand_km` | Coarse sand transportation lead (km) | 0 to 1,000,000 |
+| `sand_pct` | Coarse sand transportation required (%) | 0 to 100 |
 | `sand_task_id` | Coarse sand transportation task | a task of the chosen SOR |
-| `cement_km` | Stop Dam: cement km | 0 to 1,000,000 |
-| `cement_pct` | Stop Dam: cement pct | 0 to 100 |
+| `cement_km` | Cement transportation lead (km) | 0 to 1,000,000 |
+| `cement_pct` | Cement transportation required (%) | 0 to 100 |
 | `cement_task_id` | Cement transportation task | a task of the chosen SOR |
-| `exc_km` | Stop Dam: exc km | 0 to 1,000,000 |
-| `exc_pct` | Stop Dam: exc pct | 0 to 100 |
+| `exc_km` | Excavated material transportation lead (km) | 0 to 1,000,000 |
+| `exc_pct` | Excavated material transportation required (%) | 0 to 100 |
 | `exc_task_id` | Excavated material transportation task | a task of the chosen SOR |
-| `water_cum` | Stop Dam: water cum | 0 to 1,000,000 |
+| `water_cum` | Water (cum) | 0 to 1,000,000 |
 
 The five task columns are real links to `watershed_sor_tasks`. View:
 `view_estimate_stop_dam` (shows the five task numbers).
+
+### estimate_naala_training (209)
+
+One row per estimate. A box left empty in a draft is stored as empty (NULL), never as 0. Site clearance, excavation and all quantities are worked out on the screen, not stored. Excavation by machine (100 - Labour) and hard rock requiring blasting (the rest up to 100) are calculated, not stored. The table refuses: soft + hard + murrum + disintegrated rock above 100. There is no Drawing and the Participant Length is not used.
+
+| Column | Input Sheet box | Allowed |
+|---|---|---|
+| `catchment_ha` | Catchment area (ha), information only | 0 to 1,000,000 |
+| `nala_slope_pct` | Slope of the nala bed (%), information only | 0 to 100 |
+| `google_link` | Google location link, information only | up to 500 characters |
+| `left_length_m` | Length of treatment, left side (m) | 0 to 100,000 |
+| `left_width_m` | Width of treatment, left side (m) | 0 to 1,000 |
+| `left_depth_m` | Average depth of treatment, left side (m) | 0 to 100 |
+| `right_length_m` | Length of treatment, right side (m) | 0 to 100,000 |
+| `right_width_m` | Width of treatment, right side (m) | 0 to 1,000 |
+| `right_depth_m` | Average depth of treatment, right side (m) | 0 to 100 |
+| `labour_pct` | Excavation by Labour (%) | 0 to 100 |
+| `soft_pct` | Labour: loose or soft soil (%) | 0 to 100 |
+| `hard_pct` | Labour: dense or hard soil (%) | 0 to 100 |
+| `murrum_pct` | Labour: hard moorum (%) | 0 to 100 |
+| `rock_pct` | Labour: disintegrated or soft rock (%) | 0 to 100 |
+| `lead_km` | Lead, distance of transportation of excavated material (km) | 0 to 1,000 |
+| `transport_pct` | Transportation of excavated material required (%), default 0 | 0 to 100 |
+| `transport_task_id` | Transportation task | a task of the chosen SOR |
+
+The task column is a real link to `watershed_sor_tasks`. View: `view_estimate_naala_training` (shows the task number too).
 
 ### estimate_level_rows (101, 105)
 

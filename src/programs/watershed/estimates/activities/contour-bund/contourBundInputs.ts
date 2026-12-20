@@ -71,3 +71,40 @@ export const emptyContourBundInputs: ContourBundInputs = {
   transportPct: '',
   transportTaskId: '',
 }
+
+// ---- What is still to fill in the Technical Details sub-tab ---------------
+// Used for the count shown next to the sub-tab name. (Basic Information is
+// counted in components/commonInputs.ts, the same for every structure.)
+// The transportation task is counted only when Transportation required is
+// more than 0%.
+
+const technicalFields: (keyof ContourBundInputs)[] = [
+  'areaHa',
+  'topWidth',
+  'usSlope',
+  'dsSlope',
+  'height',
+  'totalLength',
+  'labourPct',
+  'softPct',
+  'hardPct',
+  'murrumPct',
+  'outletNumber',
+  'outletLength',
+  'outletTopWidth',
+  'outletBottomWidth',
+  'outletHeight',
+  'leadKm',
+  'transportPct',
+]
+
+export function technicalToFill(inputs: ContourBundInputs) {
+  const empty = technicalFields.filter(
+    (key) => inputs[key].trim() === ''
+  ).length
+
+  const needsTask =
+    Number(inputs.transportPct) > 0 && inputs.transportTaskId.trim() === ''
+
+  return empty + (needsTask ? 1 : 0)
+}

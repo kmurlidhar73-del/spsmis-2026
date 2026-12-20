@@ -1,16 +1,44 @@
 const express = require('express')
 
-// Saved Watershed Estimates.
-// Supported structures: 201 = Contour Trench, 202 = Contour Bund,
-// 203 = Farm Bunding, 204 = Boulder Check, 205 = Gabion, 210 = Diversion Drain,
-// 211 = Stone Farm Bunding.
+// =====================================================================
+// Saved Watershed Estimates (route: /api/watershed/estimates)
+//
+// Supported structures: 101 Earthen Dam, 103 Farm Pond, 105 Stop Dam,
+// 201 Contour Trench, 202 Contour Bund, 203 Farm Bunding,
+// 204 Boulder Check, 205 Gabion, 210 Diversion Drain,
+// 211 Stone Farm Bunding.
 //
 // Staff fill in the Input Sheet only. This route saves those values as a
 // DRAFT and loads them again. Only a draft can be changed. Basic Detail,
 // Quantity Sheet, Abstract and Drawing are generated from the saved inputs.
+//
+// WHERE THE DATA IS SAVED (see docs/database.md)
+//   - Common details of every estimate: table watershed_estimates.
+//   - Structures that already have their own tables (type.table below,
+//     today 211 Stone Farm Bunding, 210 Diversion Drain and 202 Contour
+//     Bund): technical inputs in
+//     estimate_<structure> and participants in estimate_participants.
+//   - Every other structure still keeps its inputs, with its
+//     participants, in the JSON column watershed_estimates.inputs until
+//     it is moved to its own tables.
+//   The screens do not notice the difference: this file always returns
+//   the same record shape.
+//
+// SECTIONS
+//   1. Small helpers
+//   2. Input Sheet number lists, one per structure
+//   3. ESTIMATE_TYPES: what each structure saves
+//   4. Checking what the Input Sheet sends
+//   5. Checks against other tables
+//   6. Saving into the structure's own tables
+//   7. Loading (the SQL that reads an estimate)
+//   8. Routes: list, open, create, change
+// =====================================================================
 module.exports = function createEstimateRouter(pool) {
   const router = express.Router()
   const maxId = 9223372036854775807n
+
+  // ===== Section 1: small helpers =====================================
 
   function validId(value) {
     return (
@@ -29,6 +57,8 @@ module.exports = function createEstimateRouter(pool) {
     if (value === undefined || value === null || value === '') return null
     return String(value)
   }
+
+  // ===== Section 2: Input Sheet number lists ==========================
 
   // ---- Input Sheet numbers of a Farm Bunding -------------------------
   // [key, label, maximum, whole number only?]  (minimum is always 0)
@@ -321,6 +351,9 @@ module.exports = function createEstimateRouter(pool) {
     ['waterCum', 'Stop Dam: water cum', 1000000],
   ]
 
+  // ===== Section 3: ESTIMATE_TYPES ====================================
+  // table / columns: the structure is saved in its own table (see
+  // Section 6). Without them its inputs are kept in the JSON column.
   // hasTransport: the Input Sheet has a Transportation task to save.
   // hasSoilTransport: it also has a second (soil) Transportation task.
   // hasReadings: the Input Sheet has a Measurement Sheet (Boulder Check).
@@ -445,6 +478,30 @@ module.exports = function createEstimateRouter(pool) {
       name: 'Contour Bund',
       numbers: FARM_BUNDING_NUMBERS,
       hasTransport: true,
+      // Saved in its own table (migration 021). columns: [Input Sheet key,
+      // column of the table]. The transportation task is a link to
+      // watershed_sor_tasks (its id is saved as the number in the text).
+      table: 'estimate_contour_bund',
+      columns: [
+        ['areaHa', 'area_ha'],
+        ['topWidth', 'top_width_m'],
+        ['usSlope', 'us_slope'],
+        ['dsSlope', 'ds_slope'],
+        ['height', 'height_m'],
+        ['totalLength', 'total_length_m'],
+        ['labourPct', 'labour_pct'],
+        ['softPct', 'soft_pct'],
+        ['hardPct', 'hard_pct'],
+        ['murrumPct', 'murrum_pct'],
+        ['outletNumber', 'outlet_number'],
+        ['outletLength', 'outlet_length_m'],
+        ['outletTopWidth', 'outlet_top_width_m'],
+        ['outletBottomWidth', 'outlet_bottom_width_m'],
+        ['outletHeight', 'outlet_height_m'],
+        ['leadKm', 'lead_km'],
+        ['transportPct', 'transport_pct'],
+        ['transportTaskId', 'transport_task_id'],
+      ],
     },
     203: {
       name: 'Farm Bunding',
@@ -466,6 +523,20 @@ module.exports = function createEstimateRouter(pool) {
       name: 'Diversion Drain',
       numbers: DIVERSION_DRAIN_NUMBERS,
       hasTransport: false,
+      // Saved in its own table (migration 020). columns: [Input Sheet key,
+      // column of the table]. Same order as DIVERSION_DRAIN_NUMBERS.
+      table: 'estimate_diversion_drain',
+      columns: [
+        ['areaHa', 'area_ha'],
+        ['depth', 'depth_m'],
+        ['topWidth', 'top_width_m'],
+        ['bottomWidth', 'bottom_width_m'],
+        ['totalLength', 'total_length_m'],
+        ['labourPct', 'labour_pct'],
+        ['softPct', 'soft_pct'],
+        ['hardPct', 'hard_pct'],
+        ['murrumPct', 'murrum_pct'],
+      ],
       check(inputs) {
         if (
           inputs.topWidth !== '' &&
@@ -482,8 +553,21 @@ module.exports = function createEstimateRouter(pool) {
       name: 'Stone Farm Bunding',
       numbers: STONE_FARM_BUNDING_NUMBERS,
       hasTransport: false,
+      // Saved in its own table (migration 019). columns: [Input Sheet key,
+      // column of the table]. Same order as STONE_FARM_BUNDING_NUMBERS.
+      table: 'estimate_stone_farm_bunding',
+      columns: [
+        ['areaHa', 'area_ha'],
+        ['topWidth', 'top_width_m'],
+        ['usSlope', 'us_slope'],
+        ['dsSlope', 'ds_slope'],
+        ['height', 'height_m'],
+        ['totalLength', 'total_length_m'],
+      ],
     },
   }
+
+  // ===== Section 4: checking what the Input Sheet sends ===============
 
   // A draft may be saved with some numbers still empty. Anything that is
   // typed must be a valid number within its limits.
@@ -551,13 +635,15 @@ module.exports = function createEstimateRouter(pool) {
       }
     }
 
-    return { value: Number(value).toFixed(6) }
+    // Up to 8 digits after the decimal point; trailing zeros are dropped.
+    return { value: Number(value).toFixed(8).replace(/\.?0+$/, '') }
   }
 
   // ---- Participants (Participant List) -------------------------------
-  // Each row: Land Record id, member id, length, optional latitude and
-  // longitude. A draft may keep a row incomplete; whatever is typed must be
-  // valid. The same Land Record cannot be used twice.
+  // Each row: Land Record id, member id, type (Direct / Indirect), length,
+  // optional latitude and longitude. A draft may keep a row incomplete;
+  // whatever is typed must be valid. The same Land Record cannot be used
+  // twice.
   const MAX_PARTICIPANTS = 50
 
   function validateParticipants(raw) {
@@ -600,6 +686,14 @@ module.exports = function createEstimateRouter(pool) {
         return { error: `Participant ${number}: choose a valid Participant.` }
       }
 
+      // Direct or Indirect participant (empty while the draft is incomplete).
+      const type = String(item?.type ?? '').trim()
+      if (type !== '' && type !== 'direct' && type !== 'indirect') {
+        return {
+          error: `Participant ${number}: choose Direct or Indirect.`,
+        }
+      }
+
       const lengthRaw =
         item?.length === undefined || item?.length === null
           ? ''
@@ -630,6 +724,7 @@ module.exports = function createEstimateRouter(pool) {
       rows.push({
         landRecordId: landRecordId ?? '',
         memberId: memberId ?? '',
+        type,
         length: lengthRaw,
         latitude: latitude.value ?? '',
         longitude: longitude.value ?? '',
@@ -865,6 +960,8 @@ module.exports = function createEstimateRouter(pool) {
     }
   }
 
+  // ===== Section 5: checks against other tables ======================
+
   // Checks that depend on other tables. Returns { error } or {}.
   async function checkLinks(values, locationId) {
     const village = await pool.query(
@@ -1002,11 +1099,128 @@ module.exports = function createEstimateRouter(pool) {
     return {}
   }
 
+  // ===== Section 6: saving into the structure's own tables ============
+  // Used for structures with type.table. Always called inside a
+  // transaction, after the row of watershed_estimates is saved.
+
+  // The filter columns every estimate table carries, read from the saved
+  // estimate. (The database keeps them equal to it automatically.)
+  async function readFilterColumns(client, estimateId) {
+    const result = await client.query(
+      `SELECT structure_code,
+              location_sps_code,
+              village_census_code,
+              village_id::text AS village_id
+       FROM public.watershed_estimates
+       WHERE id = $1`,
+      [estimateId]
+    )
+
+    return result.rows[0]
+  }
+
+  // One row per estimate in estimate_<structure>. A box left empty is
+  // saved as NULL, never as 0.
+  async function saveTechnical(client, type, estimateId, inputs) {
+    const filter = await readFilterColumns(client, estimateId)
+    const names = type.columns.map(([, column]) => column)
+    const values = type.columns.map(([key]) =>
+      inputs[key] === undefined || inputs[key] === '' ? null : inputs[key]
+    )
+
+    await client.query(
+      `INSERT INTO public.${type.table}
+         (estimate_id, location_sps_code, village_census_code, village_id,
+          structure_code, ${names.join(', ')})
+       VALUES ($1, $2, $3, $4, $5, ${names.map((_, i) => `$${i + 6}`).join(', ')})
+       ON CONFLICT (estimate_id) DO UPDATE SET
+         ${names.map((name) => `${name} = EXCLUDED.${name}`).join(', ')}`,
+      [
+        estimateId,
+        filter.location_sps_code,
+        filter.village_census_code,
+        filter.village_id,
+        filter.structure_code,
+        ...values,
+      ]
+    )
+  }
+
+  // The Participant List of the estimate: the old rows are removed and the
+  // rows sent by the screen are saved again, in the same order.
+  async function saveParticipants(client, estimateId, rows) {
+    const filter = await readFilterColumns(client, estimateId)
+
+    await client.query(
+      'DELETE FROM public.estimate_participants WHERE estimate_id = $1',
+      [estimateId]
+    )
+
+    for (let index = 0; index < rows.length; index += 1) {
+      const row = rows[index]
+      const empty = (value) => (value === '' ? null : value)
+
+      await client.query(
+        `INSERT INTO public.estimate_participants
+           (estimate_id, location_sps_code, village_census_code, village_id,
+            structure_code, row_no, member_id, participant_type,
+            land_record_id, length_m, latitude, longitude)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+        [
+          estimateId,
+          filter.location_sps_code,
+          filter.village_census_code,
+          filter.village_id,
+          filter.structure_code,
+          index + 1,
+          empty(row.memberId),
+          empty(row.type),
+          empty(row.landRecordId),
+          empty(row.length),
+          empty(row.latitude),
+          empty(row.longitude),
+        ]
+      )
+    }
+  }
+
+  // Saves everything of a structure that has its own tables.
+  async function saveOwnTables(client, type, estimateId, inputs) {
+    await saveTechnical(client, type, estimateId, inputs)
+    await saveParticipants(client, estimateId, inputs.participants ?? [])
+  }
+
+  // Runs the saving steps in one transaction: either everything of an
+  // estimate is saved, or nothing.
+  async function inTransaction(work) {
+    const client = await pool.connect()
+
+    try {
+      await client.query('BEGIN')
+      const result = await work(client)
+      await client.query('COMMIT')
+      return result
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {})
+      throw error
+    } finally {
+      client.release()
+    }
+  }
+
   function handleError(error, res) {
     if (error.code === '23503') {
       return res.status(400).json({
         message:
           'A selected SOR, Village, Khasra number or Funding agency no longer exists.',
+      })
+    }
+
+    // A value outside the limits kept by the database (see the CHECKs of
+    // the estimate tables). The screens normally stop this earlier.
+    if (error.code === '23514') {
+      return res.status(400).json({
+        message: 'A value is outside the allowed range.',
       })
     }
 
@@ -1016,6 +1230,8 @@ module.exports = function createEstimateRouter(pool) {
       message: 'Unable to complete the Estimate request.',
     })
   }
+
+  // ===== Section 7: loading ===========================================
 
   const columns = `
     e.id::text AS id,
@@ -1035,8 +1251,8 @@ module.exports = function createEstimateRouter(pool) {
     e.funder_id::text AS "funderId",
     e.project_name AS "projectName",
     e.work_name AS "workName",
-    e.latitude::text AS latitude,
-    e.longitude::text AS longitude,
+    trim_scale(e.latitude)::text AS latitude,
+    trim_scale(e.longitude)::text AS longitude,
     e.inputs,
     e.grand_total::text AS "grandTotal",
     e.updated_at AS "updatedAt"
@@ -1066,14 +1282,113 @@ module.exports = function createEstimateRouter(pool) {
     }
   }
 
+  // Adds the values saved in the structure's own tables to the records,
+  // so that they look exactly like records whose inputs are in JSON.
+  // Records of structures without own tables are returned unchanged. An
+  // estimate saved before its structure got its own tables has no row
+  // there yet: it keeps showing its old JSON values until it is saved
+  // again, and then moves to the new tables.
+  async function attachOwnTables(records) {
+    const own = records.filter(
+      (record) => ESTIMATE_TYPES[record.structureCode]?.table
+    )
+
+    if (own.length === 0) return records
+
+    const byId = new Map(own.map((record) => [record.id, record]))
+
+    // Records that have a row in their structure's table.
+    const moved = new Set()
+
+    // Technical inputs: one query per structure.
+    const codes = [...new Set(own.map((record) => record.structureCode))]
+
+    for (const code of codes) {
+      const type = ESTIMATE_TYPES[code]
+      const ids = own
+        .filter((record) => record.structureCode === code)
+        .map((record) => record.id)
+
+      const picked = type.columns
+        .map(([key, column]) => `trim_scale(${column})::text AS "${key}"`)
+        .join(', ')
+
+      const result = await pool.query(
+        `SELECT estimate_id::text AS "estimateId", ${picked}
+         FROM public.${type.table}
+         WHERE estimate_id = ANY($1::bigint[])`,
+        [ids]
+      )
+
+      for (const row of result.rows) {
+        const record = byId.get(row.estimateId)
+
+        moved.add(row.estimateId)
+
+        for (const [key] of type.columns) {
+          record[key] = row[key] ?? ''
+        }
+      }
+
+      // Not moved yet: boxes missing in the old JSON show empty.
+      for (const record of own) {
+        if (record.structureCode !== code || moved.has(record.id)) continue
+
+        for (const [key] of type.columns) {
+          record[key] = record[key] ?? ''
+        }
+
+        record.participants = record.participants ?? []
+      }
+    }
+
+    // Participants (shared table).
+    const participants = await pool.query(
+      `SELECT estimate_id::text AS "estimateId",
+              land_record_id::text AS "landRecordId",
+              member_id::text AS "memberId",
+              participant_type AS type,
+              trim_scale(length_m)::text AS length,
+              trim_scale(latitude)::text AS latitude,
+              trim_scale(longitude)::text AS longitude
+       FROM public.estimate_participants
+       WHERE estimate_id = ANY($1::bigint[])
+       ORDER BY estimate_id, row_no`,
+      [own.filter((record) => moved.has(record.id)).map((record) => record.id)]
+    )
+
+    for (const record of own) {
+      if (moved.has(record.id)) record.participants = []
+    }
+
+    for (const row of participants.rows) {
+      byId.get(row.estimateId).participants.push({
+        landRecordId: row.landRecordId ?? '',
+        memberId: row.memberId ?? '',
+        type: row.type ?? '',
+        length: row.length ?? '',
+        latitude: row.latitude ?? '',
+        longitude: row.longitude ?? '',
+      })
+    }
+
+    return records
+  }
+
   async function loadOne(id) {
     const result = await pool.query(
       `SELECT ${columns} ${fromClause} WHERE e.id = $1`,
       [id]
     )
 
-    return result.rows[0] ? toRecord(result.rows[0]) : null
+    if (!result.rows[0]) return null
+
+    const [record] = await attachOwnTables([toRecord(result.rows[0])])
+
+    return record
   }
+
+  // ===== Section 8: routes ============================================
 
   // Grand Total sent by the app when saving (worked out from the SOR rates).
   // It is optional: null means it could not be worked out yet.
@@ -1120,7 +1435,7 @@ module.exports = function createEstimateRouter(pool) {
         params
       )
 
-      res.json(result.rows.map(toRecord))
+      res.json(await attachOwnTables(result.rows.map(toRecord)))
     } catch (error) {
       handleError(error, res)
     }
@@ -1188,32 +1503,45 @@ module.exports = function createEstimateRouter(pool) {
         return res.status(400).json({ message: links.error })
       }
 
-      const inserted = await pool.query(
-        `INSERT INTO public.watershed_estimates
-           (structure_code, sor_entry_id, location_id,
-            location_sps_code, village_id, land_record_id,
-            funder_id, project_name, work_name, latitude,
-            longitude, inputs, grand_total)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-         RETURNING id::text AS id`,
-        [
-          structureCode,
-          values.sorId,
-          locationId,
-          location.rows[0].sps_code,
-          values.villageId,
-          values.landRecordId,
-          values.funderId,
-          values.projectName,
-          values.workName,
-          values.latitude,
-          values.longitude,
-          JSON.stringify(values.inputs),
-          total.value,
-        ]
-      )
+      // Structures with their own tables keep nothing in the JSON column.
+      const jsonInputs = type.table ? {} : values.inputs
 
-      res.status(201).json(await loadOne(inserted.rows[0].id))
+      const newId = await inTransaction(async (client) => {
+        const inserted = await client.query(
+          `INSERT INTO public.watershed_estimates
+             (structure_code, sor_entry_id, location_id,
+              location_sps_code, village_id, village_census_code,
+              land_record_id, funder_id, project_name, work_name,
+              latitude, longitude, inputs, grand_total)
+           VALUES ($1, $2, $3, $4, $5,
+                   (SELECT census_code FROM public.villages WHERE id = $5),
+                   $6, $7, $8, $9, $10, $11, $12, $13)
+           RETURNING id::text AS id`,
+          [
+            structureCode,
+            values.sorId,
+            locationId,
+            location.rows[0].sps_code,
+            values.villageId,
+            values.landRecordId,
+            values.funderId,
+            values.projectName,
+            values.workName,
+            values.latitude,
+            values.longitude,
+            JSON.stringify(jsonInputs),
+            total.value,
+          ]
+        )
+
+        const id = inserted.rows[0].id
+
+        if (type.table) await saveOwnTables(client, type, id, values.inputs)
+
+        return id
+      })
+
+      res.status(201).json(await loadOne(newId))
     } catch (error) {
       handleError(error, res)
     }
@@ -1269,34 +1597,49 @@ module.exports = function createEstimateRouter(pool) {
         return res.status(400).json({ message: links.error })
       }
 
-      await pool.query(
-        `UPDATE public.watershed_estimates
-         SET sor_entry_id = $1,
-             village_id = $2,
-             land_record_id = $3,
-             funder_id = $4,
-             project_name = $5,
-             work_name = $6,
-             latitude = $7,
-             longitude = $8,
-             inputs = $9,
-             grand_total = $10,
-             updated_at = NOW()
-         WHERE id = $11 AND status = 'draft'`,
-        [
-          values.sorId,
-          values.villageId,
-          values.landRecordId,
-          values.funderId,
-          values.projectName,
-          values.workName,
-          values.latitude,
-          values.longitude,
-          JSON.stringify(values.inputs),
-          total.value,
-          req.params.id,
-        ]
-      )
+      const type = ESTIMATE_TYPES[structureCode]
+
+      // Structures with their own tables keep nothing in the JSON column.
+      const jsonInputs = type.table ? {} : values.inputs
+
+      await inTransaction(async (client) => {
+        // The village census code follows the village chosen; the filter
+        // columns of the estimate's other tables follow it automatically.
+        await client.query(
+          `UPDATE public.watershed_estimates
+           SET sor_entry_id = $1,
+               village_id = $2,
+               village_census_code =
+                 (SELECT census_code FROM public.villages WHERE id = $2),
+               land_record_id = $3,
+               funder_id = $4,
+               project_name = $5,
+               work_name = $6,
+               latitude = $7,
+               longitude = $8,
+               inputs = $9,
+               grand_total = $10,
+               updated_at = NOW()
+           WHERE id = $11 AND status = 'draft'`,
+          [
+            values.sorId,
+            values.villageId,
+            values.landRecordId,
+            values.funderId,
+            values.projectName,
+            values.workName,
+            values.latitude,
+            values.longitude,
+            JSON.stringify(jsonInputs),
+            total.value,
+            req.params.id,
+          ]
+        )
+
+        if (type.table) {
+          await saveOwnTables(client, type, req.params.id, values.inputs)
+        }
+      })
 
       res.json(await loadOne(req.params.id))
     } catch (error) {

@@ -335,6 +335,8 @@ export default function EstimatesWorkspace({
   const [villages, setVillages] = useState<VillageRow[]>([])
   const [panchayats, setPanchayats] = useState<PanchayatRow[]>([])
   const [saving, setSaving] = useState(false)
+  // The inputs as last opened or saved (as text), to show "Unsaved changes".
+  const [savedSnapshot, setSavedSnapshot] = useState('')
   const [saveMessage, setSaveMessage] = useState<{
     ok: boolean
     text: string
@@ -455,6 +457,7 @@ export default function EstimatesWorkspace({
 
   function startNewEstimate(structure: Structure) {
     setInputs(emptyInputs)
+    setSavedSnapshot(JSON.stringify(emptyInputs))
     setSavedMeta(null)
     setSaveMessage(null)
     setActiveTab('Input Sheet')
@@ -466,7 +469,10 @@ export default function EstimatesWorkspace({
 
     if (!structure || !estimateReady.has(row.structureCode)) return
 
-    setInputs(pickInputs(row))
+    const opened = pickInputs(row)
+
+    setInputs(opened)
+    setSavedSnapshot(JSON.stringify(opened))
     setSavedMeta({ id: row.id, spsCode: row.spsCode, status: row.status })
     setSaveMessage(null)
     setActiveTab('Input Sheet')
@@ -534,6 +540,7 @@ export default function EstimatesWorkspace({
         spsCode: saved.spsCode,
         status: saved.status,
       })
+      setSavedSnapshot(JSON.stringify(inputs))
       setSaveMessage({
         ok: true,
         text: `Saved as ${saved.spsCode} (${statusLabels[saved.status] ?? saved.status}). ${
@@ -644,6 +651,7 @@ export default function EstimatesWorkspace({
   }
 
   const canSave = !savedMeta || savedMeta.status === 'draft'
+  const hasUnsavedChanges = JSON.stringify(inputs) !== savedSnapshot
 
   const saveBar = (
     <div style={saveBarStyle}>
@@ -702,6 +710,10 @@ export default function EstimatesWorkspace({
         <span style={mutedStyle}>
           Only a draft can be changed.
         </span>
+      )}
+
+      {canSave && hasUnsavedChanges && (
+        <span style={unsavedBadgeStyle}>Unsaved changes</span>
       )}
 
       {saveMessage && (
@@ -838,6 +850,10 @@ export default function EstimatesWorkspace({
               locationSpsCode={locationSpsCode}
               inputs={inputs}
               onChange={changeInputs}
+              participants={inputs.participants}
+              onParticipantsChange={(rows) =>
+                changeInputs({ participants: rows })
+              }
             />
           ) : isStone ? (
             <StoneFarmBundingInputSheet
@@ -846,6 +862,10 @@ export default function EstimatesWorkspace({
               locationSpsCode={locationSpsCode}
               inputs={inputs}
               onChange={changeInputs}
+              participants={inputs.participants}
+              onParticipantsChange={(rows) =>
+                changeInputs({ participants: rows })
+              }
             />
           ) : isContour ? (
             <ContourBundInputSheet
@@ -854,6 +874,10 @@ export default function EstimatesWorkspace({
               locationSpsCode={locationSpsCode}
               inputs={inputs}
               onChange={changeInputs}
+              participants={inputs.participants}
+              onParticipantsChange={(rows) =>
+                changeInputs({ participants: rows })
+              }
             />
           ) : (
             <EarthenFarmBundingInputSheet
@@ -865,13 +889,17 @@ export default function EstimatesWorkspace({
             />
           )}
 
-          <ParticipantsEditor
-            locationId={locationId}
-            rows={inputs.participants}
-            totalLength={isBoulder || isGabion || isFarmPond || isEarthenDam || isStopDam ? '' : inputs.totalLength}
-            hideLength={isBoulder || isGabion || isFarmPond || isEarthenDam || isStopDam}
-            onChange={(rows) => changeInputs({ participants: rows })}
-          />
+          {/* Structures on their own tables show Participants as a sub-tab
+              inside their own Input Sheet. */}
+          {!isStone && !isDrain && !isContour && (
+            <ParticipantsEditor
+              locationId={locationId}
+              rows={inputs.participants}
+              totalLength={isBoulder || isGabion || isFarmPond || isEarthenDam || isStopDam ? '' : inputs.totalLength}
+              hideLength={isBoulder || isGabion || isFarmPond || isEarthenDam || isStopDam}
+              onChange={(rows) => changeInputs({ participants: rows })}
+            />
+          )}
         </div>
 
         {activeTab === 'Input Sheet' && saveBar}
@@ -1495,6 +1523,16 @@ const downloadItemStyle: CSSProperties = {
   fontSize: '14px',
   textAlign: 'left',
   cursor: 'pointer',
+}
+
+const unsavedBadgeStyle: CSSProperties = {
+  padding: '4px 10px',
+  background: '#FFF1C9',
+  color: '#6B4A00',
+  border: '1px solid #E8C766',
+  borderRadius: '12px',
+  fontSize: '13px',
+  fontWeight: 600,
 }
 
 const tabStyle: CSSProperties = {

@@ -51,3 +51,23 @@ export const emptyDiversionDrainInputs: DiversionDrainInputs = {
   hardPct: '',
   murrumPct: '',
 }
+
+// ---- What is still to fill in the Technical Details sub-tab ---------------
+// Used for the count shown next to the sub-tab name. (Basic Information is
+// counted in components/commonInputs.ts, the same for every structure.)
+
+const technicalFields: (keyof DiversionDrainInputs)[] = [
+  'areaHa',
+  'depth',
+  'topWidth',
+  'bottomWidth',
+  'totalLength',
+  'labourPct',
+  'softPct',
+  'hardPct',
+  'murrumPct',
+]
+
+export function technicalToFill(inputs: DiversionDrainInputs) {
+  return technicalFields.filter((key) => inputs[key].trim() === '').length
+}

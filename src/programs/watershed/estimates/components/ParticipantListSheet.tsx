@@ -4,6 +4,7 @@ import {
   areaText,
   lengthText,
   ownershipText,
+  participantTypeText,
   toNumber,
   totalLengthOf,
   useParticipantMasters,
@@ -79,6 +80,7 @@ export default function ParticipantListSheet({
               <th style={thStyleRight}>Area (ha)</th>
               <th style={thStyle}>Ownership</th>
               <th style={thStyle}>Participant Name</th>
+              <th style={thStyle}>Type</th>
               <th style={thStyle}>Category</th>
               <th style={thStyle}>Family ID</th>
               <th style={thStyle}>SSSM ID</th>
@@ -107,6 +109,7 @@ export default function ParticipantListSheet({
                     {land ? ownershipText(land.landType) : ''}
                   </td>
                   <td style={tdStyle}>{member?.name ?? ''}</td>
+                  <td style={tdStyle}>{participantTypeText(row.type)}</td>
                   <td style={tdStyle}>{member?.category ?? ''}</td>
                   <td style={tdStyle}>{member?.familySssmId ?? ''}</td>
                   <td style={tdStyle}>{member?.memberSssmId ?? ''}</td>
@@ -118,7 +121,7 @@ export default function ParticipantListSheet({
             })}
 
             <tr style={totalRowStyle}>
-              <td style={tdStyle} colSpan={10}>
+              <td style={tdStyle} colSpan={11}>
                 Total Length
               </td>
               <td style={tdStyleRight}>

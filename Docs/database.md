@@ -1,0 +1,216 @@
+# Database notes (estimates)
+
+Database: PostgreSQL, schema `public`. Every change is a numbered file in
+`database/migrations/`. This file describes the estimate tables. The master
+tables (states ... SOR) are described in their own migration files.
+
+## How estimates are stored
+
+An estimate has one row in the common table and, for a structure that has
+been moved, one row in that structure's technical table, plus participants.
+
+| Kind of table | Name | Rows per estimate |
+|---|---|---|
+| Common | `watershed_estimates` | 1 |
+| Technical, one per structure | `estimate_<structure>` | 1 |
+| Participants (all structures) | `estimate_participants` | many |
+| Level Book rows (Earthen Dam, Stop Dam) | `estimate_level_rows` | many (not created yet) |
+
+### Which structures are moved
+
+| Code | Structure | Technical inputs are in | Status |
+|---|---|---|---|
+| 211 | Stone Farm Bunding | `estimate_stone_farm_bunding` | moved (migration 019) |
+| 210 | Diversion Drain | `estimate_diversion_drain` | moved (migration 020) |
+| 202 | Contour Bund | `estimate_contour_bund` | moved (migration 021) |
+| all others | | JSON column `watershed_estimates.inputs` | not moved yet |
+
+Estimates saved before a structure was moved are not copied. Such an estimate
+keeps showing its old values from the JSON column until it is saved again;
+saving moves it to the new tables (`attachOwnTables` in `estimates.cjs`).
+
+For structures not moved yet, the technical inputs and the participants are
+still saved in `watershed_estimates.inputs` (JSON). The server hides this
+difference: it returns the same record shape for every structure
+(`server/programs/watershed/estimates/estimates.cjs`, section 7).
+
+## The filter columns
+
+Every estimate table carries the same five columns, in this order, so any of
+them can be filtered without joins:
+
+`estimate_id`, `location_sps_code`, `village_census_code`, `village_id`,
+`structure_code`
+
+- The server fills them in. Users never type them.
+- A composite foreign key to `watershed_estimates` makes a wrong combination
+  impossible. If the village of a draft estimate is changed, or a village
+  census code is corrected in the Village Master, the change is carried to
+  all the estimate's rows automatically.
+- Names (Location, village, structure) are NOT stored in the estimate tables,
+  because masters can be renamed. Use the views below to see names.
+
+## Views (read these, not the tables, to read or export data)
+
+Each view shows codes first, then names, then the other fields.
+
+| View | Shows |
+|---|---|
+| `view_watershed_estimates` | The common table with names |
+| `view_estimate_participants` | Participants with participant name, type, Khasra, land owner |
+| `view_estimate_stone_farm_bunding` | Stone Farm Bunding inputs |
+
+In pgAdmin: Databases, then the database, Schemas, public, Views. Right-click
+a view, View/Edit Data, All Rows. A view can be exported to CSV from the
+Query Tool.
+
+## Tables
+
+### watershed_estimates (common)
+
+| Column | Meaning |
+|---|---|
+| `id`, `sps_code` | Number and the EST-001 style code made from it |
+| `structure_code` | Structure type (101, 105, 203, ...) |
+| `sor_entry_id` | The SOR chosen for the estimate |
+| `location_id`, `location_sps_code` | Location (id and two-digit code) |
+| `village_id`, `village_census_code` | Village (id and census code) |
+| `land_record_id`, `funder_id` | Khasra record and funder (optional) |
+| `project_name`, `work_name` | Names typed on the Input Sheet |
+| `latitude`, `longitude` | GPS point, up to 8 digits after the decimal point |
+| `inputs` | JSON of the technical inputs, only for structures not moved yet |
+| `grand_total` | Grand Total (reserved, filled when the estimate is saved) |
+| `status` | draft, submitted, technically_sanctioned, administratively_sanctioned |
+| `remark` | Remark |
+| `created_at`, `updated_at` | Dates |
+| `created_by`, `updated_by` | Who (empty until the login and approval flow exists) |
+
+Only a `draft` estimate can be changed.
+
+### estimate_participants
+
+One row per participant, in the order typed (`row_no`).
+
+| Column | Meaning |
+|---|---|
+| filter columns | see above |
+| `row_no` | Position in the Participant List |
+| `member_id` | Participant (members master) |
+| `participant_type` | `direct` or `indirect` (empty while the draft is incomplete) |
+| `land_record_id` | Khasra record. Used once per estimate |
+| `length_m` | Length in metres (hidden for some structures) |
+| `latitude`, `longitude` | Optional point, up to 8 decimals |
+
+### estimate_stone_farm_bunding (211)
+
+One row per estimate. A box left empty in a draft is stored as empty (NULL),
+never as 0. Bottom width is calculated on the screen, not stored.
+
+| Column | Input Sheet box | Allowed |
+|---|---|---|
+| `area_ha` | Total Area for treatment | 0 to 1,000,000 |
+| `top_width_m` | Top width | 0 to 100 |
+| `us_slope` | Upstream (US) side slope (V:H), 1 : | 0 to 100 |
+| `ds_slope` | Downstream (DS) side slope (V:H), 1 : | 0 to 100 |
+| `height_m` | Height | 0 to 100 |
+| `total_length_m` | Total length | 0 to 10,000,000 |
+
+### estimate_diversion_drain (210)
+
+One row per estimate. A box left empty in a draft is stored as empty (NULL),
+never as 0. Excavation by machine (100 minus labour) and disintegrated rock
+(100 minus the three soils) are calculated on the screen, not stored. The
+table also refuses a top width smaller than the bottom width, and
+soft + hard + murrum above 100 (empty counts as 0).
+
+| Column | Input Sheet box | Allowed |
+|---|---|---|
+| `area_ha` | Area for treatment | 0 to 1,000,000 |
+| `depth_m` | Depth of diversion drain | 0 to 100 |
+| `top_width_m` | Top width of diversion drain | 0 to 100 |
+| `bottom_width_m` | Bottom width of diversion drain | 0 to 100 |
+| `total_length_m` | Total length of diversion drain | 0 to 10,000,000 |
+| `labour_pct` | Excavation by labour | 0 to 100 |
+| `soft_pct` | In soft soil / ordinary soil | 0 to 100 |
+| `hard_pct` | In hard soil | 0 to 100 |
+| `murrum_pct` | In murrum | 0 to 100 |
+
+View: `view_estimate_diversion_drain`.
+
+### estimate_contour_bund (202)
+
+One row per estimate. A box left empty in a draft is stored as empty (NULL),
+never as 0. Bottom width, excavation by machine and disintegrated rock are
+calculated on the screen, not stored. The table refuses soft + hard + murrum
+above 100 (empty counts as 0).
+
+| Column | Input Sheet box | Allowed |
+|---|---|---|
+| `area_ha` | Area for treatment | 0 to 1,000,000 |
+| `top_width_m` | Top width | 0 to 100 |
+| `us_slope` | Upstream (US) side slope | 0 to 100 |
+| `ds_slope` | Downstream (DS) side slope | 0 to 100 |
+| `height_m` | Height | 0 to 100 |
+| `total_length_m` | Total length | 0 to 10,000,000 |
+| `labour_pct` | Excavation by labour | 0 to 100 |
+| `soft_pct` | In soft soil / ordinary soil | 0 to 100 |
+| `hard_pct` | In hard soil | 0 to 100 |
+| `murrum_pct` | In murrum | 0 to 100 |
+| `outlet_number` | Number of outlets | whole number, 0 to 100,000 |
+| `outlet_length_m` | Outlet length | 0 to 1,000 |
+| `outlet_top_width_m` | Outlet top width | 0 to 1,000 |
+| `outlet_bottom_width_m` | Outlet bottom width | 0 to 1,000 |
+| `outlet_height_m` | Outlet height | 0 to 1,000 |
+| `lead_km` | Lead | 0 to 1,000 |
+| `transport_pct` | Transportation required | 0 to 100 |
+| `transport_task_id` | Transportation task | a task of the chosen SOR |
+
+`transport_task_id` is a real link to `watershed_sor_tasks`: a task that is
+used in an estimate cannot be deleted from the SOR Master. The server also
+checks that the task belongs to the SOR chosen in the estimate. The task's
+description, unit and rate stay in the SOR Master, not in this table.
+
+View: `view_estimate_contour_bund` (shows the task number too).
+
+## Rules for new tables
+
+- Ordinary decimals: `NUMERIC(14, 4)` with a CHECK for the allowed range.
+- Latitude and longitude: `NUMERIC(11, 8)`.
+- One technical table per structure, named `estimate_<structure>`, with the
+  five filter columns first, a primary key on `estimate_id`, and the composite
+  foreign key to `watershed_estimates` with `ON UPDATE CASCADE` and
+  `ON DELETE CASCADE`.
+- One view `view_estimate_<structure>` per table.
+- Update this file and the structure list above in the same change.
+
+## Moving another structure to its own tables
+
+1. Write a migration (next number): the technical table and its view (use
+   migration 019 as the pattern). If real estimates of that structure
+   already exist, also add an `INSERT ... SELECT` that copies their JSON
+   values into the new tables and then clears the JSON (019 did not need
+   this because the earlier estimates were test data).
+2. In `estimates.cjs`, give the structure's entry in `ESTIMATE_TYPES` a
+   `table` and a `columns` list (see structure 211).
+3. Split the structure's Input Sheet into sub-tabs (see `README.md`, "The
+   Input Sheet sub-tabs"): copy the Diversion Drain files as the pattern,
+   and show Participants as a sub-tab inside it (in `EstimatesWorkspace.tsx`
+   the structure is then left out of the separate Participants box).
+4. Test: create, change and open an estimate of that structure; check the
+   Excel and print pages.
+
+## Backup
+
+The database lives on the computer that runs PostgreSQL. GitHub does not hold
+it. Before any migration, and regularly, take a backup. On Windows, in
+PowerShell (use the host, port, database and user from `server/.env`; it asks
+for the password):
+
+```
+& "C:\Program Files\PostgreSQL\18\bin\pg_dump.exe" -h localhost -p 5432 -U <user> -d <database> -F c -f "C:\sps-backups\sps_mis_2026-12-19.backup"
+```
+
+Create the folder `C:\sps-backups` first. Keep the backup files outside the
+project folder and out of Git (they contain real data).
+
+To restore into an empty database, use `pg_restore` with the same options.

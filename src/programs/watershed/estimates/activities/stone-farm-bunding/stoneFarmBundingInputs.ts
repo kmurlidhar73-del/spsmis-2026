@@ -41,3 +41,27 @@ export const emptyStoneFarmBundingInputs: StoneFarmBundingInputs = {
   height: '',
   totalLength: '',
 }
+
+// ---- What is still to fill in each sub-tab of the Input Sheet ------------
+// Used for the count shown next to the sub-tab name. (Basic Information is
+// counted in components/commonInputs.ts, the same for every structure.)
+
+const technicalFields: (keyof StoneFarmBundingInputs)[] = [
+  'areaHa',
+  'topWidth',
+  'usSlope',
+  'dsSlope',
+  'height',
+  'totalLength',
+]
+
+function emptyCount(
+  inputs: StoneFarmBundingInputs,
+  keys: (keyof StoneFarmBundingInputs)[]
+): number {
+  return keys.filter((key) => inputs[key].trim() === '').length
+}
+
+export function technicalToFill(inputs: StoneFarmBundingInputs) {
+  return emptyCount(inputs, technicalFields)
+}

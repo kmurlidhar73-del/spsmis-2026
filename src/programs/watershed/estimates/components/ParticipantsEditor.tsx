@@ -10,16 +10,19 @@ import {
   emptyParticipantRow,
   lengthText,
   ownershipText,
+  participantTypeOptions,
   toNumber,
   totalLengthOf,
   useParticipantMasters,
 } from './participants'
-import type { ParticipantRow } from './participants'
+import type { ParticipantRow, ParticipantType } from './participants'
 
 // Participants box at the end of the Input Sheet. One compact row per
 // participant. Staff choose the Land Record and the Participant in a window
-// that shows the master list; Length is typed; Latitude and Longitude are
-// optional. All other details show on the Participant List tab.
+// that shows the master list; Type (Direct / Indirect) is chosen from a
+// drop-down right after the Participant; Length is typed; Latitude and
+// Longitude are optional. All other details show on the Participant List
+// tab.
 
 type Props = {
   locationId: string
@@ -55,6 +58,8 @@ export default function ParticipantsEditor({
   const gridStyle: CSSProperties = hideLength
     ? { ...rowGridStyle, gridTemplateColumns: noLengthColumns }
     : rowGridStyle
+
+  // ===== Section: changing rows ========================================
 
   function change(index: number, next: Partial<ParticipantRow>) {
     onChange(
@@ -111,6 +116,7 @@ export default function ParticipantsEditor({
               <span>No.</span>
               <span>Land Record</span>
               <span>Participant</span>
+              <span>Type</span>
               {!hideLength && <span>Length (m)</span>}
               <span>Latitude</span>
               <span>Longitude</span>
@@ -126,6 +132,7 @@ export default function ParticipantsEditor({
 
             if (row.landRecordId === '') missing.push('Land Record')
             if (row.memberId === '') missing.push('Participant')
+            if ((row.type ?? '') === '') missing.push('Type')
             if (!hideLength && toNumber(row.length) === null) {
               missing.push('Length')
             }
@@ -160,6 +167,24 @@ export default function ParticipantsEditor({
                       ? `${member.name} · ${member.villageName}`
                       : 'Select Participant'}
                   </button>
+
+                  <select
+                    aria-label="Participant type"
+                    value={row.type ?? ''}
+                    onChange={(event) =>
+                      change(index, {
+                        type: event.target.value as ParticipantType,
+                      })
+                    }
+                    style={selectStyle}
+                  >
+                    <option value="">Select</option>
+                    {participantTypeOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
 
                   {!hideLength && (
                     <NumberField
@@ -335,6 +360,11 @@ const inputStyle: CSSProperties = {
 
 
 
+const selectStyle: CSSProperties = {
+  ...inputStyle,
+  fontSize: '14px',
+}
+
 const removeButtonStyle: CSSProperties = {
   padding: '5px 12px',
   background: '#F6C9C9',
@@ -406,19 +436,19 @@ const scrollStyle: CSSProperties = {
 }
 
 const tableMinStyle: CSSProperties = {
-  minWidth: '960px',
+  minWidth: '1070px',
 }
 
 const rowGridStyle: CSSProperties = {
   display: 'grid',
   gridTemplateColumns:
-    '34px minmax(220px, 1.6fr) minmax(180px, 1.2fr) 100px 120px 120px 80px',
+    '34px minmax(220px, 1.6fr) minmax(180px, 1.2fr) 110px 100px 120px 120px 80px',
   gap: '8px',
   alignItems: 'center',
 }
 
 const noLengthColumns =
-  '34px minmax(220px, 1.6fr) minmax(180px, 1.2fr) 120px 120px 80px'
+  '34px minmax(220px, 1.6fr) minmax(180px, 1.2fr) 110px 120px 120px 80px'
 
 const headRowStyle: CSSProperties = {
   padding: '0 10px 6px',

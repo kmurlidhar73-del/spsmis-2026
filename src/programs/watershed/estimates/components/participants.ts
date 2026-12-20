@@ -5,9 +5,28 @@ import { useEffect, useState } from 'react'
 // Area, Ownership, Participant name, Category, Family ID and SSSM ID are
 // looked up from the Land Record Master and the Household and Member master.
 
+// Direct or Indirect participant. '' = not chosen yet (a draft may be saved
+// like that). Saved as 'direct' / 'indirect'.
+export type ParticipantType = '' | 'direct' | 'indirect'
+
+export const participantTypeOptions: { value: ParticipantType; label: string }[] =
+  [
+    { value: 'direct', label: 'Direct' },
+    { value: 'indirect', label: 'Indirect' },
+  ]
+
+export function participantTypeText(value: string | undefined): string {
+  if (value === 'direct') return 'Direct'
+  if (value === 'indirect') return 'Indirect'
+
+  return ''
+}
+
 export type ParticipantRow = {
   landRecordId: string
   memberId: string
+  // Older saved rows have no type; treat a missing value as ''.
+  type?: ParticipantType
   length: string
   latitude: string
   longitude: string
@@ -16,6 +35,7 @@ export type ParticipantRow = {
 export const emptyParticipantRow: ParticipantRow = {
   landRecordId: '',
   memberId: '',
+  type: '',
   length: '',
   latitude: '',
   longitude: '',
@@ -79,6 +99,25 @@ export function totalLengthOf(rows: ParticipantRow[]): number {
 
 export function lengthText(value: number): string {
   return String(Number(value.toFixed(3)))
+}
+
+// How many things are still to fill on the Participants sub-tab. No rows at
+// all counts as 1; otherwise every row missing its Land Record, Participant,
+// Type or (when the structure uses it) Length counts as 1. The same checks
+// show as "Still to fill" under each row of the Participants box.
+export function participantsToFill(
+  rows: ParticipantRow[],
+  hideLength: boolean
+): number {
+  if (rows.length === 0) return 1
+
+  return rows.filter(
+    (row) =>
+      row.landRecordId === '' ||
+      row.memberId === '' ||
+      (row.type ?? '') === '' ||
+      (!hideLength && toNumber(row.length) === null)
+  ).length
 }
 
 async function readResponse<T>(response: Response): Promise<T> {

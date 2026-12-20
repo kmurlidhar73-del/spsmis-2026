@@ -3,6 +3,7 @@ import type { Sheet, Style } from './xlsxWriter'
 import {
   areaText,
   ownershipText,
+  participantTypeText,
   toNumber,
   totalLengthOf,
 } from '../components/participants'
@@ -74,6 +75,7 @@ export type ParticipantExportRow = {
   area: string
   ownership: string
   name: string
+  type: string
   category: string
   familyId: string
   sssmId: string
@@ -221,6 +223,7 @@ export async function loadExportData(
         area: plot ? areaText(plot.areaHa) : '',
         ownership: plot ? ownershipText(plot.landType) : '',
         name: member?.name ?? '',
+        type: participantTypeText(row.type),
         category: member?.category ?? '',
         familyId: member?.familySssmId ?? '',
         sssmId: member?.memberSssmId ?? '',
@@ -384,6 +387,7 @@ const participantHeads = [
   'Area (ha)',
   'Ownership',
   'Participant Name',
+  'Type',
   'Category',
   'Family ID',
   'SSSM ID',
@@ -394,11 +398,11 @@ const participantHeads = [
 
 export function buildParticipantSheet(data: ExportData): Sheet {
   const sheet = newSheet('Participant List', true)
-  const widths = [6, 16, 12, 22, 10, 12, 22, 10, 14, 14, 12, 13, 13]
+  const widths = [6, 16, 12, 22, 10, 12, 22, 10, 10, 14, 14, 12, 13, 13]
 
   widths.forEach((width, index) => sheet.colWidths.set(index + 1, width))
 
-  addHeading(sheet, 13, 'Participant List', data)
+  addHeading(sheet, 14, 'Participant List', data)
 
   participantHeads.forEach((head, index) => {
     setCell(sheet, index + 1, 6, { value: head, style: headerStyle })
@@ -420,20 +424,21 @@ export function buildParticipantSheet(data: ExportData): Sheet {
     })
     text(6, item.ownership)
     text(7, item.name)
-    text(8, item.category)
-    text(9, item.familyId)
-    text(10, item.sssmId)
-    setCell(sheet, 11, row, {
+    text(8, item.type)
+    text(9, item.category)
+    text(10, item.familyId)
+    text(11, item.sssmId)
+    setCell(sheet, 12, row, {
       value: item.length ?? '',
       style: numberStyle,
     })
-    setCell(sheet, 12, row, {
-      value: item.latitude ?? '',
-      style: { ...numberStyle, numFmt: '0.000000' },
-    })
     setCell(sheet, 13, row, {
+      value: item.latitude ?? '',
+      style: { ...numberStyle, numFmt: '0.00000000' },
+    })
+    setCell(sheet, 14, row, {
       value: item.longitude ?? '',
-      style: { ...numberStyle, numFmt: '0.000000' },
+      style: { ...numberStyle, numFmt: '0.00000000' },
     })
 
     row += 1
@@ -442,16 +447,16 @@ export function buildParticipantSheet(data: ExportData): Sheet {
   const first = 7
   const last = row - 1
 
-  mergeCells(sheet, 1, row, 10, row, {
+  mergeCells(sheet, 1, row, 11, row, {
     value: 'Total Length',
     style: { ...totalStyle, align: 'right' },
   })
-  setCell(sheet, 11, row, {
-    formula: last >= first ? `SUM(K${first}:K${last})` : '0',
+  setCell(sheet, 12, row, {
+    formula: last >= first ? `SUM(L${first}:L${last})` : '0',
     value: data.participantTotalLength,
     style: totalStyle,
   })
-  mergeCells(sheet, 12, row, 13, row, { style: totalStyle })
+  mergeCells(sheet, 13, row, 14, row, { style: totalStyle })
 
   return sheet
 }

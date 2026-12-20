@@ -1,3 +1,5 @@
+import { calculateStopDam } from './stopDamCalc'
+
 // Everything the field staff type or choose on the Stop Dam Input Sheet.
 // All values are kept as text so typing feels natural;
 // they are converted to numbers when the estimate is calculated.
@@ -17,7 +19,9 @@ export const emptyLevelRow: LevelRow = { chainage: '', bs: '', is: '', fs: '' }
 
 // A box marked "Adopted" is for a value that comes from a formula: the
 // designed value is shown, and the value typed in Adopted (when filled) is
-// the one used everywhere. Names ending in "Adopted" are those boxes.
+// the one used everywhere. Names ending in "Adopted" are those boxes. (The
+// D/S apron width, baffle wall length, wing wall lengths, number of middle
+// piers and right end pier have no Adopted box: the designed value is used.)
 export type StopDamInputs = {
   // Basic details
   projectName: string
@@ -63,19 +67,15 @@ export type StopDamInputs = {
   // Down stream apron
   dsApronLengthAdopted: string
   dsApronThicknessAdopted: string
-  dsApronWidthAdopted: string
 
   // Baffle wall (toe wall)
   baffleHeight: string
   baffleThickness: string
-  baffleLengthAdopted: string
   baffleDepth: string
 
   // Wing wall
   wingAngle: string
   wingExtension: string
-  wingDsLengthAdopted: string
-  wingUsLengthAdopted: string
   wingHeightAdopted: string
   wingDsEndHeight: string
   wingUsEndHeight: string
@@ -109,12 +109,10 @@ export type StopDamInputs = {
   gateHeight: string
   gateCount: string
   shutterCount: string
-  middlePiersAdopted: string
   endPiers: string
   gateWidth: string
   middlePierLength: string
   leftEndPier: string
-  rightEndPierAdopted: string
   shutterAngles: string
 
   // Level book (bench mark and one row per point)
@@ -196,15 +194,11 @@ export const emptyStopDamInputs: StopDamInputs = {
   usApronWidth: '0',
   dsApronLengthAdopted: '',
   dsApronThicknessAdopted: '',
-  dsApronWidthAdopted: '',
   baffleHeight: '0.6',
   baffleThickness: '0.6',
-  baffleLengthAdopted: '',
   baffleDepth: '0.8',
   wingAngle: '30',
   wingExtension: '1',
-  wingDsLengthAdopted: '',
-  wingUsLengthAdopted: '',
   wingHeightAdopted: '',
   wingDsEndHeight: '',
   wingUsEndHeight: '',
@@ -230,12 +224,10 @@ export const emptyStopDamInputs: StopDamInputs = {
   gateHeight: '',
   gateCount: '',
   shutterCount: '',
-  middlePiersAdopted: '',
   endPiers: '2',
   gateWidth: '',
   middlePierLength: '',
   leftEndPier: '',
-  rightEndPierAdopted: '',
   shutterAngles: '2',
   bmBs: '',
   bmRl: '',
@@ -272,4 +264,36 @@ export const emptyStopDamInputs: StopDamInputs = {
   excPct: '0',
   excTaskId: '',
   waterCum: '',
+}
+
+// ---- What is still to fill in the Technical Details and Level Book --------
+// Used for the counts shown next to the sub-tab names. (Basic Information is
+// counted in components/commonInputs.ts, the same for every structure.)
+// The list of missing values comes from the calculation. A transportation
+// task is counted only when its "required" % is more than 0.
+
+function isLevelBookItem(label: string) {
+  return label.startsWith('Level book') || label.startsWith('Bench mark')
+}
+
+export function levelBookToFill(inputs: StopDamInputs) {
+  return calculateStopDam(inputs).missing.filter(isLevelBookItem).length
+}
+
+export function technicalToFill(inputs: StopDamInputs) {
+  const empty = calculateStopDam(inputs).missing.filter(
+    (label) => !isLevelBookItem(label)
+  ).length
+
+  const task = (percent: string, id: string) =>
+    Number(percent) > 0 && id.trim() === '' ? 1 : 0
+
+  return (
+    empty +
+    task(inputs.agg40Pct, inputs.agg40TaskId) +
+    task(inputs.agg20Pct, inputs.agg20TaskId) +
+    task(inputs.sandPct, inputs.sandTaskId) +
+    task(inputs.cementPct, inputs.cementTaskId) +
+    task(inputs.excPct, inputs.excTaskId)
+  )
 }

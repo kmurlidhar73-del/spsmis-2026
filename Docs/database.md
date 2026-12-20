@@ -14,7 +14,7 @@ been moved, one row in that structure's technical table, plus participants.
 | Common | `watershed_estimates` | 1 |
 | Technical, one per structure | `estimate_<structure>` | 1 |
 | Participants (all structures) | `estimate_participants` | many |
-| Level Book rows (Earthen Dam, Stop Dam) | `estimate_level_rows` | many (not created yet) |
+| Level Book rows (Earthen Dam, Stop Dam) | `estimate_level_rows` | many |
 
 ### Which structures are moved
 
@@ -29,6 +29,7 @@ been moved, one row in that structure's technical table, plus participants.
 | 205 | Gabion | `estimate_gabion` | moved (migration 025) |
 | 103 | Farm Pond | `estimate_farm_pond` | moved (migration 026) |
 | 101 | Earthen Dam | `estimate_earthen_dam` and `estimate_level_rows` | moved (migration 027) |
+| 105 | Stop Dam | `estimate_stop_dam` and `estimate_level_rows` | moved (migration 028) |
 | all others | | JSON column `watershed_estimates.inputs` | not moved yet |
 
 Estimates saved before a structure was moved are not copied. Such an estimate
@@ -424,13 +425,126 @@ the four lifts together above 100.
 The three task columns are real links to `watershed_sor_tasks`. View:
 `view_estimate_earthen_dam` (shows the three task numbers too).
 
-### estimate_level_rows (101, later 105)
+### estimate_stop_dam (105)
+
+One row per estimate. A box left empty in a draft is stored as empty (NULL),
+never as 0. Everything calculated (design, levels, quantities) is worked out on
+the screen, not stored. The Adopted boxes that remain (top width, bottom
+width, foundation depth, apron length and thickness, wing wall height at the
+bank, head wall height) keep an empty value when the designed value is to be
+used. The Adopted boxes of the D/S apron average width, baffle wall length,
+wing wall lengths, number of middle piers and length of the right end pier
+were removed (migration 028): the designed value is always used, so these have
+no column. The bench mark of the Level Book (`bm_bs`, `bm_rl`) is in this table;
+the rows are in `estimate_level_rows`. The table refuses: soft + hard + murrum +
+disintegrated rock above 100; the four materials up to ground level above 100;
+the four materials of the super structure above 100; plaster 1:4 + plaster 1:5
++ pointing above 100 (empty counts as 0).
+
+| Column | Input Sheet box | Allowed |
+|---|---|---|
+| `catchment_ha` | Stop Dam: catchment ha | 0 to 1,000,000 |
+| `dickens_c` | Stop Dam: dickens c | 0 to 1,000,000 |
+| `nala_slope_pct` | Stop Dam: nala slope pct | 0 to 100 |
+| `submergence_ha` | Stop Dam: submergence ha | 0 to 100 |
+| `command_ha` | Stop Dam: command ha | 0 to 1,000,000 |
+| `wells` | Stop Dam: wells | whole number 0 to 1,000 |
+| `tubewells` | Stop Dam: tubewells | whole number 0 to 1,000 |
+| `google_link` | Google location link | text, up to 500 characters |
+| `gravity_rrm` | Stop Dam: gravity rrm | 0 or 1 |
+| `k_value` | Stop Dam: k value | 0 to 1,000,000 |
+| `clear_length_m` | Stop Dam: clear length | 0 to 1,000,000 |
+| `clear_width_m` | Stop Dam: clear width | 0 to 1,000,000 |
+| `head_length_m` | Stop Dam: head length | 0 to 1,000,000 |
+| `dam_height_m` | Stop Dam: dam height | 0 to 1,000,000 |
+| `top_width_adopted_m` | Stop Dam: top width adopted | 0 to 1,000,000 |
+| `bottom_width_adopted_m` | Stop Dam: bottom width adopted | 0 to 1,000,000 |
+| `foundation_depth_adopted_m` | Stop Dam: foundation depth adopted | 0 to 1,000,000 |
+| `us_apron_length_adopted_m` | Stop Dam: us apron length adopted | 0 to 1,000,000 |
+| `us_apron_thickness_adopted_m` | Stop Dam: us apron thickness adopted | 0 to 1,000,000 |
+| `us_apron_width_m` | Stop Dam: us apron width | 0 to 1,000,000 |
+| `ds_apron_length_adopted_m` | Stop Dam: ds apron length adopted | 0 to 1,000,000 |
+| `ds_apron_thickness_adopted_m` | Stop Dam: ds apron thickness adopted | 0 to 1,000,000 |
+| `baffle_height_m` | Stop Dam: baffle height | 0 to 1,000,000 |
+| `baffle_thickness_m` | Stop Dam: baffle thickness | 0 to 1,000,000 |
+| `baffle_depth_m` | Stop Dam: baffle depth | 0 to 1,000,000 |
+| `wing_angle_degree` | Stop Dam: wing angle | 0 to 80 |
+| `wing_extension_m` | Stop Dam: wing extension | 0 to 1,000,000 |
+| `wing_height_adopted_m` | Stop Dam: wing height adopted | 0 to 1,000,000 |
+| `wing_ds_end_height_m` | Stop Dam: wing ds end height | 0 to 1,000,000 |
+| `wing_us_end_height_m` | Stop Dam: wing us end height | 0 to 1,000,000 |
+| `wing_top_width_m` | Stop Dam: wing top width | 0 to 1,000,000 |
+| `wing_bottom_width_m` | Stop Dam: wing bottom width | 0 to 1,000,000 |
+| `wing_depth_m` | Stop Dam: wing depth | 0 to 1,000,000 |
+| `key_length_left_m` | Stop Dam: key length left | 0 to 1,000,000 |
+| `key_length_right_m` | Stop Dam: key length right | 0 to 1,000,000 |
+| `key_top_width_m` | Stop Dam: key top width | 0 to 1,000,000 |
+| `key_bottom_width_m` | Stop Dam: key bottom width | 0 to 1,000,000 |
+| `key_height_m` | Stop Dam: key height | 0 to 1,000,000 |
+| `key_depth_m` | Stop Dam: key depth | 0 to 1,000,000 |
+| `work_head_m` | Stop Dam: work head | 0 to 1,000,000 |
+| `work_key_m` | Stop Dam: work key | 0 to 1,000,000 |
+| `work_wing_m` | Stop Dam: work wing | 0 to 1,000,000 |
+| `work_baffle_m` | Stop Dam: work baffle | 0 to 1,000,000 |
+| `nala_left_length_m` | Stop Dam: nala left length | 0 to 1,000,000 |
+| `nala_left_width_m` | Stop Dam: nala left width | 0 to 1,000,000 |
+| `nala_left_depth_m` | Stop Dam: nala left depth | 0 to 1,000,000 |
+| `nala_right_length_m` | Stop Dam: nala right length | 0 to 1,000,000 |
+| `nala_right_width_m` | Stop Dam: nala right width | 0 to 1,000,000 |
+| `nala_right_depth_m` | Stop Dam: nala right depth | 0 to 1,000,000 |
+| `gate_height_m` | Stop Dam: gate height | 0 to 1,000,000 |
+| `gate_count` | Stop Dam: gate count | whole number 0 to 1,000 |
+| `shutter_count` | Stop Dam: shutter count | whole number 0 to 1,000 |
+| `end_piers` | Stop Dam: end piers | whole number 0 to 1,000 |
+| `gate_width_m` | Stop Dam: gate width | 0 to 1,000,000 |
+| `middle_pier_length_m` | Stop Dam: middle pier length | 0 to 1,000,000 |
+| `left_end_pier_m` | Stop Dam: left end pier | 0 to 1,000,000 |
+| `shutter_angles` | Stop Dam: shutter angles | whole number 0 to 1,000 |
+| `bm_bs` | Stop Dam: bm bs | 0 to 1,000,000 |
+| `bm_rl` | Stop Dam: bm rl | 0 to 100,000 |
+| `labour_pct` | Stop Dam: labour pct | 0 to 100 |
+| `soft_pct` | Stop Dam: soft pct | 0 to 100 |
+| `hard_pct` | Stop Dam: hard pct | 0 to 100 |
+| `murrum_pct` | Stop Dam: murrum pct | 0 to 100 |
+| `rock_pct` | Stop Dam: rock pct | 0 to 100 |
+| `gl_pcc136_pct` | Stop Dam: gl pcc136 | 0 to 100 |
+| `gl_pcc124_pct` | Stop Dam: gl pcc124 | 0 to 100 |
+| `gl_rrm14_pct` | Stop Dam: gl rrm14 | 0 to 100 |
+| `gl_rrm15_pct` | Stop Dam: gl rrm15 | 0 to 100 |
+| `su_pcc136_pct` | Stop Dam: su pcc136 | 0 to 100 |
+| `su_pcc124_pct` | Stop Dam: su pcc124 | 0 to 100 |
+| `su_rrm14_pct` | Stop Dam: su rrm14 | 0 to 100 |
+| `su_rrm15_pct` | Stop Dam: su rrm15 | 0 to 100 |
+| `plaster14_pct` | Stop Dam: plaster14 | 0 to 100 |
+| `plaster15_pct` | Stop Dam: plaster15 | 0 to 100 |
+| `pointing_pct` | Stop Dam: pointing | 0 to 1,000,000 |
+| `agg40_km` | Stop Dam: agg40 km | 0 to 1,000,000 |
+| `agg40_pct` | Stop Dam: agg40 pct | 0 to 100 |
+| `agg40_task_id` | 40 mm aggregate transportation task | a task of the chosen SOR |
+| `agg20_km` | Stop Dam: agg20 km | 0 to 1,000,000 |
+| `agg20_pct` | Stop Dam: agg20 pct | 0 to 100 |
+| `agg20_task_id` | 20 mm aggregate transportation task | a task of the chosen SOR |
+| `sand_km` | Stop Dam: sand km | 0 to 1,000,000 |
+| `sand_pct` | Stop Dam: sand pct | 0 to 100 |
+| `sand_task_id` | Coarse sand transportation task | a task of the chosen SOR |
+| `cement_km` | Stop Dam: cement km | 0 to 1,000,000 |
+| `cement_pct` | Stop Dam: cement pct | 0 to 100 |
+| `cement_task_id` | Cement transportation task | a task of the chosen SOR |
+| `exc_km` | Stop Dam: exc km | 0 to 1,000,000 |
+| `exc_pct` | Stop Dam: exc pct | 0 to 100 |
+| `exc_task_id` | Excavated material transportation task | a task of the chosen SOR |
+| `water_cum` | Stop Dam: water cum | 0 to 1,000,000 |
+
+The five task columns are real links to `watershed_sor_tasks`. View:
+`view_estimate_stop_dam` (shows the five task numbers).
+
+### estimate_level_rows (101, 105)
 
 The Level Book (cross section of the nala): one row per point, kept in order
 by `row_no` (1, 2, 3 ...; at most 100). Primary key (`estimate_id`,
 `row_no`). Same filter columns as the other tables; deleting the estimate
 deletes its rows. The bench mark is not a row: it is in `estimate_earthen_dam`
-(`bm_bs`, `bm_rl`). A draft may keep a box of a row empty. The server (not the
+or `estimate_stop_dam` (`bm_bs`, `bm_rl`). A draft may keep a box of a row empty. The server (not the
 table) checks that the chainage grows from row to row.
 
 | Column | Input Sheet box | Allowed |

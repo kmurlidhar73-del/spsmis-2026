@@ -280,8 +280,8 @@ export function calculateStopDam(inputs: StopDamInputs): StopDamResult {
   const baffleDesigned = round2(
     L + 2 * (dsApronLength + baffleThickness / 2) * Math.tan(angle)
   )
-  const dsApronWidth = pick(inputs.dsApronWidthAdopted, dsWidthDesigned)
-  const baffleLength = pick(inputs.baffleLengthAdopted, baffleDesigned)
+  const dsApronWidth = dsWidthDesigned
+  const baffleLength = baffleDesigned
 
   // Wing wall length = (D/S apron + baffle thickness) / cos(angle) + extension.
   const wingDesigned =
@@ -291,21 +291,21 @@ export function calculateStopDam(inputs: StopDamInputs): StopDamResult {
           round2((dsApronLength + baffleThickness) / Math.cos(angle)) +
             num(inputs.wingExtension)
         )
-  const wingDsLength = pick(inputs.wingDsLengthAdopted, wingDesigned)
-  const wingUsLength = pick(inputs.wingUsLengthAdopted, wingDesigned)
+  const wingDsLength = wingDesigned
+  const wingUsLength = wingDesigned
   const wingHeight = pick(inputs.wingHeightAdopted, HL)
 
   // Piers.
   const gates = num(inputs.gateCount)
   const middleDesigned = Math.max(gates - 1, 0)
-  const middlePiers = pick(inputs.middlePiersAdopted, middleDesigned)
+  const middlePiers = middleDesigned
   const gateWidth = num(inputs.gateWidth)
   const middleLength = num(inputs.middlePierLength)
   const leftEnd = num(inputs.leftEndPier)
   const rightDesigned = round2(
     L - gates * gateWidth - middlePiers * middleLength - leftEnd
   )
-  const rightEndPier = pick(inputs.rightEndPierAdopted, rightDesigned)
+  const rightEndPier = rightDesigned
 
   if (rightEndPier <= 0 && filled(inputs.gateCount) && L > 0) {
     warnings.push('The right end pier is zero or less. Check the gates and piers.')

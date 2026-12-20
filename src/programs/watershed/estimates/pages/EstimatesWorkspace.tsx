@@ -815,6 +815,11 @@ export default function EstimatesWorkspace({
               locationSpsCode={locationSpsCode}
               inputs={inputs}
               onChange={changeInputs}
+           
+              participants={inputs.participants}
+              onParticipantsChange={(rows) =>
+                changeInputs({ participants: rows })
+              }
             />
           ) : isEarthenDam ? (
             <EarthenDamInputSheet
@@ -933,7 +938,7 @@ export default function EstimatesWorkspace({
 
           {/* Structures on their own tables show Participants as a sub-tab
               inside their own Input Sheet. */}
-          {!isStone && !isDrain && !isContour && !isFarmBunding && !isContourTrench && !isBoulder && !isGabion && !isFarmPond && !isEarthenDam && (
+          {!isStone && !isDrain && !isContour && !isFarmBunding && !isContourTrench && !isBoulder && !isGabion && !isFarmPond && !isEarthenDam && !isStopDam && (
             <ParticipantsEditor
               locationId={locationId}
               rows={inputs.participants}

@@ -16,7 +16,7 @@ const express = require('express')
 //   - Common details of every estimate: table watershed_estimates.
 //   - Structures that already have their own tables (type.table below,
 //     today 211 Stone Farm Bunding, 210 Diversion Drain, 202 Contour Bund, 203 Farm
-//     Bunding, 201 Contour Trench, 204 Boulder Check, 205 Gabion, 103 Farm Pond and 101 Earthen Dam): technical inputs in
+//     Bunding, 201 Contour Trench, 204 Boulder Check, 205 Gabion, 103 Farm Pond, 101 Earthen Dam and 105 Stop Dam): technical inputs in
 //     estimate_<structure> and participants in estimate_participants.
 //   - Every other structure still keeps its inputs, with its
 //     participants, in the JSON column watershed_estimates.inputs until
@@ -279,15 +279,11 @@ module.exports = function createEstimateRouter(pool) {
     ['usApronWidth', 'Stop Dam: us apron width', 1000000],
     ['dsApronLengthAdopted', 'Stop Dam: ds apron length adopted', 1000000],
     ['dsApronThicknessAdopted', 'Stop Dam: ds apron thickness adopted', 1000000],
-    ['dsApronWidthAdopted', 'Stop Dam: ds apron width adopted', 1000000],
     ['baffleHeight', 'Stop Dam: baffle height', 1000000],
     ['baffleThickness', 'Stop Dam: baffle thickness', 1000000],
-    ['baffleLengthAdopted', 'Stop Dam: baffle length adopted', 1000000],
     ['baffleDepth', 'Stop Dam: baffle depth', 1000000],
     ['wingAngle', 'Stop Dam: wing angle', 80],
     ['wingExtension', 'Stop Dam: wing extension', 1000000],
-    ['wingDsLengthAdopted', 'Stop Dam: wing ds length adopted', 1000000],
-    ['wingUsLengthAdopted', 'Stop Dam: wing us length adopted', 1000000],
     ['wingHeightAdopted', 'Stop Dam: wing height adopted', 1000000],
     ['wingDsEndHeight', 'Stop Dam: wing ds end height', 1000000],
     ['wingUsEndHeight', 'Stop Dam: wing us end height', 1000000],
@@ -313,12 +309,10 @@ module.exports = function createEstimateRouter(pool) {
     ['gateHeight', 'Stop Dam: gate height', 1000000],
     ['gateCount', 'Stop Dam: gate count', 1000, true],
     ['shutterCount', 'Stop Dam: shutter count', 1000, true],
-    ['middlePiersAdopted', 'Stop Dam: middle piers adopted', 1000, true],
     ['endPiers', 'Stop Dam: end piers', 1000, true],
     ['gateWidth', 'Stop Dam: gate width', 1000000],
     ['middlePierLength', 'Stop Dam: middle pier length', 1000000],
     ['leftEndPier', 'Stop Dam: left end pier', 1000000],
-    ['rightEndPierAdopted', 'Stop Dam: right end pier adopted', 1000000],
     ['shutterAngles', 'Stop Dam: shutter angles', 1000, true],
     ['bmBs', 'Stop Dam: bm bs', 1000000],
     ['bmRl', 'Stop Dam: bm rl', 100000],
@@ -468,6 +462,105 @@ module.exports = function createEstimateRouter(pool) {
         ['sandTaskId', 'Coarse sand transportation task'],
         ['cementTaskId', 'Cement transportation task'],
         ['excTaskId', 'Excavated material transportation task'],
+      ],
+      // Saved in its own tables (migration 028): the design in
+      // estimate_stop_dam and the Level Book rows in estimate_level_rows.
+      // columns: [Input Sheet key, column of the table, 'text' for a text
+      // box]. The five task choices are links to watershed_sor_tasks.
+      table: 'estimate_stop_dam',
+      levelRowsTable: 'estimate_level_rows',
+      columns: [
+        ['catchmentHa', 'catchment_ha'],
+        ['dickensC', 'dickens_c'],
+        ['nalaSlopePct', 'nala_slope_pct'],
+        ['submergenceHa', 'submergence_ha'],
+        ['commandHa', 'command_ha'],
+        ['wells', 'wells'],
+        ['tubewells', 'tubewells'],
+        ['googleLink', 'google_link', 'text'],
+        ['gravityRrm', 'gravity_rrm'],
+        ['kValue', 'k_value'],
+        ['clearLength', 'clear_length_m'],
+        ['clearWidth', 'clear_width_m'],
+        ['headLength', 'head_length_m'],
+        ['damHeight', 'dam_height_m'],
+        ['topWidthAdopted', 'top_width_adopted_m'],
+        ['bottomWidthAdopted', 'bottom_width_adopted_m'],
+        ['foundationDepthAdopted', 'foundation_depth_adopted_m'],
+        ['usApronLengthAdopted', 'us_apron_length_adopted_m'],
+        ['usApronThicknessAdopted', 'us_apron_thickness_adopted_m'],
+        ['usApronWidth', 'us_apron_width_m'],
+        ['dsApronLengthAdopted', 'ds_apron_length_adopted_m'],
+        ['dsApronThicknessAdopted', 'ds_apron_thickness_adopted_m'],
+        ['baffleHeight', 'baffle_height_m'],
+        ['baffleThickness', 'baffle_thickness_m'],
+        ['baffleDepth', 'baffle_depth_m'],
+        ['wingAngle', 'wing_angle_degree'],
+        ['wingExtension', 'wing_extension_m'],
+        ['wingHeightAdopted', 'wing_height_adopted_m'],
+        ['wingDsEndHeight', 'wing_ds_end_height_m'],
+        ['wingUsEndHeight', 'wing_us_end_height_m'],
+        ['wingTopWidth', 'wing_top_width_m'],
+        ['wingBottomWidth', 'wing_bottom_width_m'],
+        ['wingDepth', 'wing_depth_m'],
+        ['keyLengthLeft', 'key_length_left_m'],
+        ['keyLengthRight', 'key_length_right_m'],
+        ['keyTopWidth', 'key_top_width_m'],
+        ['keyBottomWidth', 'key_bottom_width_m'],
+        ['keyHeight', 'key_height_m'],
+        ['keyDepth', 'key_depth_m'],
+        ['workHead', 'work_head_m'],
+        ['workKey', 'work_key_m'],
+        ['workWing', 'work_wing_m'],
+        ['workBaffle', 'work_baffle_m'],
+        ['nalaLeftLength', 'nala_left_length_m'],
+        ['nalaLeftWidth', 'nala_left_width_m'],
+        ['nalaLeftDepth', 'nala_left_depth_m'],
+        ['nalaRightLength', 'nala_right_length_m'],
+        ['nalaRightWidth', 'nala_right_width_m'],
+        ['nalaRightDepth', 'nala_right_depth_m'],
+        ['gateHeight', 'gate_height_m'],
+        ['gateCount', 'gate_count'],
+        ['shutterCount', 'shutter_count'],
+        ['endPiers', 'end_piers'],
+        ['gateWidth', 'gate_width_m'],
+        ['middlePierLength', 'middle_pier_length_m'],
+        ['leftEndPier', 'left_end_pier_m'],
+        ['shutterAngles', 'shutter_angles'],
+        ['bmBs', 'bm_bs'],
+        ['bmRl', 'bm_rl'],
+        ['labourPct', 'labour_pct'],
+        ['softPct', 'soft_pct'],
+        ['hardPct', 'hard_pct'],
+        ['murrumPct', 'murrum_pct'],
+        ['rockPct', 'rock_pct'],
+        ['glPcc136', 'gl_pcc136_pct'],
+        ['glPcc124', 'gl_pcc124_pct'],
+        ['glRrm14', 'gl_rrm14_pct'],
+        ['glRrm15', 'gl_rrm15_pct'],
+        ['suPcc136', 'su_pcc136_pct'],
+        ['suPcc124', 'su_pcc124_pct'],
+        ['suRrm14', 'su_rrm14_pct'],
+        ['suRrm15', 'su_rrm15_pct'],
+        ['plaster14', 'plaster14_pct'],
+        ['plaster15', 'plaster15_pct'],
+        ['pointing', 'pointing_pct'],
+        ['agg40Km', 'agg40_km'],
+        ['agg40Pct', 'agg40_pct'],
+        ['agg40TaskId', 'agg40_task_id'],
+        ['agg20Km', 'agg20_km'],
+        ['agg20Pct', 'agg20_pct'],
+        ['agg20TaskId', 'agg20_task_id'],
+        ['sandKm', 'sand_km'],
+        ['sandPct', 'sand_pct'],
+        ['sandTaskId', 'sand_task_id'],
+        ['cementKm', 'cement_km'],
+        ['cementPct', 'cement_pct'],
+        ['cementTaskId', 'cement_task_id'],
+        ['excKm', 'exc_km'],
+        ['excPct', 'exc_pct'],
+        ['excTaskId', 'exc_task_id'],
+        ['waterCum', 'water_cum'],
       ],
       check(inputs) {
         const sum = (...keys) =>
@@ -1592,7 +1685,11 @@ module.exports = function createEstimateRouter(pool) {
         .map((record) => record.id)
 
       const picked = type.columns
-        .map(([key, column]) => `trim_scale(${column})::text AS "${key}"`)
+        .map(([key, column, kind]) =>
+          kind === 'text'
+            ? `${column} AS "${key}"`
+            : `trim_scale(${column})::text AS "${key}"`
+        )
         .join(', ')
 
       const result = await pool.query(

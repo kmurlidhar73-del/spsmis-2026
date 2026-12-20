@@ -28,6 +28,7 @@ been moved, one row in that structure's technical table, plus participants.
 | 204 | Boulder Check | `estimate_boulder_check` and `estimate_boulder_check_readings` | moved (migration 024) |
 | 205 | Gabion | `estimate_gabion` | moved (migration 025) |
 | 103 | Farm Pond | `estimate_farm_pond` | moved (migration 026) |
+| 101 | Earthen Dam | `estimate_earthen_dam` and `estimate_level_rows` | moved (migration 027) |
 | all others | | JSON column `watershed_estimates.inputs` | not moved yet |
 
 Estimates saved before a structure was moved are not copied. Such an estimate
@@ -353,6 +354,94 @@ Water Harvesting).
 
 Both task columns are real links to `watershed_sor_tasks`. View:
 `view_estimate_farm_pond` (shows both task numbers).
+
+### estimate_earthen_dam (101)
+
+One row per estimate. A box left empty in a draft is stored as empty (NULL),
+never as 0. Everything calculated (levels, designed widths, quantities) is
+worked out on the screen, not stored. The Yes / No boxes hold 1 = Yes or
+0 = No; the "up to" boxes hold 0 = FRL or 1 = MFL; empty means the default
+of the screen. The table refuses: soft + hard + murrum above 100 (separately
+for the exit weir, the embankment and the puddle trench; empty counts as 0);
+the four lifts together above 100.
+
+| Column | Input Sheet box | Allowed |
+|---|---|---|
+| `catchment_ha` | Catchment area | 0 to 1,000,000 |
+| `dickens_c` | Dicken's coefficient (C) | 0 to 1,000 |
+| `freeboard_m` | Freeboard | 0 to 100 |
+| `settlement_pct` | Settlement allowance (information only) | 0 to 100 |
+| `flow_depth_m` | Depth of flow over weir | 0 to 100 |
+| `exit_width_adopted_m` | Exit weir width, Adopted | 0 to 10,000 |
+| `exit_length_m` | Length of exit weir | 0 to 10,000 |
+| `exit_depth_m` | Average depth of exit weir | 0 to 100 |
+| `exit_soft_pct` | Exit weir: soft soil | 0 to 100 |
+| `exit_hard_pct` | Exit weir: hard soil | 0 to 100 |
+| `exit_murrum_pct` | Exit weir: murrum | 0 to 100 |
+| `exit_cost_rs` | Cost of cement exit (Rs) | 0 to 1,000,000,000 |
+| `bm_bs` | Bench mark back sight | 0 to 1,000 |
+| `bm_rl` | Bench mark RL | 0 to 100,000 |
+| `top_width_adopted_m` | Top width of dam, Adopted | 0 to 1,000 |
+| `us_slope` | Upstream slope | 0 to 100 |
+| `ds_slope` | Downstream slope | 0 to 100 |
+| `emb_soft_pct` | Embankment: soft soil | 0 to 100 |
+| `emb_hard_pct` | Embankment: hard soil | 0 to 100 |
+| `emb_murrum_pct` | Embankment: murrum | 0 to 100 |
+| `lead_pct` | Extra lead required | 0 to 100 |
+| `lead_km` | Extra lead distance | 0 to 1,000 |
+| `lead_task_id` | Extra lead task | a task of the chosen SOR |
+| `lift1_pct` | Lift 1.5 to 3 m | 0 to 100 |
+| `lift2_pct` | Lift 3 to 4.5 m | 0 to 100 |
+| `lift3_pct` | Lift 4.5 to 6 m | 0 to 100 |
+| `lift4_pct` | Lift 6 to 7.5 m | 0 to 100 |
+| `water_adopted` | Water for compaction, Adopted | 0 to 1,000 |
+| `stripping_depth_m` | Depth of stripping | 0 to 100 |
+| `trench_bottom_width_m` | Bottom width of puddle trench | 0 to 1,000 |
+| `trench_top_width_m` | Top width of puddle trench | 0 to 1,000 |
+| `trench_depth_pct_adopted` | Depth of trench, Adopted (% of height) | 0 to 1,000 |
+| `trench_soft_pct` | Puddle trench: soft soil | 0 to 100 |
+| `trench_hard_pct` | Puddle trench: hard soil | 0 to 100 |
+| `trench_murrum_pct` | Puddle trench: murrum | 0 to 100 |
+| `clay_pct` | Clay transportation required | 0 to 100 |
+| `clay_km` | Clay transportation lead | 0 to 1,000 |
+| `clay_task_id` | Clay transportation task | a task of the chosen SOR |
+| `puddle_water` | Water for puddle filling | 0 to 1,000 |
+| `core_yes` | Core wall: Yes / No | 0 or 1 |
+| `core_top` | Core wall up to FRL / MFL | 0 or 1 |
+| `core_top_width_m` | Top width of core wall | 0 to 1,000 |
+| `core_us_slope` | Upstream slope of core wall | 0 to 100 |
+| `core_ds_slope` | Downstream slope of core wall | 0 to 100 |
+| `pitch_yes` | Stone pitching: Yes / No | 0 or 1 |
+| `pitch_top` | Stone pitching up to FRL / MFL | 0 or 1 |
+| `pitch_thickness_m` | Thickness of stone pitching | 0 to 100 |
+| `stone_km` | Stone transportation lead | 0 to 1,000 |
+| `stone_pct` | Stone transportation required | 0 to 100 |
+| `stone_task_id` | Stone transportation task | a task of the chosen SOR |
+| `grass_yes` | Grass turfing: Yes / No | 0 or 1 |
+| `seed_kg` | Quantity of grass seed (kg) | 0 to 1,000,000 |
+| `rock_toe_yes` | Rock toe: Yes / No | 0 or 1 |
+
+The three task columns are real links to `watershed_sor_tasks`. View:
+`view_estimate_earthen_dam` (shows the three task numbers too).
+
+### estimate_level_rows (101, later 105)
+
+The Level Book (cross section of the nala): one row per point, kept in order
+by `row_no` (1, 2, 3 ...; at most 100). Primary key (`estimate_id`,
+`row_no`). Same filter columns as the other tables; deleting the estimate
+deletes its rows. The bench mark is not a row: it is in `estimate_earthen_dam`
+(`bm_bs`, `bm_rl`). A draft may keep a box of a row empty. The server (not the
+table) checks that the chainage grows from row to row.
+
+| Column | Input Sheet box | Allowed |
+|---|---|---|
+| `row_no` | Order of the row | 1 to 100 |
+| `chainage_m` | Chainage (m) | 0 to 100,000 |
+| `bs_m` | BS | 0 to 100,000 |
+| `is_m` | IS | 0 to 100,000 |
+| `fs_m` | FS | 0 to 100,000 |
+
+View: `view_estimate_level_rows`.
 
 ## Rules for new tables
 

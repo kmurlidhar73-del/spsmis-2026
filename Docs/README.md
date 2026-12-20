@@ -48,7 +48,7 @@ To check that the code builds: save all files, then `npm.cmd run build`.
 ## The Input Sheet sub-tabs
 
 A structure that is on its own tables has an Input Sheet with one sub-tab per
-table behind the estimate (today Stone Farm Bunding, Diversion Drain, Contour Bund, Farm Bunding, Contour Trench, Boulder Check, Gabion and Farm Pond; the other
+table behind the estimate (today Stone Farm Bunding, Diversion Drain, Contour Bund, Farm Bunding, Contour Trench, Boulder Check, Gabion, Farm Pond and Earthen Dam; the other
 structures still have the old single Input Sheet until each is moved):
 
 | Sub-tab | Table | File |
@@ -57,7 +57,7 @@ structures still have the old single Input Sheet until each is moved):
 | Technical Details | the structure's own table | one file per structure (for example `DiversionDrainTechnical.tsx`) |
 | Participants | `estimate_participants` | `components/ParticipantsEditor.tsx` |
 | Measurement Sheet | `estimate_boulder_check_readings` (only Boulder Check) | `BoulderCheckMeasurementSheet.tsx` |
-| Level Book | `estimate_level_rows` (not built yet; only Earthen Dam and Stop Dam) | - |
+| Level Book | `estimate_level_rows` (Earthen Dam today; Stop Dam later); the bench mark is in the structure's own table | `EarthenDamLevelBook.tsx` |
 
 Rules:
 

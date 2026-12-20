@@ -52,6 +52,7 @@ export function NumberField({
   value,
   onChange,
   allowNegative,
+  hint,
 }: {
   id: string
   label: string
@@ -59,6 +60,7 @@ export function NumberField({
   value: string
   onChange: (value: string) => void
   allowNegative?: boolean
+  hint?: string
 }) {
   const pattern = allowNegative ? /^-?\d*\.?\d*$/ : /^\d*\.?\d*$/
 
@@ -80,6 +82,7 @@ export function NumberField({
         }}
         style={inputStyle}
       />
+      {hint && <span style={hintStyle}>{hint}</span>}
     </div>
   )
 }

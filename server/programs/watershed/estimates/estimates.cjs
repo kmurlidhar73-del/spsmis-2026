@@ -16,7 +16,7 @@ const express = require('express')
 //   - Common details of every estimate: table watershed_estimates.
 //   - Structures that already have their own tables (type.table below,
 //     today 211 Stone Farm Bunding, 210 Diversion Drain, 202 Contour Bund, 203 Farm
-//     Bunding, 201 Contour Trench, 204 Boulder Check, 205 Gabion and 103 Farm Pond): technical inputs in
+//     Bunding, 201 Contour Trench, 204 Boulder Check, 205 Gabion, 103 Farm Pond and 101 Earthen Dam): technical inputs in
 //     estimate_<structure> and participants in estimate_participants.
 //   - Every other structure still keeps its inputs, with its
 //     participants, in the JSON column watershed_estimates.inputs until
@@ -370,6 +370,67 @@ module.exports = function createEstimateRouter(pool) {
         ['clayTaskId', 'Clay transportation task'],
         ['leadTaskId', 'Extra lead task'],
         ['stoneTaskId', 'Stone transportation task'],
+      ],
+      // Saved in its own tables (migration 027): the design in
+      // estimate_earthen_dam and the Level Book rows in estimate_level_rows.
+      // columns: [Input Sheet key, column of the table]. The three task
+      // choices are links to watershed_sor_tasks.
+      table: 'estimate_earthen_dam',
+      levelRowsTable: 'estimate_level_rows',
+      columns: [
+        ['catchmentHa', 'catchment_ha'],
+        ['dickensC', 'dickens_c'],
+        ['freeboard', 'freeboard_m'],
+        ['settlementPct', 'settlement_pct'],
+        ['flowDepth', 'flow_depth_m'],
+        ['exitWidthAdopted', 'exit_width_adopted_m'],
+        ['exitLength', 'exit_length_m'],
+        ['exitDepth', 'exit_depth_m'],
+        ['exitSoftPct', 'exit_soft_pct'],
+        ['exitHardPct', 'exit_hard_pct'],
+        ['exitMurrumPct', 'exit_murrum_pct'],
+        ['exitCost', 'exit_cost_rs'],
+        ['bmBs', 'bm_bs'],
+        ['bmRl', 'bm_rl'],
+        ['topWidthAdopted', 'top_width_adopted_m'],
+        ['usSlope', 'us_slope'],
+        ['dsSlope', 'ds_slope'],
+        ['embSoftPct', 'emb_soft_pct'],
+        ['embHardPct', 'emb_hard_pct'],
+        ['embMurrumPct', 'emb_murrum_pct'],
+        ['leadPct', 'lead_pct'],
+        ['leadKm', 'lead_km'],
+        ['leadTaskId', 'lead_task_id'],
+        ['lift1Pct', 'lift1_pct'],
+        ['lift2Pct', 'lift2_pct'],
+        ['lift3Pct', 'lift3_pct'],
+        ['lift4Pct', 'lift4_pct'],
+        ['waterAdopted', 'water_adopted'],
+        ['strippingDepth', 'stripping_depth_m'],
+        ['trenchBottomWidth', 'trench_bottom_width_m'],
+        ['trenchTopWidth', 'trench_top_width_m'],
+        ['trenchDepthPctAdopted', 'trench_depth_pct_adopted'],
+        ['trenchSoftPct', 'trench_soft_pct'],
+        ['trenchHardPct', 'trench_hard_pct'],
+        ['trenchMurrumPct', 'trench_murrum_pct'],
+        ['clayPct', 'clay_pct'],
+        ['clayKm', 'clay_km'],
+        ['clayTaskId', 'clay_task_id'],
+        ['puddleWater', 'puddle_water'],
+        ['coreYes', 'core_yes'],
+        ['coreTop', 'core_top'],
+        ['coreTopWidth', 'core_top_width_m'],
+        ['coreUsSlope', 'core_us_slope'],
+        ['coreDsSlope', 'core_ds_slope'],
+        ['pitchYes', 'pitch_yes'],
+        ['pitchTop', 'pitch_top'],
+        ['pitchThickness', 'pitch_thickness_m'],
+        ['stoneKm', 'stone_km'],
+        ['stonePct', 'stone_pct'],
+        ['stoneTaskId', 'stone_task_id'],
+        ['grassYes', 'grass_yes'],
+        ['seedKg', 'seed_kg'],
+        ['rockToeYes', 'rock_toe_yes'],
       ],
       check(inputs) {
         const sum = (...keys) =>
@@ -1362,6 +1423,42 @@ module.exports = function createEstimateRouter(pool) {
     }
   }
 
+  // The Level Book of the estimate (Earthen Dam, Stop Dam): the old rows
+  // are removed and the rows sent by the screen are saved again, in order.
+  async function saveLevelRows(client, type, estimateId, rows) {
+    const filter = await readFilterColumns(client, estimateId)
+
+    await client.query(
+      `DELETE FROM public.${type.levelRowsTable} WHERE estimate_id = $1`,
+      [estimateId]
+    )
+
+    for (let index = 0; index < rows.length; index += 1) {
+      const row = rows[index]
+      const empty = (value) =>
+        value === undefined || value === null || value === '' ? null : value
+
+      await client.query(
+        `INSERT INTO public.${type.levelRowsTable}
+           (estimate_id, location_sps_code, village_census_code, village_id,
+            structure_code, row_no, chainage_m, bs_m, is_m, fs_m)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [
+          estimateId,
+          filter.location_sps_code,
+          filter.village_census_code,
+          filter.village_id,
+          filter.structure_code,
+          index + 1,
+          empty(row.chainage),
+          empty(row.bs),
+          empty(row.is),
+          empty(row.fs),
+        ]
+      )
+    }
+  }
+
   // Saves everything of a structure that has its own tables.
   async function saveOwnTables(client, type, estimateId, inputs) {
     await saveTechnical(client, type, estimateId, inputs)
@@ -1369,6 +1466,9 @@ module.exports = function createEstimateRouter(pool) {
 
     if (type.readingsTable) {
       await saveReadings(client, type, estimateId, inputs.readings ?? [])
+    }
+    if (type.levelRowsTable) {
+      await saveLevelRows(client, type, estimateId, inputs.levelRows ?? [])
     }
   }
 
@@ -1582,6 +1682,42 @@ module.exports = function createEstimateRouter(pool) {
         byId.get(row.estimateId).readings.push({
           chainage: row.chainage ?? '',
           height: row.height ?? '',
+        })
+      }
+    }
+
+    // Level Book rows (structures with a level rows table).
+    for (const code of codes) {
+      const type = ESTIMATE_TYPES[code]
+
+      if (!type.levelRowsTable) continue
+
+      const movedIds = own
+        .filter(
+          (record) => record.structureCode === code && moved.has(record.id)
+        )
+        .map((record) => record.id)
+
+      for (const id of movedIds) byId.get(id).levelRows = []
+
+      const levelRows = await pool.query(
+        `SELECT estimate_id::text AS "estimateId",
+                trim_scale(chainage_m)::text AS chainage,
+                trim_scale(bs_m)::text AS bs,
+                trim_scale(is_m)::text AS "is",
+                trim_scale(fs_m)::text AS fs
+         FROM public.${type.levelRowsTable}
+         WHERE estimate_id = ANY($1::bigint[])
+         ORDER BY estimate_id, row_no`,
+        [movedIds]
+      )
+
+      for (const row of levelRows.rows) {
+        byId.get(row.estimateId).levelRows.push({
+          chainage: row.chainage ?? '',
+          bs: row.bs ?? '',
+          is: row.is ?? '',
+          fs: row.fs ?? '',
         })
       }
     }

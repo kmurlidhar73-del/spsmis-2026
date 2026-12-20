@@ -1,3 +1,5 @@
+import { calculateEarthenDam } from './earthenDamCalc'
+
 // Everything the field staff type or choose on the Earthen Dam Input Sheet.
 // All values are kept as text so typing feels natural;
 // they are converted to numbers when the estimate is calculated.
@@ -175,4 +177,35 @@ export const emptyEarthenDamInputs: EarthenDamInputs = {
   grassYes: '1',
   seedKg: '',
   rockToeYes: '0',
+}
+
+// ---- What is still to fill in the Technical Details and Level Book --------
+// Used for the counts shown next to the sub-tab names. (Basic Information is
+// counted in components/commonInputs.ts, the same for every structure.)
+// The list of missing values comes from the calculation, so a part set to
+// "No" (core wall, stone pitching, grass turfing) is not counted. A
+// transportation task is counted only when its "required" % is more than 0.
+
+function isLevelBookItem(label: string) {
+  return label.startsWith('Level book') || label.startsWith('Bench mark')
+}
+
+export function levelBookToFill(inputs: EarthenDamInputs) {
+  return calculateEarthenDam(inputs).missing.filter(isLevelBookItem).length
+}
+
+export function technicalToFill(inputs: EarthenDamInputs) {
+  const empty = calculateEarthenDam(inputs).missing.filter(
+    (label) => !isLevelBookItem(label)
+  ).length
+
+  const task = (percent: string, id: string) =>
+    Number(percent) > 0 && id.trim() === '' ? 1 : 0
+
+  return (
+    empty +
+    task(inputs.leadPct, inputs.leadTaskId) +
+    task(inputs.clayPct, inputs.clayTaskId) +
+    (inputs.pitchYes !== '0' ? task(inputs.stonePct, inputs.stoneTaskId) : 0)
+  )
 }

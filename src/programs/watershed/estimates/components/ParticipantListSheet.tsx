@@ -1,7 +1,9 @@
+import { useContext } from 'react'
 import type { CSSProperties } from 'react'
 import EstimateHeading from './EstimateHeading'
 import {
   areaText,
+  ParticipantLengthContext,
   lengthText,
   ownershipText,
   participantTypeText,
@@ -41,6 +43,7 @@ export default function ParticipantListSheet({
 }: Props) {
   const { landRecords, members, loading, error } =
     useParticipantMasters(locationId)
+  const showLength = useContext(ParticipantLengthContext)
 
   if (error) {
     return (
@@ -79,12 +82,12 @@ export default function ParticipantListSheet({
               <th style={thStyle}>Land owner</th>
               <th style={thStyleRight}>Area (ha)</th>
               <th style={thStyle}>Ownership</th>
-              <th style={thStyle}>Participant Name</th>
-              <th style={thStyle}>Type</th>
-              <th style={thStyle}>Category</th>
               <th style={thStyle}>Family ID</th>
               <th style={thStyle}>SSSM ID</th>
-              <th style={thStyleRight}>Length (m)</th>
+              <th style={thStyle}>Participant Name</th>
+              <th style={thStyle}>Category</th>
+              <th style={thStyle}>Type</th>
+              {showLength && <th style={thStyleRight}>Length (m)</th>}
               <th style={thStyleRight}>Latitude</th>
               <th style={thStyleRight}>Longitude</th>
             </tr>
@@ -108,27 +111,31 @@ export default function ParticipantListSheet({
                   <td style={tdStyle}>
                     {land ? ownershipText(land.landType) : ''}
                   </td>
-                  <td style={tdStyle}>{member?.name ?? ''}</td>
-                  <td style={tdStyle}>{participantTypeText(row.type)}</td>
-                  <td style={tdStyle}>{member?.category ?? ''}</td>
                   <td style={tdStyle}>{member?.familySssmId ?? ''}</td>
                   <td style={tdStyle}>{member?.memberSssmId ?? ''}</td>
-                  <td style={tdStyleRight}>{lengthCell(row.length)}</td>
+                  <td style={tdStyle}>{member?.name ?? ''}</td>
+                  <td style={tdStyle}>{member?.category ?? ''}</td>
+                  <td style={tdStyle}>{participantTypeText(row.type)}</td>
+                  {showLength && (
+                    <td style={tdStyleRight}>{lengthCell(row.length)}</td>
+                  )}
                   <td style={tdStyleRight}>{row.latitude}</td>
                   <td style={tdStyleRight}>{row.longitude}</td>
                 </tr>
               )
             })}
 
-            <tr style={totalRowStyle}>
-              <td style={tdStyle} colSpan={11}>
-                Total Length
-              </td>
-              <td style={tdStyleRight}>
-                {lengthText(totalLengthOf(participants))}
-              </td>
-              <td style={tdStyle} colSpan={2}></td>
-            </tr>
+            {showLength && (
+              <tr style={totalRowStyle}>
+                <td style={tdStyle} colSpan={11}>
+                  Total Length
+                </td>
+                <td style={tdStyleRight}>
+                  {lengthText(totalLengthOf(participants))}
+                </td>
+                <td style={tdStyle} colSpan={2}></td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

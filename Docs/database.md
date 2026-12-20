@@ -100,7 +100,7 @@ One row per participant, in the order typed (`row_no`).
 | `member_id` | Participant (members master) |
 | `participant_type` | `direct` or `indirect` (empty while the draft is incomplete) |
 | `land_record_id` | Khasra record. Used once per estimate |
-| `length_m` | Length in metres (hidden for some structures) |
+| `length_m` | Length in metres. Asked and shown only for Land Development structures; for all other structures it is saved empty |
 | `latitude`, `longitude` | Optional point, up to 8 decimals |
 
 ### estimate_stone_farm_bunding (211)

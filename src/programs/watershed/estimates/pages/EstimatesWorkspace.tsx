@@ -90,6 +90,10 @@ import { computeStoneFarmBundingTotal } from '../activities/stone-farm-bunding/s
 import { emptyStoneFarmBundingInputs } from '../activities/stone-farm-bunding/stoneFarmBundingInputs'
 import type { StoneFarmBundingInputs } from '../activities/stone-farm-bunding/stoneFarmBundingInputs'
 import ParticipantsEditor from '../components/ParticipantsEditor'
+import {
+  ParticipantLengthContext,
+  isLandDevelopmentCategory,
+} from '../components/participants'
 import ParticipantListSheet from '../components/ParticipantListSheet'
 import { emptyParticipantRow } from '../components/participants'
 import type { ParticipantRow } from '../components/participants'
@@ -323,6 +327,12 @@ export default function EstimatesWorkspace({
   const [activeTab, setActiveTab] =
     useState<(typeof estimateTabs)[number]>('Input Sheet')
   const [inputs, setInputs] = useState<AllInputs>(emptyInputs)
+
+  // Length (m) of the participants is asked and shown only for the
+  // structures of the Land Development category.
+  const showParticipantLength = isLandDevelopmentCategory(
+    categories.find((item) => item.id === openStructure?.categoryId)?.name
+  )
 
   const [estimates, setEstimates] = useState<SavedEstimate[]>([])
   const [listError, setListError] = useState('')
@@ -586,7 +596,8 @@ export default function EstimatesWorkspace({
       const data = await common.loadExportData(
         locationId,
         inputs,
-        savedMeta?.spsCode ?? ''
+        savedMeta?.spsCode ?? '',
+        showParticipantLength
       )
       let bytes: Uint8Array
 
@@ -761,6 +772,7 @@ export default function EstimatesWorkspace({
       setInputs((current) => ({ ...current, ...next }))
 
     return (
+      <ParticipantLengthContext.Provider value={showParticipantLength}>
       <section aria-label="Estimate" style={containerStyle}>
         <div style={barStyle}>
           <button
@@ -905,8 +917,8 @@ export default function EstimatesWorkspace({
             <ParticipantsEditor
               locationId={locationId}
               rows={inputs.participants}
-              totalLength={isBoulder || isGabion || isFarmPond || isEarthenDam || isStopDam ? '' : inputs.totalLength}
-              hideLength={isBoulder || isGabion || isFarmPond || isEarthenDam || isStopDam}
+              totalLength={showParticipantLength ? inputs.totalLength : ''}
+              hideLength={!showParticipantLength}
               onChange={(rows) => changeInputs({ participants: rows })}
             />
           )}
@@ -1263,6 +1275,7 @@ export default function EstimatesWorkspace({
           />
         )}
       </section>
+      </ParticipantLengthContext.Provider>
     )
   }
 

@@ -108,3 +108,21 @@ its own backup.
 - Longer files are divided into sections with a banner comment, for example
   `// ===== Section 4: checking what the Input Sheet sends =====`.
 - Names are written in full (no short codes) so that they read easily.
+
+
+## Participant List: column order and Length
+
+Participant List tab, 5th print page and Excel sheet show the columns in this
+order: S.N, Village, Khasra No., Land owner, Area (ha), Ownership, Family ID,
+SSSM ID, Participant Name, Category, Type, Length (m), Latitude, Longitude.
+
+Length (m) is asked (Participants box) and shown (list, print page, Excel, with
+its Total Length row) only for structures of the Land Development category
+(found by the category name in the Structure Master). For every other
+category it is hidden everywhere and saved empty. The estimate page works this
+out once (`showParticipantLength` in `EstimatesWorkspace.tsx`) and tells the
+list through `ParticipantLengthContext` (`components/participants.ts`) and the
+Excel export through `ExportData.showLength`. A new structure needs no change.
+The sub-tab Input Sheets of Land Development structures call
+`participantsToFill(participants, false)`; a future non-Land-Development
+structure with sub-tabs must pass `true` there.

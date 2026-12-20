@@ -48,10 +48,10 @@ export default function ParticipantsEditor({
     useParticipantMasters(locationId)
   const [picker, setPicker] = useState<Picker>(null)
 
-  // With the length hidden, every row keeps a length of 0.
+  // With the length hidden, every row keeps an empty length.
   function onChange(next: ParticipantRow[]) {
     onRowsChange(
-      hideLength ? next.map((row) => ({ ...row, length: '0' })) : next
+      hideLength ? next.map((row) => ({ ...row, length: '' })) : next
     )
   }
 

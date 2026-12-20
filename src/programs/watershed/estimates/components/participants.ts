@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { createContext, useEffect, useState } from 'react'
 
 // Participants of an estimate (the Participant List).
 // Each row stores only IDs and typed numbers. Village, Khasra, Land owner,
@@ -20,6 +20,15 @@ export function participantTypeText(value: string | undefined): string {
   if (value === 'indirect') return 'Indirect'
 
   return ''
+}
+
+// Length (m) of a participant is asked and shown only for the structures of
+// the Land Development category. The estimate screen tells the Participant
+// List (screen and print page) through this context; the default is to show it.
+export const ParticipantLengthContext = createContext(true)
+
+export function isLandDevelopmentCategory(name: string | undefined): boolean {
+  return (name ?? '').trim().toLowerCase() === 'land development'
 }
 
 export type ParticipantRow = {

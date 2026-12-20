@@ -102,6 +102,8 @@ export type ExportData = {
   tasks: SorTaskLite[]
   participants: ParticipantExportRow[]
   participantTotalLength: number
+  // Length (m) of the participants is shown only for Land Development.
+  showLength: boolean
   drawing: DrawingPicture | null
 }
 
@@ -182,7 +184,8 @@ type InputsForExport = {
 export async function loadExportData(
   locationId: string,
   inputs: InputsForExport,
-  estimateNumber: string
+  estimateNumber: string,
+  showLength: boolean
 ): Promise<ExportData> {
   const location = encodeURIComponent(locationId)
 
@@ -251,6 +254,7 @@ export async function loadExportData(
     tasks,
     participants,
     participantTotalLength: totalLengthOf(inputs.participants),
+    showLength,
     drawing: await captureDrawingPicture(),
   }
 }
@@ -379,32 +383,44 @@ export function buildDrawingSheet(
 
 // ---- Participant List -------------------------------------------------------------
 
-const participantHeads = [
+const participantHeadsBefore = [
   'S.N',
   'Village',
   'Khasra No.',
   'Land owner',
   'Area (ha)',
   'Ownership',
-  'Participant Name',
-  'Type',
-  'Category',
   'Family ID',
   'SSSM ID',
-  'Length (m)',
-  'Latitude',
-  'Longitude',
+  'Participant Name',
+  'Category',
+  'Type',
 ]
 
 export function buildParticipantSheet(data: ExportData): Sheet {
   const sheet = newSheet('Participant List', true)
-  const widths = [6, 16, 12, 22, 10, 12, 22, 10, 10, 14, 14, 12, 13, 13]
+  const showLength = data.showLength
+  const heads = [
+    ...participantHeadsBefore,
+    ...(showLength ? ['Length (m)'] : []),
+    'Latitude',
+    'Longitude',
+  ]
+  const widths = [
+    6, 16, 12, 22, 10, 12, 14, 14, 22, 10, 10,
+    ...(showLength ? [12] : []),
+    13, 13,
+  ]
+  // Columns after Type: Length (when shown), Latitude, Longitude.
+  const lengthColumn = 12
+  const latColumn = showLength ? 13 : 12
+  const lngColumn = latColumn + 1
 
   widths.forEach((width, index) => sheet.colWidths.set(index + 1, width))
 
-  addHeading(sheet, 14, 'Participant List', data)
+  addHeading(sheet, heads.length, 'Participant List', data)
 
-  participantHeads.forEach((head, index) => {
+  heads.forEach((head, index) => {
     setCell(sheet, index + 1, 6, { value: head, style: headerStyle })
   })
 
@@ -423,20 +439,24 @@ export function buildParticipantSheet(data: ExportData): Sheet {
       style: { ...numberStyle, numFmt: '0.0###' },
     })
     text(6, item.ownership)
-    text(7, item.name)
-    text(8, item.type)
-    text(9, item.category)
-    text(10, item.familyId)
-    text(11, item.sssmId)
-    setCell(sheet, 12, row, {
-      value: item.length ?? '',
-      style: numberStyle,
-    })
-    setCell(sheet, 13, row, {
+    text(7, item.familyId)
+    text(8, item.sssmId)
+    text(9, item.name)
+    text(10, item.category)
+    text(11, item.type)
+
+    if (showLength) {
+      setCell(sheet, lengthColumn, row, {
+        value: item.length ?? '',
+        style: numberStyle,
+      })
+    }
+
+    setCell(sheet, latColumn, row, {
       value: item.latitude ?? '',
       style: { ...numberStyle, numFmt: '0.00000000' },
     })
-    setCell(sheet, 14, row, {
+    setCell(sheet, lngColumn, row, {
       value: item.longitude ?? '',
       style: { ...numberStyle, numFmt: '0.00000000' },
     })
@@ -444,19 +464,21 @@ export function buildParticipantSheet(data: ExportData): Sheet {
     row += 1
   })
 
-  const first = 7
-  const last = row - 1
+  if (showLength) {
+    const first = 7
+    const last = row - 1
 
-  mergeCells(sheet, 1, row, 11, row, {
-    value: 'Total Length',
-    style: { ...totalStyle, align: 'right' },
-  })
-  setCell(sheet, 12, row, {
-    formula: last >= first ? `SUM(L${first}:L${last})` : '0',
-    value: data.participantTotalLength,
-    style: totalStyle,
-  })
-  mergeCells(sheet, 13, row, 14, row, { style: totalStyle })
+    mergeCells(sheet, 1, row, 11, row, {
+      value: 'Total Length',
+      style: { ...totalStyle, align: 'right' },
+    })
+    setCell(sheet, lengthColumn, row, {
+      formula: last >= first ? `SUM(L${first}:L${last})` : '0',
+      value: data.participantTotalLength,
+      style: totalStyle,
+    })
+    mergeCells(sheet, 13, row, 14, row, { style: totalStyle })
+  }
 
   return sheet
 }

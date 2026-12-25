@@ -27,9 +27,13 @@ export type EarthenDamInputs = {
   villageId: string
   landRecordId: string
   funderId: string
+  projectId: string
   latitude: string
   longitude: string
   sorId: string
+  labourCost: string
+  communityContribution: string
+  wageRate: string
 
   // Catchment and peak discharge
   catchmentHa: string
@@ -120,9 +124,13 @@ export const emptyEarthenDamInputs: EarthenDamInputs = {
   villageId: '',
   landRecordId: '',
   funderId: '',
+  projectId: '',
   latitude: '',
   longitude: '',
   sorId: '',
+  labourCost: '',
+  communityContribution: '',
+  wageRate: '',
   catchmentHa: '',
   dickensC: '',
   freeboard: '',

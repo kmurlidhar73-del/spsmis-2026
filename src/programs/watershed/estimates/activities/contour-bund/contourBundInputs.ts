@@ -10,9 +10,13 @@ export type ContourBundInputs = {
   villageId: string
   landRecordId: string
   funderId: string
+  projectId: string
   latitude: string
   longitude: string
   sorId: string
+  labourCost: string
+  communityContribution: string
+  wageRate: string
 
   // Area and contour bund
   areaHa: string
@@ -21,6 +25,7 @@ export type ContourBundInputs = {
   dsSlope: string
   height: string
   totalLength: string
+  averageSlopePct: string
 
   // Excavation by labour (%). Machine % is 100 minus this.
   labourPct: string
@@ -49,15 +54,20 @@ export const emptyContourBundInputs: ContourBundInputs = {
   villageId: '',
   landRecordId: '',
   funderId: '',
+  projectId: '',
   latitude: '',
   longitude: '',
   sorId: '',
+  labourCost: '',
+  communityContribution: '',
+  wageRate: '',
   areaHa: '',
   topWidth: '',
   usSlope: '',
   dsSlope: '',
   height: '',
   totalLength: '',
+  averageSlopePct: '',
   labourPct: '',
   softPct: '',
   hardPct: '',
@@ -85,6 +95,7 @@ const technicalFields: (keyof ContourBundInputs)[] = [
   'dsSlope',
   'height',
   'totalLength',
+  'averageSlopePct',
   'labourPct',
   'softPct',
   'hardPct',

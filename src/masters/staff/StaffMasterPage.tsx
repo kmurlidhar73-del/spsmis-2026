@@ -17,6 +17,7 @@ type StaffRecord = {
   locationName?: string
   dateOfJoining: string
   designation: string
+  email?: string | null
   qualification: string | null
   status: 'Active' | 'Inactive'
   remarks: string | null
@@ -47,6 +48,7 @@ export default function StaffMasterPage() {
   const [locationId, setLocationId] = useState('')
   const [dateOfJoining, setDateOfJoining] = useState('')
   const [designation, setDesignation] = useState('')
+  const [email, setEmail] = useState('')
   const [qualification, setQualification] = useState('')
   const [status, setStatus] = useState<'Active' | 'Inactive'>('Active')
   const [remarks, setRemarks] = useState('')
@@ -70,6 +72,7 @@ export default function StaffMasterPage() {
           record.staffCode,
           record.staffName,
           record.designation,
+          record.email ?? '',
           record.locationName ?? '',
         ].some((value) => value.toLowerCase().includes(search))
       )
@@ -138,6 +141,7 @@ export default function StaffMasterPage() {
     setLocationId('')
     setDateOfJoining('')
     setDesignation('')
+    setEmail('')
     setQualification('')
     setStatus('Active')
     setRemarks('')
@@ -152,6 +156,7 @@ export default function StaffMasterPage() {
     setLocationId(record.locationId)
     setDateOfJoining(record.dateOfJoining.slice(0, 10))
     setDesignation(record.designation)
+    setEmail(record.email ?? '')
     setQualification(record.qualification ?? '')
     setStatus(record.status)
     setRemarks(record.remarks ?? '')
@@ -170,7 +175,8 @@ export default function StaffMasterPage() {
       !staffName.trim() ||
       !locationId ||
       !dateOfJoining ||
-      !designation.trim()
+      !designation.trim() ||
+      !email.trim()
     ) {
       setError('Complete all required fields before saving.')
       return
@@ -193,6 +199,7 @@ export default function StaffMasterPage() {
             locationId,
             dateOfJoining,
             designation: designation.trim(),
+            email: email.trim(),
             qualification: qualification.trim() || null,
             status,
             remarks: remarks.trim() || null,
@@ -495,6 +502,19 @@ export default function StaffMasterPage() {
               </div>
 
               <div>
+                <label htmlFor="staff-email">Email (login ID) *</label>
+                <input
+                  id="staff-email"
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                  maxLength={254}
+                  autoComplete="off"
+                />
+              </div>
+
+              <div>
                 <label htmlFor="staff-qualification">Qualification</label>
                 <input
                   id="staff-qualification"
@@ -569,7 +589,7 @@ export default function StaffMasterPage() {
             <div className="staff-toolbar">
               <input
                 aria-label="Search staff"
-                placeholder="Search ID, name, designation or Location"
+                placeholder="Search ID, name, designation, email or Location"
                 value={searchText}
                 onChange={(event) => setSearchText(event.target.value)}
               />
@@ -623,6 +643,9 @@ export default function StaffMasterPage() {
                           <strong>{record.staffName}</strong>
                           <div className="staff-muted">
                             {record.designation}
+                          </div>
+                          <div className="staff-muted">
+                            {record.email || 'Email not entered yet'}
                           </div>
                         </td>
 

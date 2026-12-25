@@ -1,14 +1,13 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
-const programs = [
-  'Watershed',
-  'Agriculture',
-  'Livestock',
-  'Self Help Groups',
-  'Entitalment, Health & Nutrition',
-  'Community Media',
-]
+// The Program cards come from the Program Master (programs table).
+type ProgramCard = {
+  id: string
+  code: string
+  name: string
+  status: string
+}
 
 const masters = [
   'State Master',
@@ -16,7 +15,6 @@ const masters = [
   'Sub-District Master',
   'Block Master',
   'Location Master',
-  'Household & Participant Master',
   'Bank Master',
   'Program Master',
   'Funder Master',
@@ -32,6 +30,7 @@ type AdminPageProps = {
   onOpenLocationMaster: () => void
   onOpenBankMaster: () => void
   onOpenFunderMaster: () => void
+  onOpenProgramMaster: () => void
   onOpenWatershed: () => void
   onOpenStaffMaster?: () => void
   onOpenVendorMaster: () => void
@@ -45,11 +44,42 @@ export default function AdminPage({
   onOpenLocationMaster,
   onOpenBankMaster,
   onOpenFunderMaster,
+  onOpenProgramMaster,
   onOpenWatershed,
   onOpenStaffMaster,
   onOpenVendorMaster,
 }: AdminPageProps) {
   const [message, setMessage] = useState('')
+  const [programs, setPrograms] = useState<ProgramCard[]>([])
+  const [programsState, setProgramsState] = useState<
+    'loading' | 'ready' | 'failed'
+  >('loading')
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function loadPrograms() {
+      try {
+        const response = await fetch('/api/programs', {
+          signal: controller.signal,
+        })
+
+        if (!response.ok) throw new Error('failed')
+
+        const data: ProgramCard[] = await response.json()
+
+        if (!controller.signal.aborted) {
+          setPrograms(data)
+          setProgramsState('ready')
+        }
+      } catch {
+        if (!controller.signal.aborted) setProgramsState('failed')
+      }
+    }
+
+    void loadPrograms()
+    return () => controller.abort()
+  }, [])
 
   return (
     <main
@@ -115,24 +145,32 @@ export default function AdminPage({
           <h2 id="programs-heading">Programs</h2>
           <p>Watershed is the first program being developed.</p>
 
+          {programsState === 'loading' && <p>Loading Programs...</p>}
+
+          {programsState === 'failed' && (
+            <p role="alert" style={{ color: '#A12222' }}>
+              Could not load the Programs. Check the backend and refresh.
+            </p>
+          )}
+
           <div style={gridStyle}>
             {programs.map((program) => (
               <button
-                key={program}
+                key={program.id}
                 type="button"
                 style={cardStyle}
                 onClick={() => {
-                  if (program === 'Watershed') {
+                  if (program.code === 'WS') {
                     onOpenWatershed()
                   } else {
                     setMessage(
-                      `${program}: program name and scope to be confirmed.`
+                      `${program.name}: program scope to be confirmed.`
                     )
                   }
                 }}
               >
                 <strong style={{ fontSize: '18px' }}>
-                  {program}
+                  {program.name}
                 </strong>
 
                 <span
@@ -143,8 +181,8 @@ export default function AdminPage({
                     color: '#52665C',
                   }}
                 >
-                  {program === 'Watershed'
-                    ? 'First development phase →'
+                  {program.status === 'Active'
+                    ? 'Active program →'
                     : 'Future phase · Proposed program'}
                 </span>
               </button>
@@ -184,6 +222,8 @@ export default function AdminPage({
                     onOpenBankMaster()
                   } else if (master === 'Funder Master') {
                     onOpenFunderMaster()
+                  } else if (master === 'Program Master') {
+                    onOpenProgramMaster()
                   } else if (master === 'Staff Master') {
                     if (onOpenStaffMaster) {
                       onOpenStaffMaster()

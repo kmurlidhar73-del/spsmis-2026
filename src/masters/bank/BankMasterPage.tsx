@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { CSSProperties, FormEvent } from 'react'
+import MasterLayout, { MasterField } from '../common/MasterLayout'
 
 type Bank = {
   id: string
@@ -18,10 +18,10 @@ const emptyForm = {
 }
 
 async function readResponse(response: Response) {
-  const data = await response.json()
+  const data = await response.json().catch(() => null)
 
-  if (!response.ok) {
-    throw new Error(data.message || 'Unable to complete the request.')
+  if (!response.ok || data === null) {
+    throw new Error(data?.message || 'Unable to complete the request.')
   }
 
   return data
@@ -30,57 +30,80 @@ async function readResponse(response: Response) {
 export default function BankMasterPage() {
   const [banks, setBanks] = useState<Bank[]>([])
   const [form, setForm] = useState(emptyForm)
-  const [editingId, setEditingId] = useState('')
-  const [editingCode, setEditingCode] = useState('')
+  const [editing, setEditing] = useState<Bank | null>(null)
+  const [search, setSearch] = useState('')
+
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [loadError, setLoadError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
+
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+
+  const busy = loading || loadFailed || saving
+
+  const needle = search.trim().toLowerCase()
+  const visible = banks
+    .filter(
+      (bank) =>
+        !needle ||
+        bank.name.toLowerCase().includes(needle) ||
+        bank.branchName.toLowerCase().includes(needle) ||
+        bank.ifscCode.toLowerCase().includes(needle)
+    )
+    .sort(
+      (a, b) =>
+        a.name.localeCompare(b.name) ||
+        a.branchName.localeCompare(b.branchName)
+    )
 
   useEffect(() => {
     const controller = new AbortController()
 
-    async function loadBanks() {
+    async function load() {
+      setLoading(true)
+      setLoadFailed(false)
+      setError('')
+
       try {
         const response = await fetch('/api/banks', {
           signal: controller.signal,
         })
-
         const data: Bank[] = await readResponse(response)
 
-        if (!controller.signal.aborted) {
-          setBanks(data)
-        }
-      } catch (error) {
+        if (!controller.signal.aborted) setBanks(data)
+      } catch (caught) {
         if (controller.signal.aborted) return
 
-        setLoadError(
-          error instanceof Error
-            ? error.message
-            : 'Unable to load banks.'
+        setLoadFailed(true)
+        setError(
+          caught instanceof Error ? caught.message : 'Unable to load Banks.'
         )
       } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false)
-        }
+        if (!controller.signal.aborted) setLoading(false)
       }
     }
 
-    void loadBanks()
-
+    void load()
     return () => controller.abort()
-  }, [])
+  }, [reloadKey])
 
-  function resetForm() {
+  function resetFields() {
     setForm(emptyForm)
-    setEditingId('')
-    setEditingCode('')
+    setEditing(null)
+  }
+
+  function clearForm() {
+    resetFields()
+    setError('')
+    setMessage('')
   }
 
   function editBank(bank: Bank) {
-    setEditingId(bank.id)
-    setEditingCode(bank.bankCode)
+    if (busy) return
+
+    setEditing(bank)
     setForm({
       name: bank.name,
       ifscCode: bank.ifscCode,
@@ -91,19 +114,31 @@ export default function BankMasterPage() {
     setMessage('')
   }
 
-  async function saveBank(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setSaving(true)
+  async function saveBank() {
+    if (busy) return
+
     setError('')
     setMessage('')
 
+    if (!form.name.trim() || !form.ifscCode.trim() || !form.branchName.trim()) {
+      setError('Enter Bank Name, IFSC Code and Branch Name.')
+      return
+    }
+
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(form.ifscCode.trim())) {
+      setError(
+        'IFSC Code must be 11 characters: four letters, zero, then six letters or digits.'
+      )
+      return
+    }
+
+    setSaving(true)
+
     try {
       const response = await fetch(
-        editingId
-          ? `/api/banks/${encodeURIComponent(editingId)}`
-          : '/api/banks',
+        editing ? `/api/banks/${encodeURIComponent(editing.id)}` : '/api/banks',
         {
-          method: editingId ? 'PUT' : 'POST',
+          method: editing ? 'PUT' : 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(form),
         }
@@ -111,270 +146,183 @@ export default function BankMasterPage() {
 
       const saved: Bank = await readResponse(response)
 
-      setBanks((current) =>
-        [
-          ...current.filter((bank) => bank.id !== saved.id),
-          saved,
-        ].sort(
-          (a, b) =>
-            a.name.localeCompare(b.name) ||
-            a.branchName.localeCompare(b.branchName)
-        )
-      )
+      setBanks((current) => [
+        ...current.filter((bank) => bank.id !== saved.id),
+        saved,
+      ])
 
-      resetForm()
+      resetFields()
       setMessage(`Bank saved successfully. Bank ID: ${saved.bankCode}`)
-    } catch (error) {
+    } catch (caught) {
       setError(
-        error instanceof Error ? error.message : 'Unable to save bank.'
+        caught instanceof Error ? caught.message : 'Unable to save the Bank.'
       )
     } finally {
       setSaving(false)
     }
   }
 
-  return (
-    <main
-      style={{
-        minHeight: '100vh',
-        background: '#F5F7F4',
-        color: '#173A32',
-        fontFamily: 'Arial, sans-serif',
-      }}
-    >
-      <header
-        style={{
-          padding: '24px',
-          background: '#173A32',
-          color: '#FFFFFF',
-        }}
+  const listBody = loading ? (
+    <p className="mst-empty">Loading Banks...</p>
+  ) : loadFailed ? (
+    <div className="mst-empty">
+      <p>Could not load Banks. Check that the backend is running.</p>
+
+      <button
+        type="button"
+        className="mst-button"
+        onClick={() => setReloadKey((value) => value + 1)}
       >
-        <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
-          <h1 style={{ margin: 0 }}>SPS MIS</h1>
-          <p>Integrated Management Information System</p>
-        </div>
-      </header>
+        Retry
+      </button>
+    </div>
+  ) : visible.length === 0 ? (
+    <p className="mst-empty">
+      {banks.length === 0
+        ? 'No Banks added yet.'
+        : 'No Banks match your search.'}
+    </p>
+  ) : (
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Bank ID</th>
+          <th scope="col">Bank Name</th>
+          <th scope="col">IFSC Code</th>
+          <th scope="col">Branch</th>
+        </tr>
+      </thead>
 
-      <div
-        style={{
-          maxWidth: '1100px',
-          margin: '0 auto',
-          padding: '32px 24px',
-        }}
-      >
-        <p>Administration / Shared masters / Bank Master</p>
-        <h2>Bank Master</h2>
-        <p>Maintain bank and branch records shared across SPS Locations.</p>
-
-        {loading && <p role="status">Loading banks...</p>}
-
-        {loadError && (
-          <p role="alert" style={{ color: '#A12222' }}>
-            {loadError} Check the backend and refresh this page.
-          </p>
-        )}
-
-        {error && (
-          <p role="alert" style={{ color: '#A12222' }}>
-            {error}
-          </p>
-        )}
-
-        {message && <p role="status">{message}</p>}
-
-        <form onSubmit={saveBank} style={panelStyle}>
-          <fieldset
-            disabled={loading || saving || Boolean(loadError)}
-            style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}
+      <tbody>
+        {visible.map((bank) => (
+          <tr
+            key={bank.id}
+            className={editing?.id === bank.id ? 'mst-selected' : ''}
           >
-            <div style={gridStyle}>
-              <label>
-                Bank ID
-                <input
-                  readOnly
-                  value={editingCode || 'Generated automatically on save'}
-                  style={fieldStyle}
-                />
-              </label>
+            <td>{bank.bankCode}</td>
 
-              <label>
-                Bank Name *
-                <input
-                  required
-                  value={form.name}
-                  onChange={(event) =>
-                    setForm({ ...form, name: event.target.value })
-                  }
-                  style={fieldStyle}
-                />
-              </label>
-
-              <label>
-                IFSC Code *
-                <input
-                  required
-                  maxLength={11}
-                  pattern="[A-Z]{4}0[A-Z0-9]{6}"
-                  title="11 characters: four letters, zero, then six letters or digits."
-                  value={form.ifscCode}
-                  onChange={(event) =>
-                    setForm({
-                      ...form,
-                      ifscCode: event.target.value.toUpperCase(),
-                    })
-                  }
-                  style={fieldStyle}
-                />
-              </label>
-
-              <label>
-                Branch Name *
-                <input
-                  required
-                  value={form.branchName}
-                  onChange={(event) =>
-                    setForm({ ...form, branchName: event.target.value })
-                  }
-                  style={fieldStyle}
-                />
-              </label>
-            </div>
-
-            <label style={{ display: 'block', marginTop: '20px' }}>
-              Remark
-              <textarea
-                rows={3}
-                value={form.remark}
-                onChange={(event) =>
-                  setForm({ ...form, remark: event.target.value })
-                }
-                style={fieldStyle}
-              />
-            </label>
-
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '12px',
-                marginTop: '20px',
-              }}
-            >
-              <button type="submit" style={buttonStyle}>
-                {saving
-                  ? 'Saving...'
-                  : editingId
-                    ? 'Save Changes'
-                    : 'Save Bank'}
-              </button>
-
+            <td>
               <button
                 type="button"
-                onClick={() => {
-                  resetForm()
-                  setError('')
-                  setMessage('')
-                }}
-                style={buttonStyle}
+                className="mst-record-button"
+                disabled={busy}
+                onClick={() => editBank(bank)}
+                aria-label={`Edit ${bank.name}, ${bank.branchName}`}
+                aria-pressed={editing?.id === bank.id}
               >
-                {editingId ? 'Cancel Edit' : 'Clear'}
+                {bank.name}
               </button>
-            </div>
-          </fieldset>
-        </form>
+            </td>
 
-        <h2 style={{ marginTop: '32px' }}>Saved Banks</h2>
-
-        {!loading && !loadError && banks.length === 0 && (
-          <p>No banks have been added yet.</p>
-        )}
-
-        {banks.length > 0 && (
-          <div style={{ overflowX: 'auto' }}>
-            <table
-              style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                background: '#FFFFFF',
-              }}
-            >
-              <thead>
-                <tr>
-                  <th style={cellStyle}>Bank ID</th>
-                  <th style={cellStyle}>Bank Name</th>
-                  <th style={cellStyle}>IFSC Code</th>
-                  <th style={cellStyle}>Branch Name</th>
-                  <th style={cellStyle}>Remark</th>
-                  <th style={cellStyle}>Action</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {banks.map((bank) => (
-                  <tr key={bank.id}>
-                    <td style={cellStyle}>{bank.bankCode}</td>
-                    <td style={cellStyle}>{bank.name}</td>
-                    <td style={cellStyle}>{bank.ifscCode}</td>
-                    <td style={cellStyle}>{bank.branchName}</td>
-                    <td style={cellStyle}>{bank.remark}</td>
-                    <td style={cellStyle}>
-                      <button
-                        type="button"
-                        disabled={saving}
-                        onClick={() => editBank(bank)}
-                        style={buttonStyle}
-                      >
-                        Edit
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-    </main>
+            <td>{bank.ifscCode}</td>
+            <td>{bank.branchName}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
-}
 
-const panelStyle: CSSProperties = {
-  padding: '24px',
-  background: '#FFFFFF',
-  border: '1px solid #DFE6DF',
-  borderRadius: '12px',
-}
+  return (
+    <MasterLayout
+      breadcrumb="Administration / Shared Masters / Bank"
+      title="Bank Master"
+      description="Maintain bank and branch records shared across SPS Locations."
+      formTitle={editing ? 'Edit Bank' : 'Add Bank'}
+      formDescription={
+        editing
+          ? 'Update the selected Bank record.'
+          : 'Enter details to create a Bank record.'
+      }
+      editing={editing !== null}
+      saving={saving}
+      busy={busy}
+      onSubmit={() => void saveBank()}
+      onClear={clearForm}
+      error={error}
+      message={message}
+      listTitle="Saved Banks"
+      listDescription="Select a Bank Name to edit its details."
+      listBody={listBody}
+      searchLabel="Search Bank, Branch or IFSC"
+      searchPlaceholder="Type a Bank, Branch or IFSC..."
+      searchValue={search}
+      onSearchChange={setSearch}
+      searchDisabled={loading || loadFailed}
+      countText={
+        loading
+          ? 'Loading records...'
+          : loadFailed
+            ? 'Records unavailable.'
+            : `Showing ${visible.length} of ${banks.length} records.`
+      }
+      hint="Click a Bank Name to edit its details."
+      fields={
+        <>
+          <MasterField
+            id="bank-code"
+            label="Auto-generated Bank ID"
+            note="Assigned automatically by SPS MIS."
+          >
+            <input
+              id="bank-code"
+              value={editing?.bankCode ?? ''}
+              placeholder="Generated when saved"
+              readOnly
+            />
+          </MasterField>
 
-const gridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-  gap: '20px',
-}
+          <MasterField id="bank-name" label="Bank Name" required>
+            <input
+              id="bank-name"
+              value={form.name}
+              onChange={(event) =>
+                setForm({ ...form, name: event.target.value })
+              }
+              placeholder="Enter Bank Name"
+              required
+            />
+          </MasterField>
 
-const fieldStyle: CSSProperties = {
-  display: 'block',
-  width: '100%',
-  marginTop: '8px',
-  padding: '12px',
-  border: '1px solid #AAB9B0',
-  borderRadius: '8px',
-  fontSize: '16px',
-  background: '#FFFFFF',
-  color: '#173A32',
-  boxSizing: 'border-box',
-}
+          <MasterField id="bank-ifsc" label="IFSC Code" required>
+            <input
+              id="bank-ifsc"
+              value={form.ifscCode}
+              maxLength={11}
+              onChange={(event) =>
+                setForm({
+                  ...form,
+                  ifscCode: event.target.value.toUpperCase(),
+                })
+              }
+              placeholder="Example: SBIN0030008"
+              required
+            />
+          </MasterField>
 
-const buttonStyle: CSSProperties = {
-  padding: '10px 16px',
-  background: '#226C50',
-  color: '#FFFFFF',
-  border: 0,
-  borderRadius: '8px',
-  cursor: 'pointer',
-}
+          <MasterField id="bank-branch" label="Branch Name" required>
+            <input
+              id="bank-branch"
+              value={form.branchName}
+              onChange={(event) =>
+                setForm({ ...form, branchName: event.target.value })
+              }
+              placeholder="Enter Branch Name"
+              required
+            />
+          </MasterField>
 
-const cellStyle: CSSProperties = {
-  padding: '12px',
-  borderBottom: '1px solid #DFE6DF',
-  textAlign: 'left',
+          <MasterField id="bank-remark" label="Remark">
+            <textarea
+              id="bank-remark"
+              rows={3}
+              value={form.remark}
+              onChange={(event) =>
+                setForm({ ...form, remark: event.target.value })
+              }
+            />
+          </MasterField>
+        </>
+      }
+    />
+  )
 }

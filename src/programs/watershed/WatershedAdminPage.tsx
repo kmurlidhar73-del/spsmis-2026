@@ -1,15 +1,19 @@
+
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import StructureCategoryMasterPage from './masters/StructureCategoryMasterPage'
 import StructureMasterPage from './masters/StructureMasterPage'
 import SorEntryMasterPage from './masters/SorEntryMasterPage'
 import SorTaskMasterPage from './masters/SorTaskMasterPage'
+import ProjectEntryPage from './projects/ProjectEntryPage'
+
 
 type ActiveMaster =
   | 'category'
   | 'structure'
   | 'sor-entry'
   | 'sor-task'
+  | 'project'
   | null
 
 export default function WatershedAdminPage() {
@@ -31,13 +35,13 @@ export default function WatershedAdminPage() {
         lineHeight: 1.5,
       }}
     >
-      <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
+      <div style={{ maxWidth: '1500px', margin: '0 auto' }}>
         <p>SPS MIS / Admin / Watershed</p>
         <h1>Watershed Administration</h1>
 
         <p>
-          Manage shared Watershed settings and masters used across
-          SPS Locations.
+          Manage shared Watershed settings, masters and projects
+          used across SPS Locations.
         </p>
 
         <h2>Masters</h2>
@@ -88,6 +92,19 @@ export default function WatershedAdminPage() {
           </button>
         </div>
 
+        <h2 style={{ marginTop: '32px' }}>General Entry</h2>
+
+        <button
+          type="button"
+          onClick={() => {
+            closeSections()
+            setActiveMaster('project')
+          }}
+          style={buttonStyle}
+        >
+          <strong>Project Entry →</strong>
+        </button>
+
         {activeMaster !== null && (
           <div style={{ marginTop: '24px' }}>
             <button onClick={closeSections} style={buttonStyle}>
@@ -98,8 +115,10 @@ export default function WatershedAdminPage() {
             {activeMaster === 'structure' && <StructureMasterPage />}
             {activeMaster === 'sor-entry' && <SorEntryMasterPage />}
             {activeMaster === 'sor-task' && <SorTaskMasterPage />}
+            {activeMaster === 'project' && <ProjectEntryPage />}
           </div>
         )}
+
       </div>
     </main>
   )

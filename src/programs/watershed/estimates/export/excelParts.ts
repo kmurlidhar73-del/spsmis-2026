@@ -13,6 +13,7 @@ import {
 } from './excelCommon'
 import type { ExportData } from './excelCommon'
 import { round2, roundRupee } from '../components/rounding'
+import { labourNumbers } from '../components/labourCost'
 
 // Building blocks for the Input Sheet, Basic Detail, Quantity Sheet and
 // Abstract of every structure's Excel file. Each structure only says WHAT
@@ -160,7 +161,7 @@ export function workDetailLines(
 
 export type BasicRow = {
   label: string
-  formula: string
+  formula?: string
   value: string | number
   numFmt?: string
 }
@@ -183,7 +184,7 @@ export function buildBasicDetailSheet(
     setCell(sheet, 1, row, { value: index + 1, style: centerStyle })
     setCell(sheet, 2, row, { value: item.label, style: textStyle })
     setCell(sheet, 3, row, {
-      formula: item.formula,
+      formula: item.formula || undefined,
       value: item.value,
       style: { border: true, align: 'left', numFmt: item.numFmt ?? 'General' },
     })
@@ -203,6 +204,11 @@ export function basicDetailStart(
   return [
     { label: 'Name of Project', formula: link(ref.project), value: data.projectName },
     { label: 'Name of Work', formula: link(ref.work), value: data.workName },
+    { label: 'Technical Sanction No. and date', value: data.technicalSanction },
+    {
+      label: 'Administrative Sanction No. and date',
+      value: data.administrativeSanction,
+    },
     { label: 'Name of the Farmer', formula: link(ref.farmer), value: data.farmer },
     { label: 'Survey Number', formula: link(ref.survey), value: data.survey },
     { label: 'Name of Village', formula: link(ref.village), value: data.village },
@@ -214,6 +220,39 @@ export function basicDetailStart(
       formula: cost.cell,
       value: cost.value,
       numFmt: rupeeFormat,
+    },
+    ...data.funding.map(([label, value]) => ({ label, value })),
+    ...labourBasicRows(data, cost.value, rupeeFormat),
+  ]
+}
+
+// Labour cost, Material cost, Wage rate and Person days (after the cost).
+function labourBasicRows(
+  data: ExportData,
+  estimatedCost: number,
+  rupeeFormat: string
+): BasicRow[] {
+  const result = labourNumbers(data.labourCost, data.wageRate, estimatedCost)
+
+  return [
+    {
+      label: 'Labour cost (₹)',
+      value: result.labour ?? '',
+      numFmt: rupeeFormat,
+    },
+    {
+      label: 'Material cost (₹)',
+      value: result.material ?? '',
+      numFmt: rupeeFormat,
+    },
+    {
+      label: 'Wage rate (₹ per day)',
+      value: result.wage ?? '',
+      numFmt: rupeeFormat,
+    },
+    {
+      label: 'Employment to be generated (Person days)',
+      value: result.personDays ?? '',
     },
   ]
 }

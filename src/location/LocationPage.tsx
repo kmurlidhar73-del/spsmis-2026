@@ -4,12 +4,23 @@ import VillageMasterPage from '../masters/village/VillageMasterPage'
 import PanchayatMasterPage from '../masters/panchayat/PanchayatMasterPage'
 import HouseholdMasterPage from '../masters/household/HouseholdMasterPage'
 import LandRecordMasterPage from '../programs/watershed/masters/LandRecordMasterPage'
+import LocationProjectsPage from '../programs/watershed/projects/LocationProjectsPage'
+import ReportsPage from '../programs/watershed/reports/ReportsPage'
+import StructureEntryWorkspace from '../programs/watershed/structures/StructureEntryWorkspace'
 import EstimatesWorkspace from '../programs/watershed/estimates/pages/EstimatesWorkspace'
 
 type Location = {
   id: string
   spsCode: string
   name: string
+}
+
+// A Program that runs at the selected Location (Location Master decides).
+type LocationProgram = {
+  id: string
+  code: string
+  name: string
+  status: string
 }
 
 const modules = [
@@ -29,6 +40,16 @@ export default function LocationPage() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [showEstimation, setShowEstimation] = useState(false)
+  const [showGeneralEntry, setShowGeneralEntry] = useState(false)
+  const [showReports, setShowReports] = useState(false)
+  const [showStructureEntry, setShowStructureEntry] = useState(false)
+  // Estimate chosen in Reports for its PDF; Return goes back to Reports.
+  const [printEstimateId, setPrintEstimateId] = useState('')
+  const [locationPrograms, setLocationPrograms] = useState<
+    LocationProgram[] | null
+  >(null)
+  const [programsError, setProgramsError] = useState('')
+  const [openProgram, setOpenProgram] = useState('')
   const [activeMaster, setActiveMaster] = useState<
   'village' | 'panchayat' | 'household' | 'land-record' | null
   >(null)
@@ -75,6 +96,42 @@ export default function LocationPage() {
     return () => controller.abort()
   }, [])
 
+  // The Program cards of the chosen Location come from the database, so a
+  // Program added in Program Master and given to this Location in Location
+  // Master appears here without any code change.
+  useEffect(() => {
+    if (!locationId) return
+
+    const controller = new AbortController()
+
+    async function loadPrograms() {
+      setLocationPrograms(null)
+      setProgramsError('')
+
+      try {
+        const response = await fetch(
+          `/api/locations/${encodeURIComponent(locationId)}/programs`,
+          { signal: controller.signal }
+        )
+
+        if (!response.ok) throw new Error('failed')
+
+        const data: LocationProgram[] = await response.json()
+
+        if (!controller.signal.aborted) setLocationPrograms(data)
+      } catch {
+        if (!controller.signal.aborted) {
+          setProgramsError('Unable to load the Programs of this Location.')
+          setLocationPrograms([])
+        }
+      }
+    }
+
+    void loadPrograms()
+
+    return () => controller.abort()
+  }, [locationId])
+
   return (
     <main
       style={{
@@ -91,7 +148,7 @@ export default function LocationPage() {
           padding: '24px',
         }}
       >
-        <div style={{ maxWidth: '1600px', margin: '0 auto' }}>
+        <div style={{ maxWidth: '1500px', margin: '0 auto' }}>
           <h1 style={{ margin: '0 0 8px' }}>SPS MIS</h1>
           <p style={{ margin: 0 }}>
             Integrated Management Information System
@@ -101,7 +158,7 @@ export default function LocationPage() {
 
       <div
         style={{
-          maxWidth: '1600px',
+          maxWidth: '1100px',
           margin: '0 auto',
           padding: '32px 24px',
         }}
@@ -119,6 +176,8 @@ export default function LocationPage() {
             setLocationId(event.target.value)
             setActiveMaster(null)
             setShowEstimation(false)
+            setShowStructureEntry(false)
+            setOpenProgram('')
             setTab('programs')
             setMessage('')
           }}
@@ -189,6 +248,9 @@ export default function LocationPage() {
                   setTab('programs')
                   setActiveMaster(null)
                   setShowEstimation(false)
+            setShowStructureEntry(false)
+                  setShowGeneralEntry(false)
+                  setOpenProgram('')
                   setMessage('')
                 }}
                 style={cardStyle}
@@ -210,19 +272,144 @@ export default function LocationPage() {
               </button>
             </nav>
 
-            {tab === 'programs' && (
-              <section aria-labelledby="watershed-heading">
-                <h2 id="watershed-heading">Watershed workspace</h2>
-                <p>Watershed is the first SPS program being developed.</p>
+            {tab === 'programs' && openProgram !== 'WS' && (
+              <section aria-labelledby="location-programs-heading">
+                <h2 id="location-programs-heading">Programs</h2>
+                <p>Programs running at {selectedLocation.name}.</p>
 
-                {showEstimation ? (
+                {locationPrograms === null && <p>Loading Programs...</p>}
+
+                {programsError && <p role="alert">{programsError}</p>}
+
+                {locationPrograms !== null &&
+                  !programsError &&
+                  locationPrograms.length === 0 && (
+                    <p>
+                      No Program is linked to this Location yet. Add one in
+                      Admin View → Location Master.
+                    </p>
+                  )}
+
+                <div style={gridStyle}>
+                  {(locationPrograms ?? []).map((program) => (
+                    <button
+                      key={program.id}
+                      type="button"
+                      style={cardStyle}
+                      onClick={() => {
+                        if (program.code === 'WS') {
+                          setMessage('')
+                          setOpenProgram('WS')
+                        } else {
+                          setMessage(
+                            `${program.name}: program scope to be confirmed.`
+                          )
+                        }
+                      }}
+                    >
+                      <strong>{program.name}</strong>
+
+                      <span
+                        style={{
+                          display: 'block',
+                          marginTop: '10px',
+                          fontSize: '13px',
+                          color: '#52665C',
+                        }}
+                      >
+                        {program.status === 'Active'
+                          ? 'Active program →'
+                          : 'Future phase · Proposed program'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {tab === 'programs' && openProgram === 'WS' && (
+              <section aria-labelledby="watershed-heading">
+                <button
+                  type="button"
+                  style={cardStyle}
+                  onClick={() => {
+                    setOpenProgram('')
+                    setShowEstimation(false)
+            setShowStructureEntry(false)
+                    setShowGeneralEntry(false)
+                    setShowReports(false)
+                    setPrintEstimateId('')
+                    setMessage('')
+                  }}
+                >
+                  ← Programs
+                </button>
+
+                <h2 id="watershed-heading">Watershed workspace</h2>
+
+                {showStructureEntry ? (
+                  <StructureEntryWorkspace
+                    key={selectedLocation.id}
+                    locationId={selectedLocation.id}
+                    locationName={selectedLocation.name}
+                    locationSpsCode={selectedLocation.spsCode}
+                    onClose={() => setShowStructureEntry(false)}
+                  />
+                ) : showEstimation ? (
                   <EstimatesWorkspace
                     key={selectedLocation.id}
                     locationId={selectedLocation.id}
                     locationName={selectedLocation.name}
                     locationSpsCode={selectedLocation.spsCode}
-                    onClose={() => setShowEstimation(false)}
+                    openEstimateId={printEstimateId || undefined}
+                    autoPrint={printEstimateId !== ''}
+                    onClose={() => {
+                      setShowEstimation(false)
+            setShowStructureEntry(false)
+
+                      if (printEstimateId) {
+                        setPrintEstimateId('')
+                        setShowReports(true)
+                      }
+                    }}
                   />
+                ) : showReports ? (
+                  <div>
+                    <button
+                      type="button"
+                      style={cardStyle}
+                      onClick={() => setShowReports(false)}
+                    >
+                      ← Back
+                    </button>
+                    <h3>Reports</h3>
+                    <ReportsPage
+                      key={selectedLocation.id}
+                      locationId={selectedLocation.id}
+                      locationName={selectedLocation.name}
+                      onPrintEstimate={(id) => {
+                        setPrintEstimateId(id)
+                        setShowReports(false)
+                        setShowEstimation(true)
+                      }}
+                    />
+                  </div>
+                ) : showGeneralEntry ? (
+                  <div>
+                    <button
+                      type="button"
+                      style={cardStyle}
+                      onClick={() => setShowGeneralEntry(false)}
+                    >
+                      ← Back
+                    </button>
+                    <h3>General Entry</h3>
+                    <LocationProjectsPage
+                      key={selectedLocation.id}
+                      locationId={selectedLocation.id}
+                      locationName={selectedLocation.name}
+                    />
+                  </div>
                 ) : (
                   <div style={gridStyle}>
                     {modules.map((name) => (
@@ -234,6 +421,15 @@ export default function LocationPage() {
                           if (name === 'Estimation') {
                             setMessage('')
                             setShowEstimation(true)
+                          } else if (name === 'Structure Entry') {
+                            setMessage('')
+                            setShowStructureEntry(true)
+                          } else if (name === 'Reports') {
+                            setMessage('')
+                            setShowReports(true)
+                          } else if (name === 'General Entry') {
+                            setMessage('')
+                            setShowGeneralEntry(true)
                           } else {
                             setMessage(
                               `${name}: its record list will be connected next.`

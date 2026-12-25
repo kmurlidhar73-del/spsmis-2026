@@ -12,6 +12,7 @@ type Structure = {
   code: string
   categoryId: string
   name: string
+  shortName: string | null
   remark: string
 }
 
@@ -25,6 +26,7 @@ export default function StructureMasterPage() {
   const [code, setCode] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [name, setName] = useState('')
+  const [shortName, setShortName] = useState('')
   const [remark, setRemark] = useState('')
   const [searchName, setSearchName] = useState('')
   const [searchCategory, setSearchCategory] = useState('')
@@ -107,6 +109,7 @@ export default function StructureMasterPage() {
     setCode('')
     setCategoryId('')
     setName('')
+    setShortName('')
     setRemark('')
   }
 
@@ -123,6 +126,7 @@ export default function StructureMasterPage() {
     setCode(structure.code)
     setCategoryId(structure.categoryId)
     setName(structure.name)
+    setShortName(structure.shortName ?? '')
     setRemark(structure.remark)
     setError('')
     setMessage('')
@@ -136,6 +140,7 @@ export default function StructureMasterPage() {
       code: code.trim(),
       categoryId,
       name: name.trim(),
+      shortName: shortName.trim().toUpperCase(),
       remark: remark.trim(),
     }
 
@@ -152,6 +157,11 @@ export default function StructureMasterPage() {
       !categories.some((category) => category.id === values.categoryId)
     ) {
       setError('Select a Category and enter Structure Name.')
+      return
+    }
+
+    if (!/^[A-Z0-9]{2,6}$/.test(values.shortName)) {
+      setError('Enter a Short Name of 2 to 6 letters or digits (for example NB).')
       return
     }
 
@@ -424,6 +434,23 @@ export default function StructureMasterPage() {
               </div>
 
               <div className="sm-field">
+                <label htmlFor="structure-short-name">Short Name *</label>
+                <input
+                  id="structure-short-name"
+                  value={shortName}
+                  onChange={(event) =>
+                    setShortName(event.target.value.toUpperCase())
+                  }
+                  maxLength={6}
+                  placeholder="Example: NB"
+                  required
+                />
+                <p className="sm-note">
+                  2 to 6 letters or digits. Used in Sanction numbers.
+                </p>
+              </div>
+
+              <div className="sm-field">
                 <label htmlFor="structure-remark">Remark</label>
                 <textarea
                   id="structure-remark"
@@ -486,6 +513,7 @@ export default function StructureMasterPage() {
                   <tr>
                     <th scope="col">Code</th>
                     <th scope="col">Structure Name</th>
+                    <th scope="col">Short Name</th>
                     <th scope="col">Category</th>
                   </tr>
                 </thead>
@@ -510,6 +538,7 @@ export default function StructureMasterPage() {
                           {structure.name}
                         </button>
                       </td>
+                      <td>{structure.shortName ?? '—'}</td>
                       <td>
                         {categories.find(
                           (category) => category.id === structure.categoryId

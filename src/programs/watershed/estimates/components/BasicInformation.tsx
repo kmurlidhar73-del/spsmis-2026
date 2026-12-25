@@ -1,5 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
+import type { CSSProperties } from 'react'
 import type { CommonInputs } from './commonInputs'
+import {
+  SanctionContext,
+  coFundLine,
+  coFunderLine,
+  estimatedCostLine,
+  fundingShown,
+  projectCostLine,
+} from './SanctionContext'
+import {
+  labourNumbers,
+  personDaysText,
+  rupeeText,
+} from './labourCost'
 import {
   NumberField,
   ReadOnly,
@@ -32,6 +46,21 @@ import {
 //   5. Screen
 // =====================================================================
 
+// ---- Sanction rows (read only) --------------------------------------
+function formatDate(value: string | null) {
+  return value ? new Date(value).toLocaleDateString('en-IN') : ''
+}
+
+// Technical and Administrative Sanction share ONE number; each has a date.
+function sanctionText(
+  date: string | null,
+  sanction: { sanctionNumber: string }
+) {
+  if (!date || !sanction.sanctionNumber) return 'Not given yet'
+
+  return `${sanction.sanctionNumber} · ${formatDate(date)}`
+}
+
 // ---- 1. Types and helpers -------------------------------------------
 
 type Village = {
@@ -59,6 +88,15 @@ type LandRecord = {
 type Funder = {
   id: string
   name: string
+}
+
+type ProjectOption = {
+  id: string
+  spsCode: string
+  name: string
+  funderId: string
+  funderName: string
+  villageIds: string[]
 }
 
 type Sor = {
@@ -118,6 +156,8 @@ export default function BasicInformation<T extends CommonInputs>({
   const [landRecords, setLandRecords] = useState<LandRecord[]>([])
   const [funders, setFunders] = useState<Funder[]>([])
   const [sors, setSors] = useState<Sor[]>([])
+  const [projects, setProjects] = useState<ProjectOption[]>([])
+  const [pickingProject, setPickingProject] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -139,6 +179,7 @@ export default function BasicInformation<T extends CommonInputs>({
           landRows,
           funderRows,
           sorRows,
+          projectRows,
         ] = await Promise.all([
           get<Village[]>(`/api/locations/${location}/villages`),
           get<Panchayat[]>(`/api/locations/${location}/panchayats`),
@@ -147,6 +188,9 @@ export default function BasicInformation<T extends CommonInputs>({
           ),
           get<Funder[]>('/api/funders'),
           get<Sor[]>('/api/watershed/sor-entries'),
+          get<ProjectOption[]>(
+            `/api/watershed/projects/for-location/${location}`
+          ),
         ])
 
         if (controller.signal.aborted) return
@@ -156,6 +200,7 @@ export default function BasicInformation<T extends CommonInputs>({
         setLandRecords(landRows)
         setFunders(funderRows)
         setSors(sorRows)
+        setProjects(projectRows)
       } catch (loadError) {
         if (controller.signal.aborted) return
 
@@ -173,6 +218,14 @@ export default function BasicInformation<T extends CommonInputs>({
 
     return () => controller.abort()
   }, [locationId])
+
+  const sanction = useContext(SanctionContext)
+  const project = projects.find((item) => item.id === inputs.projectId)
+
+  // With a Project chosen, only the villages chosen for it are offered.
+  const villageChoices = project
+    ? villages.filter((item) => project.villageIds.includes(item.id))
+    : villages
 
   const village = villages.find((item) => item.id === inputs.villageId)
   const panchayat = village
@@ -223,6 +276,29 @@ export default function BasicInformation<T extends CommonInputs>({
     })
   }
 
+  // The Funder and the project name come from the Project. A village that
+  // is not one of the Project's villages is cleared.
+  function chooseProject(chosen: ProjectOption | null) {
+    setPickingProject(false)
+
+    if (!chosen) {
+      onChange({ ...inputs, projectId: '' })
+      return
+    }
+
+    const keepVillage = chosen.villageIds.includes(inputs.villageId)
+
+    onChange({
+      ...inputs,
+      projectId: chosen.id,
+      projectName: chosen.name,
+      funderId: chosen.funderId,
+      ...(keepVillage
+        ? {}
+        : { villageId: '', landRecordId: '', sorId: '', ...resetWhenSorChanges }),
+    })
+  }
+
   function chooseSor(sorId: string) {
     onChange({ ...inputs, sorId, ...resetWhenSorChanges })
   }
@@ -241,6 +317,32 @@ export default function BasicInformation<T extends CommonInputs>({
     problems.push('Longitude must be between -180 and 180 (decimal degrees).')
   }
 
+  // Material cost and Person days are calculated here, never typed.
+  const estimated = sanction.grandTotal ? Number(sanction.grandTotal) : null
+  const labourResult = labourNumbers(
+    inputs.labourCost,
+    inputs.wageRate,
+    estimated
+  )
+
+  if (
+    labourResult.labour !== null &&
+    estimated !== null &&
+    labourResult.labour > estimated
+  ) {
+    problems.push('Labour cost cannot be more than the Estimated cost.')
+  }
+
+  const community = toNumber(inputs.communityContribution)
+
+  if (community !== null && estimated !== null && community >= estimated) {
+    problems.push('Community contribution must be less than the Estimated cost.')
+  }
+
+  if (labourResult.wage !== null && labourResult.wage <= 0) {
+    problems.push('Wage rate must be more than 0.')
+  }
+
   // ---- 5. Screen -----------------------------------------------------
   if (loading) return <p role="status">Loading Basic Information…</p>
 
@@ -256,17 +358,51 @@ export default function BasicInformation<T extends CommonInputs>({
         <legend style={legendStyle}>Basic Information</legend>
         <div style={gridStyle}>
           <TextField
-            id={`${idPrefix}-project`}
-            label="Project"
-            value={inputs.projectName}
-            onChange={(value) => set('projectName', value)}
-          />
-          <TextField
             id={`${idPrefix}-work`}
             label="Name of work"
             value={inputs.workName}
             onChange={(value) => set('workName', value)}
           />
+          {projects.length > 0 || inputs.projectId ? (
+            <div>
+              <label style={projectLabelStyle}>Project</label>
+              <button
+                type="button"
+                id={`${idPrefix}-project`}
+                style={projectButtonStyle}
+                onClick={() => setPickingProject(true)}
+              >
+                {project
+                  ? `${project.spsCode} — ${project.name}`
+                  : inputs.projectName
+                    ? `${inputs.projectName} (not linked)`
+                    : 'Select Project…'}
+              </button>
+            </div>
+          ) : (
+            <TextField
+              id={`${idPrefix}-project`}
+              label="Project"
+              value={inputs.projectName}
+              onChange={(value) => set('projectName', value)}
+            />
+          )}
+          {project ? (
+            <ReadOnly label="Funding agency" value={project.funderName} />
+          ) : (
+            <SelectField
+              id={`${idPrefix}-funder`}
+              label="Funding agency"
+              value={inputs.funderId}
+              onChange={(value) => set('funderId', value)}
+              placeholder="Select funding agency"
+              options={funders.map((item) => ({
+                value: item.id,
+                label: item.name,
+              }))}
+            />
+          )}
+
           <ReadOnly
             label="Location"
             value={`${locationName} (${locationSpsCode})`}
@@ -278,14 +414,16 @@ export default function BasicInformation<T extends CommonInputs>({
             value={inputs.villageId}
             onChange={chooseVillage}
             placeholder="Select village"
-            options={villages.map((item) => ({
+            options={villageChoices.map((item) => ({
               value: item.id,
               label: item.name,
             }))}
             hint={
               villages.length === 0
                 ? 'No villages yet. Add them in Location → Masters → Village Master.'
-                : undefined
+                : project && villageChoices.length === 0
+                  ? 'No villages are chosen for this Project at this Location. The Program Admin adds them in Project Entry.'
+                  : undefined
             }
           />
           <ReadOnly label="Panchayat" value={panchayat?.name ?? ''} />
@@ -313,18 +451,6 @@ export default function BasicInformation<T extends CommonInputs>({
           <ReadOnly
             label="Farmer / Landowner"
             value={landRecord?.landOwner ?? ''}
-          />
-
-          <SelectField
-            id={`${idPrefix}-funder`}
-            label="Funding agency"
-            value={inputs.funderId}
-            onChange={(value) => set('funderId', value)}
-            placeholder="Select funding agency"
-            options={funders.map((item) => ({
-              value: item.id,
-              label: item.name,
-            }))}
           />
 
           <NumberField
@@ -363,8 +489,131 @@ export default function BasicInformation<T extends CommonInputs>({
                 : undefined
             }
           />
+
+          <ReadOnly
+            label="Estimated cost"
+            value={estimatedCostLine(sanction)}
+          />
+          {fundingShown(sanction) && (
+            <>
+              <ReadOnly
+                label="Co-funder (Project)"
+                value={coFunderLine(sanction)}
+              />
+              <ReadOnly label="Co-fund" value={coFundLine(sanction)} />
+              <ReadOnly
+                label="Project share (Estimated cost − Community contribution − Co-fund)"
+                value={projectCostLine(sanction)}
+              />
+            </>
+          )}
+          <NumberField
+            id={`${idPrefix}-labour`}
+            label="Labour cost"
+            unit="₹"
+            value={inputs.labourCost}
+            onChange={(value) => set('labourCost', value)}
+          />
+          <ReadOnly
+            label="Material cost (Estimated cost − Labour cost)"
+            value={
+              labourResult.material === null
+                ? estimated === null
+                  ? 'Calculated after the estimate is saved'
+                  : ''
+                : `₹ ${rupeeText(labourResult.material)}`
+            }
+          />
+          <NumberField
+            id={`${idPrefix}-community`}
+            label="Community contribution"
+            unit="₹"
+            value={inputs.communityContribution}
+            onChange={(value) => set('communityContribution', value)}
+          />
+          <NumberField
+            id={`${idPrefix}-wage`}
+            label="Wage rate"
+            unit="₹ per day"
+            value={inputs.wageRate}
+            onChange={(value) => set('wageRate', value)}
+          />
+          <ReadOnly
+            label="Person days (Labour cost ÷ Wage rate)"
+            value={personDaysText(labourResult.personDays)}
+          />
+          <ReadOnly
+            label="Estimate No."
+            value={sanction.estimateCode || 'Given when first saved'}
+          />
+          <ReadOnly
+            label="Technical Sanction No. and date"
+            value={sanctionText(sanction.technicalSanctionAt, sanction)}
+          />
+          <ReadOnly
+            label="Administrative Sanction No. and date"
+            value={sanctionText(sanction.administrativeSanctionAt, sanction)}
+          />
+          {sanction.competentApprovalAt && (
+            <ReadOnly
+              label="Approved by Competent Authority, date"
+              value={formatDate(sanction.competentApprovalAt)}
+            />
+          )}
         </div>
       </fieldset>
+
+      {pickingProject && (
+        <div style={overlayStyle}>
+          <div style={windowStyle}>
+            <div style={windowBarStyle}>
+              <strong>Project Entry (Projects of {locationName})</strong>
+              <button
+                type="button"
+                style={projectButtonStyle}
+                onClick={() => setPickingProject(false)}
+              >
+                Close
+              </button>
+            </div>
+            <div style={{ flex: 1, overflow: 'auto', padding: '12px' }}>
+              {projects.length === 0 ? (
+                <p>
+                  No Project includes this Location yet. The Program Admin
+                  adds it in Project Entry.
+                </p>
+              ) : (
+                <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+                  <thead>
+                    <tr>
+                      <th style={cellStyle}>Code</th>
+                      <th style={cellStyle}>Name of Project</th>
+                      <th style={cellStyle}>Funder</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {projects.map((item) => (
+                      <tr key={item.id}>
+                        <td style={cellStyle}>{item.spsCode}</td>
+                        <td style={cellStyle}>
+                          <button
+                            type="button"
+                            style={projectLinkStyle}
+                            onClick={() => chooseProject(item)}
+                          >
+                            {item.name}
+                          </button>
+                        </td>
+                        <td style={cellStyle}>{item.funderName}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {problems.length > 0 && (
         <ul role="alert" style={problemListStyle}>
@@ -375,4 +624,68 @@ export default function BasicInformation<T extends CommonInputs>({
       )}
     </div>
   )
+}
+
+const projectLabelStyle: CSSProperties = {
+  display: 'block',
+  fontWeight: 600,
+  fontSize: '14px',
+  marginBottom: '4px',
+}
+
+const projectButtonStyle: CSSProperties = {
+  padding: '7px 9px',
+  border: '1px solid #B8D3C2',
+  borderRadius: '6px',
+  background: '#FFFFFF',
+  fontFamily: 'inherit',
+  fontSize: '14px',
+  textAlign: 'left',
+  cursor: 'pointer',
+  width: '100%',
+  boxSizing: 'border-box',
+}
+
+const projectLinkStyle: CSSProperties = {
+  background: 'none',
+  border: 'none',
+  color: '#0B5A8A',
+  cursor: 'pointer',
+  fontFamily: 'inherit',
+  fontSize: '14px',
+  padding: 0,
+  textDecoration: 'underline',
+}
+
+const cellStyle: CSSProperties = {
+  textAlign: 'left',
+  padding: '6px 8px',
+  border: '1px solid #D5E4DA',
+}
+
+const overlayStyle: CSSProperties = {
+  position: 'fixed',
+  inset: 0,
+  background: 'rgba(23, 58, 50, 0.45)',
+  zIndex: 1000,
+  display: 'flex',
+}
+
+const windowStyle: CSSProperties = {
+  background: '#FFFFFF',
+  margin: '24px',
+  borderRadius: '10px',
+  flex: 1,
+  display: 'flex',
+  flexDirection: 'column',
+  overflow: 'hidden',
+}
+
+const windowBarStyle: CSSProperties = {
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  padding: '10px 12px',
+  borderBottom: '1px solid #B8D3C2',
+  background: '#E4EFE7',
 }

@@ -10,9 +10,13 @@ export type ContourTrenchInputs = {
   villageId: string
   landRecordId: string
   funderId: string
+  projectId: string
   latitude: string
   longitude: string
   sorId: string
+  labourCost: string
+  communityContribution: string
+  wageRate: string
 
   // Area (ha)
   areaHa: string
@@ -38,9 +42,13 @@ export const emptyContourTrenchInputs: ContourTrenchInputs = {
   villageId: '',
   landRecordId: '',
   funderId: '',
+  projectId: '',
   latitude: '',
   longitude: '',
   sorId: '',
+  labourCost: '',
+  communityContribution: '',
+  wageRate: '',
   areaHa: '',
   netAreaHa: '',
   slopePct: '',

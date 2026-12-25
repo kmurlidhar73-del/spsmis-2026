@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import LocationPrograms from './LocationPrograms'
 
 type District = {
   id: string
@@ -16,6 +17,7 @@ type LocationRecord = {
   id: string
   spsCode: string
   name: string
+  shortName?: string | null
   districtId: string
   blockId: string
   startDate: string | null
@@ -47,6 +49,7 @@ export default function LocationMasterPage() {
 
   const [spsCode, setSpsCode] = useState('')
   const [name, setName] = useState('')
+  const [shortName, setShortName] = useState('')
   const [districtId, setDistrictId] = useState('')
   const [blockId, setBlockId] = useState('')
   const [startDate, setStartDate] = useState('')
@@ -124,6 +127,7 @@ export default function LocationMasterPage() {
     setEditing(null)
     setSpsCode('')
     setName('')
+    setShortName('')
     setDistrictId('')
     setBlockId('')
     setStartDate('')
@@ -137,6 +141,7 @@ export default function LocationMasterPage() {
     setEditing(record)
     setSpsCode(record.spsCode)
     setName(record.name)
+    setShortName(record.shortName ?? '')
     setDistrictId(record.districtId)
     setBlockId(record.blockId)
     setStartDate(record.startDate ?? '')
@@ -158,6 +163,11 @@ export default function LocationMasterPage() {
       return
     }
 
+    if (!/^[A-Z0-9]{2,6}$/.test(shortName.trim().toUpperCase())) {
+      setMessage('Enter a Short Name of 2 to 6 letters or digits (for example BPS).')
+      return
+    }
+
     setSaving(true)
     setMessage('')
 
@@ -170,6 +180,7 @@ export default function LocationMasterPage() {
           body: JSON.stringify({
             spsCode,
             name: name.trim(),
+            shortName: shortName.trim().toUpperCase(),
             districtId,
             blockId,
             startDate: startDate || null,
@@ -446,6 +457,20 @@ export default function LocationMasterPage() {
                 </div>
 
                 <div className="lm-field">
+                  <label htmlFor="location-short-name">Short Name *</label>
+                  <input
+                    id="location-short-name"
+                    value={shortName}
+                    onChange={(event) =>
+                      setShortName(event.target.value.toUpperCase())
+                    }
+                    maxLength={6}
+                    placeholder="Example: BPS"
+                    required
+                  />
+                </div>
+
+                <div className="lm-field">
                   <label htmlFor="location-district">District *</label>
                   <select
                     id="location-district"
@@ -558,6 +583,8 @@ export default function LocationMasterPage() {
               </fieldset>
 
               <p role="status">{message}</p>
+
+              {editing && <LocationPrograms locationId={editing.id} />}
             </div>
           </form>
 
@@ -604,6 +631,7 @@ export default function LocationMasterPage() {
                     <tr>
                       <th scope="col">Code</th>
                       <th scope="col">Name</th>
+                      <th scope="col">Short Name</th>
                     </tr>
                   </thead>
 
@@ -629,6 +657,8 @@ export default function LocationMasterPage() {
                             {record.name}
                           </button>
                         </td>
+
+                        <td>{record.shortName ?? '—'}</td>
                       </tr>
                     ))}
                   </tbody>

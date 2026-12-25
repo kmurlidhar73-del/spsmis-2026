@@ -11,9 +11,13 @@ export type GabionInputs = {
   villageId: string
   landRecordId: string
   funderId: string
+  projectId: string
   latitude: string
   longitude: string
   sorId: string
+  labourCost: string
+  communityContribution: string
+  wageRate: string
 
   // Hydraulic design data
   catchmentHa: string
@@ -59,9 +63,13 @@ export const emptyGabionInputs: GabionInputs = {
   villageId: '',
   landRecordId: '',
   funderId: '',
+  projectId: '',
   latitude: '',
   longitude: '',
   sorId: '',
+  labourCost: '',
+  communityContribution: '',
+  wageRate: '',
   catchmentHa: '',
   dickensC: '',
   nalaSlopePct: '',

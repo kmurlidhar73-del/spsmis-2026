@@ -1,7 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useContext } from 'react'
 import type { CSSProperties } from 'react'
 import type { ContourBundInputs } from './contourBundInputs'
 import EstimateHeading from '../../components/EstimateHeading'
+import {
+  SanctionContext,
+  fundingRows,
+  sanctionRows,
+} from '../../components/SanctionContext'
+import { labourRows } from '../../components/labourCost'
 import { round2 } from '../../components/rounding'
 import { estimatedCostText, useSorTasks } from '../../components/useSorTasks'
 import { calculateContourBund } from './contourBundCalc'
@@ -71,6 +77,7 @@ export default function ContourBundBasicDetail({
 }: Props) {
   const [lists, setLists] = useState<Lists | null>(null)
   const [error, setError] = useState('')
+  const sanction = useContext(SanctionContext)
   const sorTasks = useSorTasks(inputs.sorId)
 
   useEffect(() => {
@@ -155,6 +162,7 @@ export default function ContourBundBasicDetail({
   const rows: [string, string][] = [
     ['Name of Project', inputs.projectName],
     ['Name of Work', inputs.workName],
+    ...sanctionRows(sanction),
     ['Name of the Farmer', land?.landOwner ?? ''],
     ['Survey Number', land?.khasraNo ?? ''],
     ['Name of Village', village?.name ?? ''],
@@ -162,6 +170,8 @@ export default function ContourBundBasicDetail({
     ['Name of Block', panchayat?.blockName ?? ''],
     ['Funding Agency', funder?.name ?? ''],
     ['Estimated Cost of the Work (₹)', estimatedCostText(grandTotal)],
+    ...fundingRows(sanction),
+    ...labourRows(inputs, grandTotal),
     [
       'Total Length of Earthen Contour bund in (meter)',
       numberText(inputs.totalLength),
@@ -184,6 +194,7 @@ export default function ContourBundBasicDetail({
       numberText(inputs.dsSlope),
     ],
     ['Total Area of the plot in ha', numberText(inputs.areaHa)],
+    ['Average slope of field (%)', numberText(inputs.averageSlopePct)],
     ['Number of Stone outlet', numberText(inputs.outletNumber, 0)],
     ['Length of Outlet in meter', numberText(inputs.outletLength)],
     ['Top Width of Outlet in meter', numberText(inputs.outletTopWidth)],

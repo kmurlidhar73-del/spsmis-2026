@@ -1,12 +1,32 @@
-import { useEffect, useState } from 'react'
-import type { CSSProperties } from 'react'
+import ApprovalPanel from './ApprovalPanel'
+import {
+  SanctionContext,
+  emptySanction,
+  fundingRows,
+  sanctionLine,
+  type SanctionInfo,
+} from '../components/SanctionContext'
+import { useEffect, useRef, useState } from 'react'
+import type { ComponentType, CSSProperties } from 'react'
 import EarthenFarmBundingInputSheet from '../activities/earthen-farm-bunding/EarthenFarmBundingInputSheet'
 import EarthenFarmBundingQuantitySheet from '../activities/earthen-farm-bunding/EarthenFarmBundingQuantitySheet'
 import EarthenFarmBundingAbstract from '../activities/earthen-farm-bunding/EarthenFarmBundingAbstract'
 import EarthenFarmBundingBasicDetail from '../activities/earthen-farm-bunding/EarthenFarmBundingBasicDetail'
 import EarthenFarmBundingDrawing from '../activities/earthen-farm-bunding/EarthenFarmBundingDrawing'
+import {
+  StandardFilterBar,
+  emptyStandardFilters,
+  matchesStandardFilters,
+  type StandardFilters,
+} from '../../common/FindStructure'
+import {
+  downloadSanctionLetters,
+  type LetterType,
+} from '../../common/SanctionLetters'
 import EarthenFarmBundingPrintView from '../activities/earthen-farm-bunding/EarthenFarmBundingPrintView'
 import { computeFarmBundingTotal } from '../activities/earthen-farm-bunding/farmBundingTotal'
+import { emptyContourBundInputs } from '../activities/contour-bund/contourBundInputs'
+import type { ContourBundInputs } from '../activities/contour-bund/contourBundInputs'
 import { emptyFarmBundingInputs } from '../activities/earthen-farm-bunding/farmBundingInputs'
 import type { FarmBundingInputs } from '../activities/earthen-farm-bunding/farmBundingInputs'
 import ContourBundInputSheet from '../activities/contour-bund/ContourBundInputSheet'
@@ -89,6 +109,29 @@ import { computeDiversionDrainTotal } from '../activities/diversion-drain/divers
 import { emptyDiversionDrainInputs } from '../activities/diversion-drain/diversionDrainInputs'
 import type { DiversionDrainInputs } from '../activities/diversion-drain/diversionDrainInputs'
 import StoneFarmBundingInputSheet from '../activities/stone-farm-bunding/StoneFarmBundingInputSheet'
+import PlantationInputSheet from '../activities/plantation/PlantationInputSheet'
+import GrassDevelopmentInputSheet from '../activities/grass-development/GrassDevelopmentInputSheet'
+import { emptyGrassDevelopmentInputs } from '../activities/grass-development/grassDevelopmentInputs'
+import type { GrassDevelopmentInputs } from '../activities/grass-development/grassDevelopmentInputs'
+import VegetablesInputSheet from '../activities/vegetables/VegetablesInputSheet'
+import { emptyVegetablesInputs } from '../activities/vegetables/vegetablesInputs'
+import type { VegetablesInputs } from '../activities/vegetables/vegetablesInputs'
+import UndergroundDykeInputSheet from '../activities/underground-dyke/UndergroundDykeInputSheet'
+import { emptyUndergroundDykeInputs } from '../activities/underground-dyke/undergroundDykeInputs'
+import type { UndergroundDykeInputs } from '../activities/underground-dyke/undergroundDykeInputs'
+import CentralExitInputSheet from '../activities/central-exit/CentralExitInputSheet'
+import { emptyCentralExitInputs } from '../activities/central-exit/centralExitInputs'
+import type { CentralExitInputs } from '../activities/central-exit/centralExitInputs'
+import GroundWaterManagementInputSheet from '../activities/ground-water-management/GroundWaterManagementInputSheet'
+import { emptyGroundWaterManagementInputs } from '../activities/ground-water-management/groundWaterManagementInputs'
+import type { GroundWaterManagementInputs } from '../activities/ground-water-management/groundWaterManagementInputs'
+import RenovationInputSheet from '../activities/renovation/RenovationInputSheet'
+import OtherStructureInputSheet from '../activities/other-structure/OtherStructureInputSheet'
+import IrrigationManagementInputSheet from '../activities/irrigation-management/IrrigationManagementInputSheet'
+import { emptyIrrigationManagementInputs } from '../activities/irrigation-management/irrigationManagementInputs'
+import type { IrrigationManagementInputs } from '../activities/irrigation-management/irrigationManagementInputs'
+import { emptyPlantationInputs } from '../activities/plantation/plantationInputs'
+import type { PlantationInputs } from '../activities/plantation/plantationInputs'
 import StoneFarmBundingQuantitySheet from '../activities/stone-farm-bunding/StoneFarmBundingQuantitySheet'
 import StoneFarmBundingAbstractSheet from '../activities/stone-farm-bunding/StoneFarmBundingAbstractSheet'
 import StoneFarmBundingBasicDetail from '../activities/stone-farm-bunding/StoneFarmBundingBasicDetail'
@@ -110,7 +153,9 @@ import type { ParticipantRow } from '../components/participants'
 //
 // Flow:
 //   1. Choose a category button (for example Land Development).
-//   2. Choose a structure (for example Earthen Farm Bunding).
+//   2. Choose a structure (for example Earthen Farm Bunding). The saved
+//      estimates of THAT structure are listed (nothing is listed at
+//      category level); Open edits one, Add New starts a new one.
 //   3. The estimate opens with its tabs. Staff fill in the Input Sheet
 //      only; Basic Detail, Quantity Sheet, Abstract and Drawing are
 //      generated from it.
@@ -134,6 +179,7 @@ type Structure = {
 // All Input Sheet values of every estimate type held together. Each type
 // uses only its own fields (the others stay empty and are not saved).
 type AllInputs = FarmBundingInputs &
+  ContourBundInputs &
   GabionInputs &
   FarmPondInputs &
   EarthenDamInputs &
@@ -142,13 +188,22 @@ type AllInputs = FarmBundingInputs &
   BoulderCheckInputs &
   ContourTrenchInputs &
   DiversionDrainInputs &
-  StoneFarmBundingInputs & {
+  StoneFarmBundingInputs &
+  PlantationInputs &
+  GrassDevelopmentInputs &
+  VegetablesInputs &
+  UndergroundDykeInputs &
+  CentralExitInputs &
+  GroundWaterManagementInputs &
+  IrrigationManagementInputs &
+  {
     // Participant List rows (every structure).
     participants: ParticipantRow[]
   }
 
 const emptyInputs: AllInputs = {
   ...emptyFarmBundingInputs,
+  ...emptyContourBundInputs,
   ...emptyDiversionDrainInputs,
   ...emptyStoneFarmBundingInputs,
   ...emptyContourTrenchInputs,
@@ -158,6 +213,13 @@ const emptyInputs: AllInputs = {
   ...emptyEarthenDamInputs,
   ...emptyStopDamInputs,
   ...emptyNaalaTrainingInputs,
+  ...emptyPlantationInputs,
+  ...emptyGrassDevelopmentInputs,
+  ...emptyVegetablesInputs,
+  ...emptyUndergroundDykeInputs,
+  ...emptyCentralExitInputs,
+  ...emptyGroundWaterManagementInputs,
+  ...emptyIrrigationManagementInputs,
   participants: [],
 }
 
@@ -174,6 +236,53 @@ const NAALA_TRAINING_CODE = '209'
 const DIVERSION_DRAIN_CODE = '210'
 const STONE_FARM_BUNDING_CODE = '211'
 
+// Simple structures: no calculation sheets. The person types the Estimated
+// Amount; it is saved as the Grand Total. Add the next simple structure's
+// code here (and its own folder under activities/).
+const PLANTATION_CODE = '206'
+const GRASS_DEVELOPMENT_CODE = '207'
+const VEGETABLES_CODE = '208'
+const UNDERGROUND_DYKE_CODE = '102'
+const CENTRAL_EXIT_CODE = '104'
+const GROUND_WATER_CODE = '401'
+const IRRIGATION_MGMT_CODE = '402'
+const RENOVATION_CODE = '701'
+const OTHER_STRUCTURE_CODE = '301'
+const SIMPLE_CODES = new Set([
+  PLANTATION_CODE,
+  GRASS_DEVELOPMENT_CODE,
+  VEGETABLES_CODE,
+  UNDERGROUND_DYKE_CODE,
+  CENTRAL_EXIT_CODE,
+  GROUND_WATER_CODE,
+  IRRIGATION_MGMT_CODE,
+  RENOVATION_CODE,
+  OTHER_STRUCTURE_CODE,
+])
+
+type SimpleSheetProps = {
+  locationId: string
+  locationName: string
+  locationSpsCode: string
+  inputs: AllInputs
+  onChange: (next: Partial<AllInputs>) => void
+  participants: ParticipantRow[]
+  onParticipantsChange: (rows: ParticipantRow[]) => void
+}
+
+// The Input Sheet of every simple structure, by structure code.
+const SIMPLE_SHEETS = {
+  [PLANTATION_CODE]: PlantationInputSheet,
+  [GRASS_DEVELOPMENT_CODE]: GrassDevelopmentInputSheet,
+  [VEGETABLES_CODE]: VegetablesInputSheet,
+  [UNDERGROUND_DYKE_CODE]: UndergroundDykeInputSheet,
+  [CENTRAL_EXIT_CODE]: CentralExitInputSheet,
+  [GROUND_WATER_CODE]: GroundWaterManagementInputSheet,
+  [IRRIGATION_MGMT_CODE]: IrrigationManagementInputSheet,
+  [RENOVATION_CODE]: RenovationInputSheet,
+  [OTHER_STRUCTURE_CODE]: OtherStructureInputSheet,
+} as unknown as Record<string, ComponentType<SimpleSheetProps>>
+
 // A saved estimate as the server returns it: the Input Sheet values plus
 // the saved code, status and the names of the chosen village, Khasra, SOR.
 type SavedEstimate = AllInputs & {
@@ -184,6 +293,8 @@ type SavedEstimate = AllInputs & {
   structureName: string
   villageName: string
   panchayatName: string
+  sanctionNumber: string | null
+  superseded?: boolean
   khasraNo: string | null
   landOwner: string | null
   sorCode: string
@@ -213,6 +324,15 @@ type Props = {
   locationId: string
   locationName: string
   locationSpsCode: string
+  // "Pending for me" opens this estimate straight away.
+  openEstimateId?: string
+  // Open that estimate and start its PDF (print window) as soon as it is
+  // ready. Used by the Reports screen.
+  autoPrint?: boolean
+  // View only: the estimate opens read only (used by Structure Entry >
+  // View Estimate). Save, Add New and the approval buttons are hidden; the
+  // Download menu and the sheets still work. Closing returns to the caller.
+  viewOnly?: boolean
   onClose: () => void
 }
 
@@ -229,6 +349,15 @@ const estimateReady = new Set([
   NAALA_TRAINING_CODE,
   DIVERSION_DRAIN_CODE,
   STONE_FARM_BUNDING_CODE,
+  PLANTATION_CODE,
+  GRASS_DEVELOPMENT_CODE,
+  VEGETABLES_CODE,
+  UNDERGROUND_DYKE_CODE,
+  CENTRAL_EXIT_CODE,
+  GROUND_WATER_CODE,
+  IRRIGATION_MGMT_CODE,
+  RENOVATION_CODE,
+  OTHER_STRUCTURE_CODE,
 ])
 
 const estimateTabs = [
@@ -246,6 +375,9 @@ const statusLabels: Record<string, string> = {
   submitted: 'Submitted',
   technically_sanctioned: 'Technically sanctioned',
   administratively_sanctioned: 'Administratively sanctioned',
+  pending_competent_authority: 'Sent to Competent Authority',
+  approved_by_competent_authority: 'Approved by Competent Authority',
+  cancelled: 'Cancelled',
 }
 
 const categoryOrder = [
@@ -308,6 +440,11 @@ function pickInputs(row: SavedEstimate): AllInputs {
     next[key] = row[key] ?? ''
   }
 
+  // Simple structures keep the Estimated Amount as the Grand Total.
+  if (SIMPLE_CODES.has(row.structureCode)) {
+    next.estimatedAmount = row.grandTotal ?? ''
+  }
+
   next.readings = Array.isArray(row.readings)
     ? row.readings.map((item) => ({ ...emptyReadingRow, ...item }))
     : []
@@ -327,6 +464,9 @@ export default function EstimatesWorkspace({
   locationId,
   locationName,
   locationSpsCode,
+  openEstimateId,
+  autoPrint = false,
+  viewOnly = false,
   onClose,
 }: Props) {
   const [categories, setCategories] = useState<Category[]>([])
@@ -336,6 +476,8 @@ export default function EstimatesWorkspace({
 
   const [categoryId, setCategoryId] = useState('')
   const [openStructure, setOpenStructure] = useState<Structure | null>(null)
+  // The structure whose saved estimates are listed on the selection page.
+  const [listStructure, setListStructure] = useState<Structure | null>(null)
   const [activeTab, setActiveTab] =
     useState<(typeof estimateTabs)[number]>('Input Sheet')
   const [inputs, setInputs] = useState<AllInputs>(emptyInputs)
@@ -349,8 +491,8 @@ export default function EstimatesWorkspace({
   const [estimates, setEstimates] = useState<SavedEstimate[]>([])
   const [listError, setListError] = useState('')
   const [reload, setReload] = useState(0)
-  const [panchayatSearch, setPanchayatSearch] = useState('')
-  const [villageSearch, setVillageSearch] = useState('')
+  const [filters, setFilters] =
+    useState<StandardFilters>(emptyStandardFilters)
   const [savedMeta, setSavedMeta] = useState<SavedMeta | null>(null)
   const [downloadOpen, setDownloadOpen] = useState(false)
   const [exporting, setExporting] = useState(false)
@@ -363,6 +505,55 @@ export default function EstimatesWorkspace({
     ok: boolean
     text: string
   } | null>(null)
+
+  // Sanction number and dates of the open estimate (read only).
+  const [sanction, setSanction] = useState<SanctionInfo>(emptySanction)
+
+  useEffect(() => {
+    if (!savedMeta) {
+      setSanction(emptySanction)
+      return
+    }
+
+    let cancelled = false
+
+    fetch(`/api/watershed/estimates/${encodeURIComponent(savedMeta.id)}`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((row) => {
+        if (cancelled || !row) return
+
+        setSanction({
+          estimateCode: row.spsCode ?? '',
+          sanctionNumber: row.sanctionNumber ?? '',
+          technicalSanctionAt: row.technicalSanctionAt ?? null,
+          administrativeSanctionAt: row.administrativeSanctionAt ?? null,
+          competentApprovalAt: row.competentApprovalAt ?? null,
+          status: row.status ?? '',
+          grandTotal: row.grandTotal ?? null,
+          coProjectName: row.coProjectName ?? '',
+          coFunderName: row.coFunderName ?? '',
+          coFundAmount: row.coFundAmount ?? null,
+          communityContribution: row.communityContribution || null,
+        })
+      })
+      .catch(() => setSanction(emptySanction))
+
+    return () => {
+      cancelled = true
+    }
+  }, [savedMeta?.id, savedMeta?.status, savedSnapshot])
+
+  // Who is signed in: only the Program Officer prepares estimates.
+  const [roleCode, setRoleCode] = useState('')
+  const autoOpened = useRef(false)
+  const autoPrinted = useRef(false)
+
+  useEffect(() => {
+    fetch('/api/auth/me')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((me) => setRoleCode(me?.roleCode ?? ''))
+      .catch(() => setRoleCode(''))
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -455,31 +646,113 @@ export default function EstimatesWorkspace({
     return () => controller.abort()
   }, [locationId])
 
+  // View only: when the person closes the estimate, return to the caller.
+  const viewOpened = useRef(false)
+
+  useEffect(() => {
+    if (!viewOnly) return
+
+    if (openStructure) {
+      viewOpened.current = true
+    } else if (viewOpened.current) {
+      viewOpened.current = false
+      onClose()
+    }
+    // onClose only changes screens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewOnly, openStructure])
+
+  // Open the estimate chosen in "Pending for me".
+  useEffect(() => {
+    if (!openEstimateId || autoOpened.current) return
+    if (structures.length === 0 || estimates.length === 0) return
+
+    const row = estimates.find((item) => item.id === openEstimateId)
+
+    if (!row) return
+
+    autoOpened.current = true
+    openSavedEstimate(row)
+    // openSavedEstimate only reads the values above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openEstimateId, structures, estimates])
+
+  // Reports -> Estimate (PDF): once the estimate and its sanction details
+  // are on the screen, open the print window ("Save as PDF" there).
+  useEffect(() => {
+    if (!autoPrint || autoPrinted.current) return
+    if (!openStructure || !savedMeta || sanction.estimateCode === '') return
+
+    autoPrinted.current = true
+
+    if (SIMPLE_CODES.has(openStructure.code)) {
+      setSaveMessage({
+        ok: false,
+        text: 'This structure has no estimate pages to print.',
+      })
+      return
+    }
+
+    // After the print window closes, go back to Reports.
+    window.addEventListener('afterprint', () => onClose(), { once: true })
+    window.setTimeout(() => window.print(), 700)
+    // onClose only changes screens; it is read once, when printing starts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoPrint, openStructure, savedMeta, sanction.estimateCode])
+
   const structuresInCategory = structures
     .filter((item) => item.categoryId === categoryId)
     .sort((a, b) => a.code.localeCompare(b.code))
 
-  const codesInCategory = new Set(structuresInCategory.map((item) => item.code))
-  const listedEstimates = estimates.filter((row) =>
-    codesInCategory.has(row.structureCode)
+  // The list belongs to ONE structure: nothing is listed until a structure is
+  // chosen, and then only that structure's saved estimates are shown.
+  // The search boxes narrow that list by part of a Panchayat or Village name.
+  const baseEstimates = listStructure
+    ? estimates.filter((row) => row.structureCode === listStructure.code)
+    : []
+  const shownEstimates = baseEstimates.filter((row) =>
+    matchesStandardFilters(row, filters)
   )
+  const panchayatOptions = [
+    ...new Set(baseEstimates.map((row) => row.panchayatName)),
+  ].sort((a, b) => a.localeCompare(b))
+  const villageOptions = [
+    ...new Set(baseEstimates.map((row) => row.villageName)),
+  ].sort((a, b) => a.localeCompare(b))
 
-  // Search boxes under the list: part of a name is enough. While searching,
-  // ALL saved estimates of this Location are searched (every category and
-  // structure type), not only the selected category.
-  const panchayatWord = panchayatSearch.trim().toLowerCase()
-  const villageWord = villageSearch.trim().toLowerCase()
-  const searching = panchayatWord !== '' || villageWord !== ''
-  const baseEstimates = searching ? estimates : listedEstimates
-  const shownEstimates = baseEstimates.filter(
-    (row) =>
-      row.panchayatName.toLowerCase().includes(panchayatWord) &&
-      row.villageName.toLowerCase().includes(villageWord)
-  )
+  function chooseCategory(id: string) {
+    setCategoryId(id)
+    setListStructure(null)
+    setFilters(emptyStandardFilters)
+  }
 
-  function startNewEstimate(structure: Structure) {
-    setInputs(emptyInputs)
-    setSavedSnapshot(JSON.stringify(emptyInputs))
+  function chooseStructure(structure: Structure) {
+    setListStructure(structure)
+    setFilters(emptyStandardFilters)
+  }
+
+  // A new estimate starts with the Wage rate last used at this Location
+  // (the person can change it).
+  async function startNewEstimate(structure: Structure) {
+    let wageRate = ''
+
+    try {
+      const response = await fetch(
+        `/api/watershed/estimates/last-wage-rate?locationId=${encodeURIComponent(locationId)}`
+      )
+
+      if (response.ok) {
+        const data = await response.json()
+        wageRate = typeof data?.wageRate === 'string' ? data.wageRate : ''
+      }
+    } catch {
+      wageRate = ''
+    }
+
+    const fresh = { ...emptyInputs, wageRate }
+
+    setInputs(fresh)
+    setSavedSnapshot(JSON.stringify(fresh))
     setSavedMeta(null)
     setSaveMessage(null)
     setActiveTab('Input Sheet')
@@ -519,7 +792,11 @@ export default function EstimatesWorkspace({
     try {
       // Cost at the SOR rates of this moment (null if not complete yet).
       const grandTotal =
-        openStructure.code === NAALA_TRAINING_CODE
+        SIMPLE_CODES.has(openStructure.code)
+          ? inputs.estimatedAmount.trim() === ''
+            ? null
+            : Number(inputs.estimatedAmount)
+          : openStructure.code === NAALA_TRAINING_CODE
           ? await computeNaalaTrainingTotal(inputs)
           : openStructure.code === STOP_DAM_CODE
           ? await computeStopDamTotal(inputs)
@@ -586,6 +863,47 @@ export default function EstimatesWorkspace({
     }
   }
 
+  // Program Officer: make "Revised N" of the open, fully approved estimate.
+  // The revision starts as a copy of it (saved as a new Draft) and opens.
+  async function reviseEstimate() {
+    if (!savedMeta || !openStructure) return
+
+    const response = await fetch(
+      `/api/watershed/estimates/${encodeURIComponent(savedMeta.id)}`
+    )
+    const row = await readResponse<SavedEstimate>(response)
+
+    const created = await readResponse<SavedEstimate>(
+      await fetch('/api/watershed/estimates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          structureCode: openStructure.code,
+          locationId,
+          ...pickInputs(row),
+          grandTotal: row.grandTotal,
+          revisionOf: savedMeta.id,
+        }),
+      })
+    )
+
+    const opened = pickInputs(created)
+
+    setInputs(opened)
+    setSavedSnapshot(JSON.stringify(opened))
+    setSavedMeta({
+      id: created.id,
+      spsCode: created.spsCode,
+      status: created.status,
+    })
+    setSaveMessage({
+      ok: true,
+      text: `${created.spsCode} created as a Draft. Make the changes, Save, then Submit for approval.`,
+    })
+    setActiveTab('Input Sheet')
+    setReload((value) => value + 1)
+  }
+
   // Close the Download menu when the person clicks anywhere else.
   useEffect(() => {
     if (!downloadOpen) return
@@ -611,11 +929,20 @@ export default function EstimatesWorkspace({
         locationId,
         inputs,
         savedMeta?.spsCode ?? '',
-        showParticipantLength
+        showParticipantLength,
+        {
+          technical: sanctionLine(sanction, 'technical'),
+          administrative: sanctionLine(sanction, 'administrative'),
+          funding: fundingRows(sanction),
+        }
       )
       let bytes: Uint8Array
 
-      if (openStructure?.code === NAALA_TRAINING_CODE) {
+      if (SIMPLE_CODES.has(openStructure?.code ?? '')) {
+        const simple = await import('../export/simpleExcel')
+
+        bytes = await simple.buildSimpleExcel(inputs, data)
+      } else if (openStructure?.code === NAALA_TRAINING_CODE) {
         const naalaTraining = await import('../export/naalaTrainingExcel')
 
         bytes = await naalaTraining.buildNaalaTrainingExcel(inputs, data)
@@ -679,20 +1006,71 @@ export default function EstimatesWorkspace({
     }
   }
 
-  const canSave = !savedMeta || savedMeta.status === 'draft'
+  async function downloadLetter(type: LetterType) {
+    setDownloadOpen(false)
+
+    if (!savedMeta) return
+
+    setSaveMessage(null)
+    setExporting(true)
+
+    const result = await downloadSanctionLetters(type, [savedMeta.id])
+
+    setExporting(false)
+    setSaveMessage({ ok: result.ok, text: result.message })
+  }
+
+  const isOfficer = roleCode === 'PROGRAM_OFFICER'
+  const canSave =
+    !viewOnly &&
+    isOfficer &&
+    (!savedMeta ||
+      savedMeta.status === 'draft' ||
+      savedMeta.status === 'submitted')
   const hasUnsavedChanges = JSON.stringify(inputs) !== savedSnapshot
+
+  // "Add New" in the header of an open estimate: a new blank estimate of the
+  // same structure.
+  function addNewOfSameStructure() {
+    if (!openStructure) return
+
+    if (
+      hasUnsavedChanges &&
+      !window.confirm(
+        'This estimate has unsaved changes. Start a new estimate without saving them?'
+      )
+    ) {
+      return
+    }
+
+    void startNewEstimate(openStructure)
+  }
 
   const saveBar = (
     <div style={saveBarStyle}>
-      <button
-        type="button"
-        style={canSave && !saving ? primaryButtonStyle : primaryDisabledStyle}
-        disabled={!canSave || saving}
-        onClick={() => void saveDraft()}
-      >
-        {saving ? 'Saving…' : savedMeta ? 'Save changes' : 'Save Draft'}
-      </button>
+      {!viewOnly && (
+        <button
+          type="button"
+          style={canSave && !saving ? primaryButtonStyle : primaryDisabledStyle}
+          disabled={!canSave || saving}
+          onClick={() => void saveDraft()}
+        >
+          {saving ? 'Saving…' : savedMeta ? 'Save changes' : 'Save Draft'}
+        </button>
+      )}
 
+      {!viewOnly && (
+        <button
+          type="button"
+          style={tabStyle}
+          disabled={saving}
+          onClick={addNewOfSameStructure}
+        >
+          + Add New
+        </button>
+      )}
+
+      {(savedMeta || !SIMPLE_CODES.has(openStructure?.code ?? '')) && (
       <div style={downloadWrapStyle}>
         <button
           type="button"
@@ -708,16 +1086,18 @@ export default function EstimatesWorkspace({
 
         {downloadOpen && (
           <div style={downloadMenuStyle}>
-            <button
-              type="button"
-              style={downloadItemStyle}
-              onClick={() => {
-                setDownloadOpen(false)
-                window.print()
-              }}
-            >
-              PDF (Print)
-            </button>
+            {!SIMPLE_CODES.has(openStructure?.code ?? '') && (
+              <button
+                type="button"
+                style={downloadItemStyle}
+                onClick={() => {
+                  setDownloadOpen(false)
+                  window.print()
+                }}
+              >
+                PDF (Print)
+              </button>
+            )}
             <button
               type="button"
               style={downloadItemStyle}
@@ -725,9 +1105,28 @@ export default function EstimatesWorkspace({
             >
               Excel (.xlsx)
             </button>
+            {savedMeta && sanction.technicalSanctionAt && (
+              <button
+                type="button"
+                style={downloadItemStyle}
+                onClick={() => void downloadLetter('ts')}
+              >
+                Technical Sanction (PDF)
+              </button>
+            )}
+            {savedMeta && sanction.administrativeSanctionAt && (
+              <button
+                type="button"
+                style={downloadItemStyle}
+                onClick={() => void downloadLetter('as')}
+              >
+                Administrative Sanction (PDF)
+              </button>
+            )}
           </div>
         )}
       </div>
+      )}
 
       <span style={badgeStyle}>
         {savedMeta
@@ -737,7 +1136,18 @@ export default function EstimatesWorkspace({
 
       {!canSave && (
         <span style={mutedStyle}>
-          Only a draft can be changed.
+          {viewOnly
+            ? 'View only. Use Download for a copy.'
+            : !isOfficer
+            ? 'Only the Program Officer can change an estimate.'
+            : 'This estimate is approved or cancelled, so it cannot be changed.'}
+        </span>
+      )}
+
+      {canSave && savedMeta?.status === 'submitted' && (
+        <span style={mutedStyle}>
+          If you change a submitted estimate it goes back to Draft and must
+          be sent again.
         </span>
       )}
 
@@ -752,6 +1162,37 @@ export default function EstimatesWorkspace({
         >
           {saveMessage.text}
         </span>
+      )}
+
+      {savedMeta && !viewOnly && (
+        <ApprovalPanel
+          key={savedMeta.id}
+          estimateId={savedMeta.id}
+          status={savedMeta.status}
+          onRevise={reviseEstimate}
+          onChanged={(newStatus) => {
+            setReload((count) => count + 1)
+
+            if (newStatus === null) {
+              closeEstimate()
+            } else {
+              setSavedMeta({ ...savedMeta, status: newStatus })
+
+              // Project / Funder may have changed with the AS: reload.
+              fetch(`/api/watershed/estimates/${savedMeta.id}`)
+                .then((response) => (response.ok ? response.json() : null))
+                .then((row) => {
+                  if (!row) return
+
+                  const refreshed = pickInputs(row as SavedEstimate)
+
+                  setInputs(refreshed)
+                  setSavedSnapshot(JSON.stringify(refreshed))
+                })
+                .catch(() => null)
+            }
+          }}
+        />
       )}
     </div>
   )
@@ -769,6 +1210,8 @@ export default function EstimatesWorkspace({
     const isStone = openStructure.code === STONE_FARM_BUNDING_CODE
     const isContour = openStructure.code === CONTOUR_BUND_CODE
     const isFarmBunding = openStructure.code === FARM_BUNDING_CODE
+    const isSimple = SIMPLE_CODES.has(openStructure.code)
+    const SimpleInputSheet = SIMPLE_SHEETS[openStructure.code]
 
     // Values for the four-line heading shown on every sheet.
     const headingVillage = villages.find(
@@ -792,6 +1235,7 @@ export default function EstimatesWorkspace({
 
     return (
       <ParticipantLengthContext.Provider value={showParticipantLength}>
+      <SanctionContext.Provider value={sanction}>
       <section aria-label="Estimate" style={containerStyle}>
         <div style={barStyle}>
           <button
@@ -811,6 +1255,10 @@ export default function EstimatesWorkspace({
 
         <nav aria-label="Estimate sheets" style={tabRowStyle}>
           {estimateTabs
+            .filter(
+              (tab) =>
+                !isSimple || tab === 'Input Sheet' || tab === 'Participant List'
+            )
             .filter((tab) => tab !== 'Design' || isStopDam)
             .filter((tab) => tab !== 'Drawing' || !isNaala)
             .map((tab) => (
@@ -828,7 +1276,19 @@ export default function EstimatesWorkspace({
 
         {/* Kept mounted (only hidden) so nothing typed is lost on tab change. */}
         <div hidden={activeTab !== 'Input Sheet'}>
-          {isNaala ? (
+          {isSimple ? (
+            <SimpleInputSheet
+              locationId={locationId}
+              locationName={locationName}
+              locationSpsCode={locationSpsCode}
+              inputs={inputs}
+              onChange={changeInputs}
+              participants={inputs.participants}
+              onParticipantsChange={(rows) =>
+                changeInputs({ participants: rows })
+              }
+            />
+          ) : isNaala ? (
             <NaalaTrainingInputSheet
               locationId={locationId}
               locationName={locationName}
@@ -970,7 +1430,7 @@ export default function EstimatesWorkspace({
 
           {/* Structures on their own tables show Participants as a sub-tab
               inside their own Input Sheet. */}
-          {!isStone && !isDrain && !isContour && !isFarmBunding && !isContourTrench && !isBoulder && !isGabion && !isFarmPond && !isEarthenDam && !isStopDam && !isNaala && (
+          {!isSimple && !isStone && !isDrain && !isContour && !isFarmBunding && !isContourTrench && !isBoulder && !isGabion && !isFarmPond && !isEarthenDam && !isStopDam && !isNaala && (
             <ParticipantsEditor
               locationId={locationId}
               rows={inputs.participants}
@@ -1279,7 +1739,7 @@ export default function EstimatesWorkspace({
         )}
 
         {/* Print / PDF of the whole estimate (invisible on screen). */}
-        {isNaala ? (
+        {isSimple ? null : isNaala ? (
           <NaalaTrainingPrintView
             inputs={inputs}
             locationId={locationId}
@@ -1358,6 +1818,7 @@ export default function EstimatesWorkspace({
           />
         )}
       </section>
+      </SanctionContext.Provider>
       </ParticipantLengthContext.Provider>
     )
   }
@@ -1366,10 +1827,28 @@ export default function EstimatesWorkspace({
   return (
     <section aria-label="Estimation" style={containerStyle}>
       <div style={barStyle}>
+        {listStructure && (
+          <button
+            type="button"
+            style={secondaryButtonStyle}
+            onClick={() => setListStructure(null)}
+          >
+            ← BACK
+          </button>
+        )}
         <strong>Estimation</strong>
         <span style={mutedStyle}>
           {locationName} ({locationSpsCode})
         </span>
+        {listStructure && (
+          <button
+            type="button"
+            style={primaryButtonStyle}
+            onClick={() => void startNewEstimate(listStructure)}
+          >
+            + Add New
+          </button>
+        )}
         <button type="button" style={returnButtonStyle} onClick={onClose}>
           RETURN
         </button>
@@ -1395,14 +1874,14 @@ export default function EstimatesWorkspace({
                 style={
                   categoryId === category.id ? tabActiveStyle : tabStyle
                 }
-                onClick={() => setCategoryId(category.id)}
+                onClick={() => chooseCategory(category.id)}
               >
                 {category.name}
               </button>
             ))}
           </div>
 
-          <p style={labelStyle}>2. Select structure to prepare an estimate</p>
+          <p style={labelStyle}>2. Select structure</p>
           {structuresInCategory.length === 0 && (
             <p style={mutedStyle}>
               No structures in this category. Add them in Structure Master
@@ -1413,19 +1892,27 @@ export default function EstimatesWorkspace({
           <div style={rowStyle}>
             {structuresInCategory.map((item) => {
               const ready = estimateReady.has(item.code)
+              const chosen = listStructure?.id === item.id
 
               return (
                 <button
                   key={item.id}
                   type="button"
                   disabled={!ready}
+                  aria-pressed={chosen}
                   title={
                     ready
-                      ? 'Prepare an estimate'
+                      ? 'Show the saved estimates of this structure'
                       : 'The estimate for this structure is not available yet'
                   }
-                  style={ready ? structureStyle : structureDisabledStyle}
-                  onClick={() => startNewEstimate(item)}
+                  style={
+                    !ready
+                      ? structureDisabledStyle
+                      : chosen
+                        ? structureChosenStyle
+                        : structureStyle
+                  }
+                  onClick={() => chooseStructure(item)}
                 >
                   {item.name}
                   {!ready && <small> (not available yet)</small>}
@@ -1434,129 +1921,131 @@ export default function EstimatesWorkspace({
             })}
           </div>
 
-          <p style={labelStyle}>
-            {searching
-              ? '3. Search results (all categories and structures)'
-              : '3. Saved estimates in this category'}
-          </p>
-
-          {listError && (
-            <p role="alert" style={errorStyle}>
-              {listError}
+          {listStructure ? (
+            <>
+            <p style={labelStyle}>
+              3. Saved estimates of {listStructure.name}
             </p>
-          )}
 
-          <div style={tableWrapStyle}>
-            <table style={tableStyle}>
-              <thead>
-                <tr>
-                  <th style={thStyle}>EST. ID</th>
-                  <th style={thStyle}>STRUCTURE</th>
-                  <th style={thStyle}>NAME OF WORK</th>
-                  <th style={thStyle}>VILLAGE</th>
-                  <th style={thStyle}>PANCHAYAT</th>
-                  <th style={thStyle}>KHASRA / LANDOWNER</th>
-                  <th style={thStyle}>SOR</th>
-                  <th style={{ ...thStyle, textAlign: 'right' }}>COST (₹)</th>
-                  <th style={thStyle}>STATUS</th>
-                  <th style={thStyle}>LAST SAVED</th>
-                  <th style={thStyle}></th>
-                </tr>
-              </thead>
-              <tbody>
-                {shownEstimates.length === 0 && (
+            {listError && (
+              <p role="alert" style={errorStyle}>
+                {listError}
+              </p>
+            )}
+
+            <div style={tableWrapStyle}>
+              <table style={tableStyle}>
+                <thead>
                   <tr>
-                    <td style={emptyCellStyle} colSpan={11}>
-                      {searching
-                        ? 'No estimates match this search.'
-                        : 'No estimates saved yet in this category.'}
-                    </td>
+                    <th style={thStyle}>EST. ID</th>
+                    <th style={thStyle}>STRUCTURE</th>
+                    <th style={thStyle}>NAME OF WORK</th>
+                    <th style={thStyle}>VILLAGE</th>
+                    <th style={thStyle}>PANCHAYAT</th>
+                    <th style={thStyle}>KHASRA / LANDOWNER</th>
+                    <th style={thStyle}>SOR</th>
+                    <th style={{ ...thStyle, textAlign: 'right' }}>COST (₹)</th>
+                    <th style={thStyle}>STATUS</th>
+                    <th style={thStyle}>SANCTION NO.</th>
+                    <th style={thStyle}>LAST SAVED</th>
+                    <th style={thStyle}></th>
                   </tr>
-                )}
+                </thead>
+                <tbody>
+                  {shownEstimates.length === 0 && (
+                    <tr>
+                      <td style={emptyCellStyle} colSpan={12}>
+                        {baseEstimates.length > 0
+                          ? 'No estimates match this search.'
+                          : 'No estimates saved yet for this structure.'}
+                      </td>
+                    </tr>
+                  )}
 
-                {shownEstimates.map((row, index) => (
-                  <tr
-                    key={row.id}
-                    style={{
-                      background: index % 2 === 1 ? '#F1F4F2' : '#FFFFFF',
-                    }}
-                  >
-                    <td style={tdStyle}>{row.spsCode}</td>
-                    <td style={tdStyle}>{row.structureName}</td>
-                    <td
+                  {shownEstimates.map((row, index) => (
+                    <tr
+                      key={row.id}
                       style={{
-                        ...tdStyle,
-                        whiteSpace: 'normal',
-                        minWidth: '200px',
+                        background: index % 2 === 1 ? '#F1F4F2' : '#FFFFFF',
                       }}
                     >
-                      {row.workName}
-                    </td>
-                    <td style={tdStyle}>{row.villageName}</td>
-                    <td style={tdStyle}>{row.panchayatName}</td>
-                    <td style={tdStyle}>
-                      {row.khasraNo
-                        ? `${row.khasraNo} — ${row.landOwner ?? ''}`
-                        : '—'}
-                    </td>
-                    <td style={tdStyle}>{row.sorCode}</td>
-                    <td
-                      style={{
-                        ...tdStyle,
-                        textAlign: 'right',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {rupeeText(row.grandTotal)}
-                    </td>
-                    <td style={tdStyle}>
-                      {statusLabels[row.status] ?? row.status}
-                    </td>
-                    <td style={tdStyle}>
-                      {new Date(row.updatedAt).toLocaleString('en-IN')}
-                    </td>
-                    <td style={tdStyle}>
-                      <button
-                        type="button"
-                        style={openButtonStyle}
-                        onClick={() => openSavedEstimate(row)}
+                      <td style={tdStyle}>
+                        {row.spsCode}
+                        {row.superseded && (
+                          <div style={{ color: '#64756D', fontSize: '12px' }}>
+                            Replaced by a later revision
+                          </div>
+                        )}
+                      </td>
+                      <td style={tdStyle}>{row.structureName}</td>
+                      <td
+                        style={{
+                          ...tdStyle,
+                          whiteSpace: 'normal',
+                          minWidth: '200px',
+                        }}
                       >
-                        Open
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                        {row.workName}
+                      </td>
+                      <td style={tdStyle}>{row.villageName}</td>
+                      <td style={tdStyle}>{row.panchayatName}</td>
+                      <td style={tdStyle}>
+                        {row.khasraNo
+                          ? `${row.khasraNo} — ${row.landOwner ?? ''}`
+                          : '—'}
+                      </td>
+                      <td style={tdStyle}>{row.sorCode}</td>
+                      <td
+                        style={{
+                          ...tdStyle,
+                          textAlign: 'right',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {rupeeText(row.grandTotal)}
+                      </td>
+                      <td style={tdStyle}>
+                        {statusLabels[row.status] ?? row.status}
+                      </td>
+                      <td style={tdStyle}>{row.sanctionNumber ?? ''}</td>
+                      <td style={tdStyle}>
+                        {new Date(row.updatedAt).toLocaleString('en-IN')}
+                      </td>
+                      <td style={tdStyle}>
+                        <button
+                          type="button"
+                          style={openButtonStyle}
+                          onClick={() => openSavedEstimate(row)}
+                        >
+                          Open
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-          <div style={searchRowStyle}>
-            <label style={searchLabelStyle}>
-              Search Panchayat
-              <input
-                type="search"
-                value={panchayatSearch}
-                placeholder="Type Panchayat name"
-                onChange={(event) => setPanchayatSearch(event.target.value)}
-                style={searchInputStyle}
+            <div style={searchRowStyle}>
+              <StandardFilterBar
+                values={filters}
+                onChange={setFilters}
+                panchayatOptions={panchayatOptions}
+                villageOptions={villageOptions}
               />
-            </label>
 
-            <label style={searchLabelStyle}>
-              Search Village
-              <input
-                type="search"
-                value={villageSearch}
-                placeholder="Type Village name"
-                onChange={(event) => setVillageSearch(event.target.value)}
-                style={searchInputStyle}
-              />
-            </label>
-
-            <span style={mutedStyle}>
-              Showing {shownEstimates.length} of {baseEstimates.length}
-            </span>
-          </div>
+              <span style={mutedStyle}>
+                Showing {shownEstimates.length} of {baseEstimates.length}
+              </span>
+            </div>
+            </>
+          ) : (
+            structuresInCategory.length > 0 && (
+              <p style={mutedStyle}>
+                Select a structure to see its saved estimates.
+              </p>
+            )
+          )}
         </>
       )}
     </section>
@@ -1676,6 +2165,12 @@ const structureStyle: CSSProperties = {
   fontSize: '15px',
 }
 
+const structureChosenStyle: CSSProperties = {
+  ...structureStyle,
+  background: '#226C50',
+  color: '#FFFFFF',
+}
+
 const structureDisabledStyle: CSSProperties = {
   ...structureStyle,
   background: '#EEF1EF',
@@ -1769,23 +2264,6 @@ const searchRowStyle: CSSProperties = {
   alignItems: 'flex-end',
   gap: '12px 20px',
   marginTop: '12px',
-}
-
-const searchLabelStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '4px',
-  fontSize: '13px',
-  fontWeight: 600,
-}
-
-const searchInputStyle: CSSProperties = {
-  minWidth: '220px',
-  padding: '9px 12px',
-  border: '1px solid #B8C4BE',
-  borderRadius: '8px',
-  fontFamily: 'inherit',
-  fontSize: '14px',
 }
 
 const emptyCellStyle: CSSProperties = {

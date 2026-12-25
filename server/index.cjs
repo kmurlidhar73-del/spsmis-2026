@@ -15,45 +15,70 @@ const pool = new Pool({
 
 app.disable('x-powered-by')
 app.use(express.json({ limit: '20kb' }))
-app.use('/api/blocks', require('./blocks.cjs')(pool))
-app.use('/api/banks', require('./banks.cjs')(pool))
-app.use('/api/vendors', require('./vendors.cjs')(pool))
-app.use('/api/subdistricts', require('./subdistricts.cjs')(pool))
+
+// ---- Login: every /api route except /api/auth needs a signed-in user ----
+const auth = require('./common/auth/auth.cjs')(pool)
+auth.checkStartupSafety()
+app.use('/api/auth', auth.router)
+app.use('/api', auth.requireLogin)
+app.use('/api', require('./common/auth/access.cjs')(pool))
+app.use('/api/users', require('./common/users/users.cjs')(pool))
+app.use('/api/blocks', require('./common/masters/blocks.cjs')(pool))
+app.use('/api/banks', require('./common/masters/banks.cjs')(pool))
+app.use('/api/vendors', require('./common/masters/vendors.cjs')(pool))
+app.use('/api/subdistricts', require('./common/masters/subdistricts.cjs')(pool))
 app.use(
   '/api/locations/:locationId/panchayats',
-  require('./panchayats.cjs')(pool)
+  require('./common/masters/panchayats.cjs')(pool)
 )
-app.use('/api/locations', require('./locations.cjs')(pool))
+app.use('/api/programs', require('./common/programs/programs.cjs')(pool))
+app.use(
+  '/api/locations/:locationId/programs',
+  require('./common/locations/locationPrograms.cjs')(pool)
+)
+app.use('/api/locations', require('./common/locations/locations.cjs')(pool))
 app.use(
   '/api/locations/:locationId/villages',
-  require('./villages.cjs')(pool)
+  require('./common/masters/villages.cjs')(pool)
 )
-app.use('/api/funders', require('./funders.cjs')(pool))
-app.use('/api/staff', require('./staff.cjs')(pool))
+app.use('/api/funders', require('./common/masters/funders.cjs')(pool))
+app.use('/api/staff', require('./common/masters/staff.cjs')(pool))
 app.use(
   '/api/watershed/structure-categories',
-  require('./programs/watershed/structure-categories.cjs')(pool)
+  require('./programs/watershed/masters/structure-categories.cjs')(pool)
 )
 app.use(
   '/api/watershed/structures',
-  require('./programs/watershed/structures.cjs')(pool)
+  require('./programs/watershed/masters/structures.cjs')(pool)
 )
 app.use(
   '/api/watershed/land-records',
-  require('./programs/watershed/land-records.cjs')(pool)
+  require('./programs/watershed/masters/land-records.cjs')(pool)
 )
 app.use(
   '/api/watershed/sor-entries',
-  require('./programs/watershed/sor-entries.cjs')(pool)
+  require('./programs/watershed/masters/sor-entries.cjs')(pool)
 )
 app.use(
   '/api/watershed/sor-entries/:sorId/tasks',
-  require('./programs/watershed/sor-tasks.cjs')(pool)
+  require('./programs/watershed/masters/sor-tasks.cjs')(pool)
+)
+app.use(
+  '/api/watershed/projects',
+  require('./programs/watershed/projects/projects.cjs')(pool)
 )
 
 app.use(
   '/api/watershed/estimates',
+  require('./programs/watershed/estimates/approval.cjs')(pool)
+)
+app.use(
+  '/api/watershed/estimates',
   require('./programs/watershed/estimates/estimates.cjs')(pool)
+)
+app.use(
+  '/api/watershed/structure-entry',
+  require('./programs/watershed/structures/structure-entry.cjs')(pool)
 )
 function validateState(body) {
   const name =
@@ -328,7 +353,7 @@ app.use((error, _req, res, _next) => {
 })
 app.use(
   '/api/locations/:locationId/households',
-  require('./households.cjs')(pool)
+  require('./common/masters/households.cjs')(pool)
 )
 async function start() {
   try {

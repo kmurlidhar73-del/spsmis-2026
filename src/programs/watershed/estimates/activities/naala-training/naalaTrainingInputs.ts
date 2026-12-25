@@ -10,9 +10,13 @@ export type NaalaTrainingInputs = {
   villageId: string
   landRecordId: string
   funderId: string
+  projectId: string
   latitude: string
   longitude: string
   sorId: string
+  labourCost: string
+  communityContribution: string
+  wageRate: string
 
   // Hydraulic design data (information only, not used in the quantities)
   catchmentHa: string
@@ -49,9 +53,13 @@ export const emptyNaalaTrainingInputs: NaalaTrainingInputs = {
   villageId: '',
   landRecordId: '',
   funderId: '',
+  projectId: '',
   latitude: '',
   longitude: '',
   sorId: '',
+  labourCost: '',
+  communityContribution: '',
+  wageRate: '',
   catchmentHa: '',
   nalaSlopePct: '',
   googleLink: '',

@@ -97,6 +97,15 @@ export type ExportData = {
   panchayat: string
   block: string
   funder: string
+  // Basic Detail: sanction number and date (text).
+  technicalSanction: string
+  administrativeSanction: string
+  // Co-funding rows (empty before the AS): [label, text].
+  funding: [string, string][]
+  // Typed in Basic Information; Material cost and Person days are worked
+  // out from them in the Basic Detail sheet.
+  labourCost: string
+  wageRate: string
   sorCode: string
   sorAppliedDate: string
   tasks: SorTaskLite[]
@@ -178,6 +187,8 @@ type InputsForExport = {
   landRecordId: string
   funderId: string
   sorId: string
+  labourCost: string
+  wageRate: string
   participants: ParticipantRow[]
 }
 
@@ -185,7 +196,16 @@ export async function loadExportData(
   locationId: string,
   inputs: InputsForExport,
   estimateNumber: string,
-  showLength: boolean
+  showLength: boolean,
+  sanction: {
+    technical: string
+    administrative: string
+    funding: [string, string][]
+  } = {
+    technical: 'Not given yet',
+    administrative: 'Not given yet',
+    funding: [],
+  }
 ): Promise<ExportData> {
   const location = encodeURIComponent(locationId)
 
@@ -249,6 +269,11 @@ export async function loadExportData(
     panchayat: panchayat?.name ?? '',
     block: panchayat?.blockName ?? '',
     funder: funder?.name ?? '',
+    technicalSanction: sanction.technical,
+    administrativeSanction: sanction.administrative,
+    funding: sanction.funding,
+    labourCost: inputs.labourCost,
+    wageRate: inputs.wageRate,
     sorCode: sor?.spsCode ?? '',
     sorAppliedDate: sor?.appliedDate ?? '',
     tasks,

@@ -20,9 +20,13 @@ export type BoulderCheckInputs = {
   villageId: string
   landRecordId: string
   funderId: string
+  projectId: string
   latitude: string
   longitude: string
   sorId: string
+  labourCost: string
+  communityContribution: string
+  wageRate: string
 
   // Measurement Sheet (cross section of the nala), one row per reading
   readings: ReadingRow[]
@@ -55,9 +59,13 @@ export const emptyBoulderCheckInputs: BoulderCheckInputs = {
   villageId: '',
   landRecordId: '',
   funderId: '',
+  projectId: '',
   latitude: '',
   longitude: '',
   sorId: '',
+  labourCost: '',
+  communityContribution: '',
+  wageRate: '',
   readings: [],
   topWidth: '',
   usSlope: '',

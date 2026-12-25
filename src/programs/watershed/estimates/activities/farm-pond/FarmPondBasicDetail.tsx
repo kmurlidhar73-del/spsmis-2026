@@ -1,7 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useContext } from 'react'
 import type { CSSProperties } from 'react'
 import type { FarmPondInputs } from './farmPondInputs'
 import EstimateHeading from '../../components/EstimateHeading'
+import {
+  SanctionContext,
+  fundingRows,
+  sanctionRows,
+} from '../../components/SanctionContext'
+import { labourRows } from '../../components/labourCost'
 import { estimatedCostText, useSorTasks } from '../../components/useSorTasks'
 import { CATCHMENT_WARNING_HA, calculateFarmPond } from './farmPondCalc'
 import { buildFarmPondAbstract } from './farmPondAbstract'
@@ -70,6 +76,7 @@ export default function FarmPondBasicDetail({
 }: Props) {
   const [lists, setLists] = useState<Lists | null>(null)
   const [error, setError] = useState('')
+  const sanction = useContext(SanctionContext)
   const sorTasks = useSorTasks(inputs.sorId)
 
   useEffect(() => {
@@ -155,6 +162,7 @@ export default function FarmPondBasicDetail({
   const rows: [string, string][] = [
     ['Name of Project', inputs.projectName],
     ['Name of Work', inputs.workName],
+    ...sanctionRows(sanction),
     ['Name of the Farmer', land?.landOwner ?? ''],
     ['Survey Number', land?.khasraNo ?? ''],
     ['Name of Village', village?.name ?? ''],
@@ -162,6 +170,8 @@ export default function FarmPondBasicDetail({
     ['Name of Block', panchayat?.blockName ?? ''],
     ['Funding Agency', funder?.name ?? ''],
     ['Estimated Cost of the Work (₹)', estimatedCostText(grandTotal)],
+    ...fundingRows(sanction),
+    ...labourRows(inputs, grandTotal),
     ['Top Length of Farm Pond in (meter)', numberText(inputs.topLength)],
     ['Top Width of Farm Pond in (meter)', numberText(inputs.topWidth)],
     ['Depth of Farm Pond in (meter)', numberText(inputs.depth)],

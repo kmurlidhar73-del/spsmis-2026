@@ -10,9 +10,13 @@ export type StoneFarmBundingInputs = {
   villageId: string
   landRecordId: string
   funderId: string
+  projectId: string
   latitude: string
   longitude: string
   sorId: string
+  labourCost: string
+  communityContribution: string
+  wageRate: string
 
   // Area to be treated (ha)
   areaHa: string
@@ -31,9 +35,13 @@ export const emptyStoneFarmBundingInputs: StoneFarmBundingInputs = {
   villageId: '',
   landRecordId: '',
   funderId: '',
+  projectId: '',
   latitude: '',
   longitude: '',
   sorId: '',
+  labourCost: '',
+  communityContribution: '',
+  wageRate: '',
   areaHa: '',
   topWidth: '',
   usSlope: '',

@@ -1,7 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useContext } from 'react'
 import type { CSSProperties } from 'react'
 import type { GabionInputs } from './gabionInputs'
 import EstimateHeading from '../../components/EstimateHeading'
+import {
+  SanctionContext,
+  fundingRows,
+  sanctionRows,
+} from '../../components/SanctionContext'
+import { labourRows } from '../../components/labourCost'
 import { estimatedCostText, useSorTasks } from '../../components/useSorTasks'
 import { calculateGabion } from './gabionCalc'
 import { buildGabionAbstract } from './gabionAbstract'
@@ -70,6 +76,7 @@ export default function GabionBasicDetail({
 }: Props) {
   const [lists, setLists] = useState<Lists | null>(null)
   const [error, setError] = useState('')
+  const sanction = useContext(SanctionContext)
   const sorTasks = useSorTasks(inputs.sorId)
 
   useEffect(() => {
@@ -142,6 +149,7 @@ export default function GabionBasicDetail({
   const rows: [string, string][] = [
     ['Name of Project', inputs.projectName],
     ['Name of Work', inputs.workName],
+    ...sanctionRows(sanction),
     ['Name of the Farmer', land?.landOwner ?? ''],
     ['Survey Number', land?.khasraNo ?? ''],
     ['Name of Village', village?.name ?? ''],
@@ -149,6 +157,8 @@ export default function GabionBasicDetail({
     ['Name of Block', panchayat?.blockName ?? ''],
     ['Funding Agency', funder?.name ?? ''],
     ['Estimated Cost of the Work (₹)', estimatedCostText(grandTotal)],
+    ...fundingRows(sanction),
+    ...labourRows(inputs, grandTotal),
     ['Catchment area in ha', numberText(inputs.catchmentHa)],
     ["Dicken's coefficient (C)", numberText(inputs.dickensC)],
     ['Slope of the nala bed in %', numberText(inputs.nalaSlopePct)],

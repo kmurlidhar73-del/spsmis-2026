@@ -118,6 +118,13 @@ export default function ContourBundTechnical({ inputs, onChange }: Props) {
             value={inputs.totalLength}
             onChange={(value) => set('totalLength', value)}
           />
+          <NumberField
+            id="cb-avg-slope"
+            label="Average slope of field"
+            unit="%"
+            value={inputs.averageSlopePct}
+            onChange={(value) => set('averageSlopePct', value)}
+          />
         </div>
       </fieldset>
 

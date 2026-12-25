@@ -53,6 +53,7 @@ export async function buildContourBundExcel(
           { key: 'ds', label: 'Downstream side slope of Earthen Contour bund (V:H), 1 :', unit: '', kind: 'number', value: typed(inputs.dsSlope) },
           { key: 'height', label: 'Height of Earthen Contour bund', unit: 'm', kind: 'number', value: typed(inputs.height) },
           { key: 'length', label: 'Total Length of Earthen Contour bund', unit: 'm', kind: 'number', value: typed(inputs.totalLength) },
+          { key: 'avgslope', label: 'Average slope of field', unit: '%', kind: 'number', value: typed(inputs.averageSlopePct) },
         ],
       },
       {

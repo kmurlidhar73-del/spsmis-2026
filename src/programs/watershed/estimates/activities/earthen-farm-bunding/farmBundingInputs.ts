@@ -10,9 +10,13 @@ export type FarmBundingInputs = {
   villageId: string
   landRecordId: string
   funderId: string
+  projectId: string
   latitude: string
   longitude: string
   sorId: string
+  labourCost: string
+  communityContribution: string
+  wageRate: string
 
   // Area and earthen bund
   areaHa: string
@@ -49,9 +53,13 @@ export const emptyFarmBundingInputs: FarmBundingInputs = {
   villageId: '',
   landRecordId: '',
   funderId: '',
+  projectId: '',
   latitude: '',
   longitude: '',
   sorId: '',
+  labourCost: '',
+  communityContribution: '',
+  wageRate: '',
   areaHa: '',
   topWidth: '',
   usSlope: '',

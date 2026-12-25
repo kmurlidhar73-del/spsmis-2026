@@ -8,9 +8,17 @@ export type CommonInputs = {
   villageId: string
   landRecordId: string
   funderId: string
+  projectId: string
   latitude: string
   longitude: string
   sorId: string
+  // Labour cost and Wage rate (typed). Material cost and Person days
+  // are calculated from them and are not saved.
+  labourCost: string
+  wageRate: string
+  // Community contribution (typed, optional). Project share is calculated:
+  // Estimated cost - Community contribution - Co-fund.
+  communityContribution: string
 }
 
 // Latitude and Longitude are optional, so they are not counted.
@@ -21,6 +29,8 @@ const requiredCommonFields: (keyof CommonInputs)[] = [
   'landRecordId',
   'funderId',
   'sorId',
+  'labourCost',
+  'wageRate',
 ]
 
 // How many Basic Information boxes are still empty (shown next to the

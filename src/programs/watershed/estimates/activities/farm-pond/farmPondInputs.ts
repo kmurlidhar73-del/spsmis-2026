@@ -11,9 +11,13 @@ export type FarmPondInputs = {
   villageId: string
   landRecordId: string
   funderId: string
+  projectId: string
   latitude: string
   longitude: string
   sorId: string
+  labourCost: string
+  communityContribution: string
+  wageRate: string
 
   // Basic Detail (weir design)
   catchmentHa: string
@@ -71,9 +75,13 @@ export const emptyFarmPondInputs: FarmPondInputs = {
   villageId: '',
   landRecordId: '',
   funderId: '',
+  projectId: '',
   latitude: '',
   longitude: '',
   sorId: '',
+  labourCost: '',
+  communityContribution: '',
+  wageRate: '',
   catchmentHa: '',
   dickensC: '',
   flowHeight: '',

@@ -1,6 +1,5 @@
 
 import { useState } from 'react'
-import LoginPage from './auth/LoginPage'
 import AdminPage from './admin/AdminPage'
 import LocationPage from './location/LocationPage'
 import StateMasterPage from './masters/state/StateMasterPage'
@@ -10,12 +9,12 @@ import SubDistrictMasterPage from './masters/subdistrict/SubDistrictMasterPage'
 import LocationMasterPage from './masters/location/LocationMasterPage'
 import BankMasterPage from './masters/bank/BankMasterPage'
 import FunderMasterPage from './masters/funder/FunderMasterPage'
+import ProgramMasterPage from './masters/program/ProgramMasterPage'
 import StaffMasterPage from './masters/staff/StaffMasterPage'
 import VendorMasterPage from './masters/vendors/VendorMasterPage'
 import WatershedAdminPage from './programs/watershed/WatershedAdminPage'
 
 type Screen =
-  | 'login'
   | 'admin'
   | 'location'
   | 'bank'
@@ -25,12 +24,13 @@ type Screen =
   | 'subdistrict'
   | 'location-master'
   | 'funder'
+  | 'program'
   | 'staff'
   | 'vendor'
   | 'watershed-admin'
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>('login')
+  const [screen, setScreen] = useState<Screen>('admin')
 
   return (
     <>
@@ -52,7 +52,6 @@ export default function App() {
         </strong>
 
         {([
-          ['login', 'Login'],
           ['admin', 'Admin View'],
           ['location', 'Location View'],
         ] as const).map(([value, label]) => (
@@ -75,8 +74,6 @@ export default function App() {
         ))}
       </nav>
 
-      {screen === 'login' && <LoginPage />}
-
       {screen === 'admin' && (
         <AdminPage
           onOpenStateMaster={() => setScreen('state')}
@@ -86,6 +83,7 @@ export default function App() {
           onOpenLocationMaster={() => setScreen('location-master')}
           onOpenBankMaster={() => setScreen('bank')}
           onOpenFunderMaster={() => setScreen('funder')}
+          onOpenProgramMaster={() => setScreen('program')}
           onOpenStaffMaster={() => setScreen('staff')}
           onOpenVendorMaster={() => setScreen('vendor')}
           onOpenWatershed={() => setScreen('watershed-admin')}
@@ -100,6 +98,7 @@ export default function App() {
       {screen === 'location-master' && <LocationMasterPage />}
       {screen === 'bank' && <BankMasterPage />}
       {screen === 'funder' && <FunderMasterPage />}
+      {screen === 'program' && <ProgramMasterPage />}
       {screen === 'staff' && <StaffMasterPage />}
       {screen === 'vendor' && (
         <VendorMasterPage onClose={() => setScreen('admin')} />

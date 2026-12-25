@@ -82,6 +82,12 @@ module.exports = function createEstimateRouter(pool) {
     ['transportPct', 'Transportation required (%)', 100],
   ]
 
+  // Contour Bund: the Farm Bunding numbers plus Average slope of field.
+  const CONTOUR_BUND_NUMBERS = [
+    ...FARM_BUNDING_NUMBERS,
+    ['averageSlopePct', 'Average slope of field (%)', 100],
+  ]
+
   // ---- Input Sheet numbers of a Diversion Drain ----------------------
   const DIVERSION_DRAIN_NUMBERS = [
     ['areaHa', 'Area for treatment (ha)', 1000000],
@@ -372,6 +378,53 @@ module.exports = function createEstimateRouter(pool) {
   // hasReadings: the Input Sheet has a Measurement Sheet (Boulder Check).
   // check: extra rules on the typed numbers. Returns an error text or null.
   const ESTIMATE_TYPES = {
+    // Simple structures (no calculation sheets): the Estimated Amount typed
+    // by the person is saved as the Grand Total; no own table.
+    206: {
+      name: 'Plantation',
+      numbers: [],
+      simple: true,
+    },
+    207: {
+      name: 'Grass Development',
+      numbers: [],
+      simple: true,
+    },
+    208: {
+      name: 'Vegetables',
+      numbers: [],
+      simple: true,
+    },
+    102: {
+      name: 'Underground Dyke',
+      numbers: [],
+      simple: true,
+    },
+    104: {
+      name: 'Central Exit',
+      numbers: [],
+      simple: true,
+    },
+    401: {
+      name: 'Ground Water Management',
+      numbers: [],
+      simple: true,
+    },
+    402: {
+      name: 'Irrigation Management',
+      numbers: [],
+      simple: true,
+    },
+    701: {
+      name: 'Renovation',
+      numbers: [],
+      simple: true,
+    },
+    301: {
+      name: 'Other Structure',
+      numbers: [],
+      simple: true,
+    },
     101: {
       name: 'Earthen Dam',
       numbers: EARTHEN_DAM_NUMBERS,
@@ -707,7 +760,7 @@ module.exports = function createEstimateRouter(pool) {
     },
     202: {
       name: 'Contour Bund',
-      numbers: FARM_BUNDING_NUMBERS,
+      numbers: CONTOUR_BUND_NUMBERS,
       hasTransport: true,
       // Saved in its own table (migration 021). columns: [Input Sheet key,
       // column of the table]. The transportation task is a link to
@@ -720,6 +773,7 @@ module.exports = function createEstimateRouter(pool) {
         ['dsSlope', 'ds_slope'],
         ['height', 'height_m'],
         ['totalLength', 'total_length_m'],
+        ['averageSlopePct', 'average_slope_pct'],
         ['labourPct', 'labour_pct'],
         ['softPct', 'soft_pct'],
         ['hardPct', 'hard_pct'],
@@ -999,6 +1053,32 @@ module.exports = function createEstimateRouter(pool) {
     return { value: Number(value).toFixed(8).replace(/\.?0+$/, '') }
   }
 
+  // An optional amount typed in Basic Information (Labour cost, Wage rate):
+  // empty means "not entered".
+  function parseAmount(raw, label, { allowZero }) {
+    const value =
+      raw === undefined || raw === null ? '' : String(raw).trim()
+
+    if (value === '') return { value: null }
+
+    const number = Number(value)
+
+    if (
+      !/^\d+(\.\d{1,2})?$/.test(value) ||
+      !Number.isFinite(number) ||
+      number >= 1e13 ||
+      (allowZero ? number < 0 : number <= 0)
+    ) {
+      return {
+        error: allowZero
+          ? `${label} must be an amount in rupees, up to 2 decimals.`
+          : `${label} must be an amount above 0, up to 2 decimals.`,
+      }
+    }
+
+    return { value: number.toFixed(2) }
+  }
+
   // ---- Participants (Participant List) -------------------------------
   // Each row: Land Record id, member id, type (Direct / Indirect), length,
   // optional latitude and longitude. A draft may keep a row incomplete;
@@ -1237,6 +1317,12 @@ module.exports = function createEstimateRouter(pool) {
       return { error: 'Select a valid Funding agency.' }
     }
 
+    // The Project (optional: estimates saved before Projects have none).
+    const projectId = optionalId(body?.projectId)
+    if (projectId !== null && !validId(projectId)) {
+      return { error: 'Select a valid Project.' }
+    }
+
     // Only structures with a transportation task (Farm Bunding) save one.
     const transportTaskId = type.hasTransport
       ? optionalId(body?.transportTaskId)
@@ -1269,6 +1355,25 @@ module.exports = function createEstimateRouter(pool) {
     const longitude = parseCoordinate(body?.longitude, 'Longitude', 180)
     if (longitude.error) return { error: longitude.error }
 
+    const labourCost = parseAmount(body?.labourCost, 'Labour cost', {
+      allowZero: true,
+    })
+    if (labourCost.error) return { error: labourCost.error }
+
+    const wageRate = parseAmount(body?.wageRate, 'Wage rate', {
+      allowZero: false,
+    })
+    if (wageRate.error) return { error: wageRate.error }
+
+    const communityContribution = parseAmount(
+      body?.communityContribution,
+      'Community contribution',
+      { allowZero: true }
+    )
+    if (communityContribution.error) {
+      return { error: communityContribution.error }
+    }
+
     const numbers = validateNumbers(type, body)
     if (numbers.error) return { error: numbers.error }
 
@@ -1290,6 +1395,7 @@ module.exports = function createEstimateRouter(pool) {
       sorId,
       landRecordId,
       funderId,
+      projectId,
       transportTaskId,
       soilTransportTaskId,
       extraTasks,
@@ -1297,6 +1403,9 @@ module.exports = function createEstimateRouter(pool) {
       workName,
       latitude: latitude.value,
       longitude: longitude.value,
+      labourCost: labourCost.value,
+      wageRate: wageRate.value,
+      communityContribution: communityContribution.value,
       // Everything of the Input Sheet that has no column of its own.
       inputs: {
         ...numbers.inputs,
@@ -1336,6 +1445,41 @@ module.exports = function createEstimateRouter(pool) {
       return {
         error: 'The selected Village does not belong to this Location.',
       }
+    }
+
+    // A Project: the Location must be in it and the village must be one
+    // chosen for it. Funder and project name then come from the Project.
+    if (values.projectId !== null) {
+      const project = await pool.query(
+        `SELECT pr.name, pr.funder_id::text AS "funderId"
+         FROM public.watershed_projects pr
+         JOIN public.watershed_project_locations pl
+           ON pl.project_id = pr.id AND pl.location_id = $2
+         WHERE pr.id = $1`,
+        [values.projectId, locationId]
+      )
+
+      if (project.rows.length === 0) {
+        return {
+          error: 'The selected Project does not include this Location.',
+        }
+      }
+
+      const chosen = await pool.query(
+        `SELECT 1 FROM public.watershed_project_villages
+         WHERE project_id = $1 AND village_id = $2`,
+        [values.projectId, values.villageId]
+      )
+
+      if (chosen.rows.length === 0) {
+        return {
+          error:
+            'The selected Village is not chosen for this Project. Choose one of the Project villages.',
+        }
+      }
+
+      values.funderId = project.rows[0].funderId
+      values.projectName = project.rows[0].name
     }
 
     // SORs are per District: it must be the District of the village.
@@ -1644,7 +1788,17 @@ module.exports = function createEstimateRouter(pool) {
     }
   }
 
+  function httpError(http, message) {
+    const error = new Error(message)
+    error.http = http
+    return error
+  }
+
   function handleError(error, res) {
+    if (error.http) {
+      return res.status(error.http).json({ message: error.message })
+    }
+
     if (error.code === '23503') {
       return res.status(400).json({
         message:
@@ -1671,7 +1825,17 @@ module.exports = function createEstimateRouter(pool) {
 
   const columns = `
     e.id::text AS id,
-    e.sps_code AS "spsCode",
+    public.estimate_display_code(e.id) AS "spsCode",
+    e.revision_of::text AS "revisionOf",
+    e.revision_no AS "revisionNo",
+    (SELECT p.grand_total::text FROM public.watershed_estimates p
+      WHERE COALESCE(p.revision_of, p.id) = COALESCE(e.revision_of, e.id)
+        AND p.revision_no = e.revision_no - 1) AS "previousTotal",
+    EXISTS (SELECT 1 FROM public.watershed_estimates n
+      WHERE COALESCE(n.revision_of, n.id) = COALESCE(e.revision_of, e.id)
+        AND n.revision_no > e.revision_no
+        AND n.status IN ('administratively_sanctioned',
+                         'approved_by_competent_authority')) AS "superseded",
     e.status,
     e.structure_code AS "structureCode",
     s.name AS "structureName",
@@ -1685,12 +1849,31 @@ module.exports = function createEstimateRouter(pool) {
     lr.khasra_no AS "khasraNo",
     lr.land_owner AS "landOwner",
     e.funder_id::text AS "funderId",
+    e.project_id::text AS "projectId",
     e.project_name AS "projectName",
     e.work_name AS "workName",
     trim_scale(e.latitude)::text AS latitude,
     trim_scale(e.longitude)::text AS longitude,
+    trim_scale(e.labour_cost)::text AS "labourCost",
+    trim_scale(e.community_contribution)::text AS "communityContribution",
+    trim_scale(e.wage_rate)::text AS "wageRate",
     e.inputs,
     e.grand_total::text AS "grandTotal",
+    e.remark,
+    e.co_project_id::text AS "coProjectId",
+    e.co_fund_amount::text AS "coFundAmount",
+    (SELECT cp.name FROM public.watershed_projects cp
+      WHERE cp.id = e.co_project_id) AS "coProjectName",
+    (SELECT cf.name FROM public.watershed_projects cp
+      JOIN public.funders cf ON cf.id = cp.funder_id
+      WHERE cp.id = e.co_project_id) AS "coFunderName",
+    e.sanction_number AS "sanctionNumber",
+    e.village_name_at_ts AS "villageNameAtTs",
+    e.submitted_at AS "submittedAt",
+    e.ts_at AS "technicalSanctionAt",
+    e.as_at AS "administrativeSanctionAt",
+    e.ca_at AS "competentApprovalAt",
+    e.cancel_reason AS "cancelReason",
     e.updated_at AS "updatedAt"
   `
 
@@ -1712,8 +1895,12 @@ module.exports = function createEstimateRouter(pool) {
       ...rest,
       latitude: rest.latitude ?? '',
       longitude: rest.longitude ?? '',
+      labourCost: rest.labourCost ?? '',
+      communityContribution: rest.communityContribution ?? '',
+      wageRate: rest.wageRate ?? '',
       landRecordId: rest.landRecordId ?? '',
       funderId: rest.funderId ?? '',
+      projectId: rest.projectId ?? '',
       ...inputs,
     }
   }
@@ -1916,6 +2103,30 @@ module.exports = function createEstimateRouter(pool) {
     return { value: Math.round(number * 100) / 100 }
   }
 
+  // The Wage rate most recently saved at a Location: it is offered as the
+  // starting value of a new estimate (the person can change it).
+  //   GET /last-wage-rate?locationId=..   ->   { wageRate: "261" | "" }
+  router.get('/last-wage-rate', async (req, res) => {
+    if (!validId(String(req.query.locationId ?? ''))) {
+      return res.status(400).json({ message: 'Invalid Location.' })
+    }
+
+    try {
+      const result = await pool.query(
+        `SELECT trim_scale(wage_rate)::text AS "wageRate"
+         FROM public.watershed_estimates
+         WHERE location_id = $1 AND wage_rate IS NOT NULL
+         ORDER BY updated_at DESC
+         LIMIT 1`,
+        [String(req.query.locationId)]
+      )
+
+      res.json({ wageRate: result.rows[0]?.wageRate ?? '' })
+    } catch (error) {
+      handleError(error, res)
+    }
+  })
+
   // List: ?locationId=..&structureCode=..
   router.get('/', async (req, res) => {
     const filters = []
@@ -1969,6 +2180,12 @@ module.exports = function createEstimateRouter(pool) {
 
   // Save a new estimate as a draft.
   router.post('/', async (req, res) => {
+    const revisionOf = req.body?.revisionOf ? String(req.body.revisionOf) : ''
+
+    if (revisionOf && !validId(revisionOf)) {
+      return res.status(400).json({ message: 'Invalid Estimate to revise.' })
+    }
+
     const structureCode = String(req.body?.structureCode ?? '')
     const locationId = String(req.body?.locationId ?? '')
     const type = ESTIMATE_TYPES[structureCode]
@@ -1995,6 +2212,26 @@ module.exports = function createEstimateRouter(pool) {
       return res.status(400).json({ message: total.error })
     }
 
+    if (
+      values.labourCost !== null &&
+      total.value !== null &&
+      Number(values.labourCost) > total.value
+    ) {
+      return res.status(400).json({
+        message: 'Labour cost cannot be more than the Estimated cost.',
+      })
+    }
+
+    if (
+      values.communityContribution !== null &&
+      total.value !== null &&
+      Number(values.communityContribution) >= total.value
+    ) {
+      return res.status(400).json({
+        message: 'Community contribution must be less than the Estimated cost.',
+      })
+    }
+
     try {
       const location = await pool.query(
         'SELECT sps_code FROM public.locations WHERE id = $1',
@@ -2015,15 +2252,96 @@ module.exports = function createEstimateRouter(pool) {
       const jsonInputs = type.table ? {} : values.inputs
 
       const newId = await inTransaction(async (client) => {
+        // A revision: checked against the estimate being revised.
+        let rootId = null
+        let revisionNo = 0
+
+        if (revisionOf) {
+          const source = await client.query(
+            `SELECT id::text AS id, status, structure_code, location_id::text AS location_id,
+                    village_id::text AS village_id, funder_id::text AS funder_id,
+                    revision_of::text AS revision_of, revision_no
+             FROM public.watershed_estimates WHERE id = $1 FOR UPDATE`,
+            [revisionOf]
+          )
+
+          const from = source.rows[0]
+
+          if (!from) throw httpError(404, 'The estimate to revise was not found.')
+
+          if (req.user?.roleCode !== 'PROGRAM_OFFICER') {
+            throw httpError(403, 'Only the Program Officer can revise an estimate.')
+          }
+
+          if (
+            req.user.levelCode === 'LOCATION' &&
+            String(req.user.locationId) !== from.location_id
+          ) {
+            throw httpError(403, 'This is not your Location.')
+          }
+
+          if (
+            from.status !== 'administratively_sanctioned' &&
+            from.status !== 'approved_by_competent_authority'
+          ) {
+            throw httpError(
+              409,
+              'Only a fully approved estimate can be revised.'
+            )
+          }
+
+          if (from.structure_code !== structureCode || from.location_id !== locationId) {
+            throw httpError(409, 'The structure and Location cannot change in a revision.')
+          }
+
+          if (
+            String(values.villageId) !== from.village_id ||
+            String(values.funderId ?? '') !== (from.funder_id ?? '')
+          ) {
+            throw httpError(
+              409,
+              'The Village and the Funding agency cannot change in a revision.'
+            )
+          }
+
+          rootId = from.revision_of ?? from.id
+
+          const others = await client.query(
+            `SELECT revision_no, status FROM public.watershed_estimates
+             WHERE COALESCE(revision_of, id) = $1 AND id <> $2
+               AND revision_no >= $3`,
+            [rootId, from.id, from.revision_no]
+          )
+
+          if (others.rows.some((row) => row.revision_no > from.revision_no && row.status !== 'cancelled')) {
+            throw httpError(
+              409,
+              'This is not the latest version, or a revision is already in progress.'
+            )
+          }
+
+          const top = await client.query(
+            `SELECT COALESCE(MAX(revision_no), 0) AS top
+             FROM public.watershed_estimates
+             WHERE COALESCE(revision_of, id) = $1`,
+            [rootId]
+          )
+
+          revisionNo = Number(top.rows[0].top) + 1
+        }
+
         const inserted = await client.query(
           `INSERT INTO public.watershed_estimates
              (structure_code, sor_entry_id, location_id,
               location_sps_code, village_id, village_census_code,
               land_record_id, funder_id, project_name, work_name,
-              latitude, longitude, inputs, grand_total)
+              latitude, longitude, inputs, grand_total, project_id,
+              created_by, updated_by, labour_cost, wage_rate,
+              revision_of, revision_no, community_contribution)
            VALUES ($1, $2, $3, $4, $5,
                    (SELECT census_code FROM public.villages WHERE id = $5),
-                   $6, $7, $8, $9, $10, $11, $12, $13)
+                   $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15,
+                   $16, $17, $18, $19, $20)
            RETURNING id::text AS id`,
           [
             structureCode,
@@ -2039,12 +2357,37 @@ module.exports = function createEstimateRouter(pool) {
             values.longitude,
             JSON.stringify(jsonInputs),
             total.value,
+            values.projectId,
+            req.user?.id ?? null,
+            values.labourCost,
+            values.wageRate,
+            rootId,
+            revisionNo,
+            values.communityContribution,
           ]
         )
 
         const id = inserted.rows[0].id
 
         if (type.table) await saveOwnTables(client, type, id, values.inputs)
+
+        if (revisionOf) {
+          await client.query(
+            `INSERT INTO public.estimate_actions
+               (estimate_id, estimate_code, action, from_status, to_status,
+                actor_id, actor_name, actor_role, remark)
+             VALUES ($1, public.estimate_display_code($1::bigint), 'revise',
+                     NULL, 'draft', $2, $3, $4,
+                     'Copy of ' || public.estimate_display_code($5::bigint))`,
+            [
+              id,
+              req.user?.id ?? null,
+              req.user?.fullName ?? '',
+              req.user?.roleCode ?? '',
+              revisionOf,
+            ]
+          )
+        }
 
         return id
       })
@@ -2063,7 +2406,10 @@ module.exports = function createEstimateRouter(pool) {
 
     try {
       const existing = await pool.query(
-        `SELECT structure_code, status, location_id::text AS location_id
+        `SELECT structure_code, status, location_id::text AS location_id,
+                village_id::text AS village_id, funder_id::text AS funder_id,
+                sanction_number, revision_no,
+                public.estimate_display_code(id) AS display_code
          FROM public.watershed_estimates
          WHERE id = $1`,
         [req.params.id]
@@ -2079,10 +2425,14 @@ module.exports = function createEstimateRouter(pool) {
         location_id: locationId,
       } = existing.rows[0]
 
-      if (status !== 'draft') {
+      // Draft: change freely. Submitted but not yet approved by the Program
+      // level: the Program Officer may still change it; it goes back to
+      // Draft and must be sent again.
+      if (status !== 'draft' && status !== 'submitted') {
         return res.status(409).json({
           message:
-            'This estimate is no longer a draft, so it cannot be changed.',
+            'This estimate is already approved (or cancelled), so it ' +
+            'cannot be changed.',
         })
       }
 
@@ -2099,10 +2449,44 @@ module.exports = function createEstimateRouter(pool) {
         return res.status(400).json({ message: total.error })
       }
 
+      if (
+        values.labourCost !== null &&
+        total.value !== null &&
+        Number(values.labourCost) > total.value
+      ) {
+        return res.status(400).json({
+          message: 'Labour cost cannot be more than the Estimated cost.',
+        })
+      }
+
+      if (
+        values.communityContribution !== null &&
+        total.value !== null &&
+        Number(values.communityContribution) >= total.value
+      ) {
+        return res.status(400).json({
+          message: 'Community contribution must be less than the Estimated cost.',
+        })
+      }
+
       const links = await checkLinks(values, locationId)
 
       if (links.error) {
         return res.status(400).json({ message: links.error })
+      }
+
+      // After a sanction number is given (and always in a revision),
+      // funder and village are fixed.
+      if (
+        (existing.rows[0].sanction_number || existing.rows[0].revision_no > 0) &&
+        (String(values.villageId) !== existing.rows[0].village_id ||
+          String(values.funderId ?? '') !== (existing.rows[0].funder_id ?? ''))
+      ) {
+        return res.status(409).json({
+          message:
+            'A sanction number was already given, so the Village and the ' +
+            'Funding agency cannot be changed.',
+        })
       }
 
       const type = ESTIMATE_TYPES[structureCode]
@@ -2127,8 +2511,14 @@ module.exports = function createEstimateRouter(pool) {
                longitude = $8,
                inputs = $9,
                grand_total = $10,
+               project_id = $11,
+               status = 'draft',
+               updated_by = $13,
+               labour_cost = $14,
+               wage_rate = $15,
+               community_contribution = $16,
                updated_at = NOW()
-           WHERE id = $11 AND status = 'draft'`,
+           WHERE id = $12 AND status IN ('draft', 'submitted')`,
           [
             values.sorId,
             values.villageId,
@@ -2140,9 +2530,31 @@ module.exports = function createEstimateRouter(pool) {
             values.longitude,
             JSON.stringify(jsonInputs),
             total.value,
+            values.projectId,
             req.params.id,
+            req.user?.id ?? null,
+            values.labourCost,
+            values.wageRate,
+            values.communityContribution,
           ]
         )
+
+        if (status === 'submitted') {
+          await client.query(
+            `INSERT INTO public.estimate_actions
+               (estimate_id, estimate_code, action, from_status, to_status,
+                actor_id, actor_name, actor_role)
+             VALUES ($1, $2, 'edit_after_submit', 'submitted', 'draft',
+                     $3, $4, $5)`,
+            [
+              req.params.id,
+              existing.rows[0].display_code,
+              req.user?.id ?? null,
+              req.user?.fullName ?? '',
+              req.user?.roleCode ?? '',
+            ]
+          )
+        }
 
         if (type.table) {
           await saveOwnTables(client, type, req.params.id, values.inputs)

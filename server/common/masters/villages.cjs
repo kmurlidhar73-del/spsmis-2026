@@ -1,3 +1,4 @@
+const { normalizeCensusCode } = require('./census-code.cjs')
 const express = require('express')
 
 module.exports = function createVillageRouter(pool) {
@@ -51,15 +52,21 @@ module.exports = function createVillageRouter(pool) {
     const remark =
       typeof body?.remark === 'string' ? body.remark.trim() : ''
 
-    if (!name || !/^\d+$/.test(censusCode) || !validId(panchayatId)) {
+    if (!name || !validId(panchayatId)) {
       throw new Error(
-        'Enter Village Name, a digits-only Census Code and select a Panchayat.'
+        'Enter Village Name, a Census Code and select a Panchayat.'
       )
+    }
+
+    const checked = normalizeCensusCode('village', censusCode)
+
+    if (checked.error) {
+      throw new Error(checked.error)
     }
 
     return {
       name,
-      censusCode,
+      censusCode: checked.code,
       panchayatId,
       latitude: coordinate(body?.latitude, -90, 90),
       longitude: coordinate(body?.longitude, -180, 180),
@@ -68,6 +75,16 @@ module.exports = function createVillageRouter(pool) {
   }
 
   function handleError(error, res) {
+    if (error.code === '23505') {
+      const census = String(error.constraint).includes('census_code')
+
+      return res.status(409).json({
+        message: census
+          ? 'This Census Code is already used by another Village.'
+          : 'A Village with this name already exists in this Panchayat.',
+      })
+    }
+
     if (error.code === '23503') {
       return res.status(400).json({
         message: 'The selected Location or Panchayat no longer exists.',
@@ -234,6 +251,40 @@ module.exports = function createVillageRouter(pool) {
 
       res.json(result.rows[0])
     } catch (error) {
+      handleError(error, res)
+    }
+  })
+
+  router.delete('/:id', async (req, res) => {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({
+        message: 'Invalid Village record ID.',
+      })
+    }
+
+    try {
+      const result = await pool.query(
+        `DELETE FROM public.villages
+         WHERE id = $1 AND location_id = $2
+         RETURNING id`,
+        [req.params.id, req.params.locationId]
+      )
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({
+          message: 'Village not found in this Location.',
+        })
+      }
+
+      res.json({ message: 'Village deleted.' })
+    } catch (error) {
+      if (error.code === '23503') {
+        return res.status(409).json({
+          message:
+            'This Village is in use (estimates, land or household records) and cannot be deleted.',
+        })
+      }
+
       handleError(error, res)
     }
   })

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import LocationPrograms from './LocationPrograms'
+import { deleteRecord } from '../common/deleteRecord'
 
 type District = {
   id: string
@@ -61,6 +62,7 @@ export default function LocationMasterPage() {
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
   const busy = loading || loadFailed || saving
@@ -106,7 +108,7 @@ export default function LocationMasterPage() {
       } catch (error) {
         if (!controller.signal.aborted) {
           setLoadFailed(true)
-          setMessage(
+          setError(
             error instanceof Error
               ? error.message
               : 'Unable to load records.'
@@ -135,6 +137,33 @@ export default function LocationMasterPage() {
     setRemark('')
   }
 
+    async function deleteSelected() {
+    if (busy || !editing) return
+
+    const result = await deleteRecord(
+      `/api/locations/${editing.id}`,
+      `Location ${editing.name}`
+    )
+
+    if (result.status === 'cancelled') return
+
+    if (result.status === 'failed') {
+      setError(result.message)
+      return
+    }
+
+    setRecords((current) =>
+      current.filter((record) => record.id !== editing.id)
+    )
+    clearForm()
+    setMessage(result.message)
+  }
+
+  function clearNotice() {
+    setMessage('')
+    setError('')
+  }
+
   function editRecord(record: LocationRecord) {
     if (busy) return
 
@@ -147,29 +176,29 @@ export default function LocationMasterPage() {
     setStartDate(record.startDate ?? '')
     setRegistrationNumber(record.registrationNumber ?? '')
     setRemark(record.remark)
-    setMessage('')
+    clearNotice()
   }
 
   async function saveRecord() {
     if (busy) return
 
     if (!/^[0-9]{2}$/.test(spsCode)) {
-      setMessage('SPS Code must contain exactly two digits.')
+      setError('SPS Code must contain exactly two digits.')
       return
     }
 
     if (!name.trim() || !validSelection) {
-      setMessage('Enter Location Name and select its District and Block.')
+      setError('Enter Location Name and select its District and Block.')
       return
     }
 
     if (!/^[A-Z0-9]{2,6}$/.test(shortName.trim().toUpperCase())) {
-      setMessage('Enter a Short Name of 2 to 6 letters or digits (for example BPS).')
+      setError('Enter a Short Name of 2 to 6 letters or digits (for example BPS).')
       return
     }
 
     setSaving(true)
-    setMessage('')
+    clearNotice()
 
     try {
       const response = await fetch(
@@ -218,7 +247,7 @@ export default function LocationMasterPage() {
           : 'Location saved to the database.'
       )
     } catch (error) {
-      setMessage(
+      setError(
         error instanceof Error
           ? error.message
           : 'Unable to save Location.'
@@ -574,15 +603,32 @@ export default function LocationMasterPage() {
                     className="lm-button lm-secondary"
                     onClick={() => {
                       clearForm()
-                      setMessage('')
+                      clearNotice()
                     }}
                   >
                     {editing ? 'Cancel Edit' : 'Clear'}
                   </button>
+                  {editing && (
+                    <button
+                      type="button"
+                      className="lm-button lm-secondary"
+                      disabled={busy}
+                      onClick={() => void deleteSelected()}
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               </fieldset>
 
-              <p role="status">{message}</p>
+              {error && (
+                <p role="alert" className="form-alert">
+                  {error}
+                </p>
+              )}
+              <p role="status" className="form-ok">
+                {message}
+              </p>
 
               {editing && <LocationPrograms locationId={editing.id} />}
             </div>
@@ -612,7 +658,7 @@ export default function LocationMasterPage() {
                     type="button"
                     className="lm-button"
                     onClick={() => {
-                      setMessage('')
+                      clearNotice()
                       setReloadKey((value) => value + 1)
                     }}
                   >

@@ -6,9 +6,9 @@ import {
   tdBoxStyle,
   tdLabelStyle,
   thStyle,
-} from './structureStyles'
-import { num, rupees } from './structureTypes'
-import type { StructureData } from './structureTypes'
+} from '../components/structureStyles'
+import { num, rupees } from '../components/structureTypes'
+import type { StructureData } from '../components/structureTypes'
 
 // Basic Details: money numbers. ESTIMATED is read from the sanctioned
 // estimate. ACTUAL is calculated from Financial Entry (Payments and

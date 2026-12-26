@@ -15,8 +15,10 @@ CREATE TABLE public.states (
         END
     ) STORED UNIQUE,
     name TEXT NOT NULL CHECK (BTRIM(name) <> ''),
+    -- Census 2011 State code: exactly 2 digits (zero in front counts).
     census_code TEXT NOT NULL UNIQUE
-        CHECK (census_code ~ '^[0-9]+$')
+        CONSTRAINT states_census_code_digits
+        CHECK (census_code ~ '^[0-9]{2}$' AND census_code <> '00')
 );
 
 CREATE UNIQUE INDEX states_name_unique

@@ -149,6 +149,43 @@ export default function VillageMasterPage({
     setMessage('')
   }
 
+  async function deleteVillage() {
+    if (busy || !editingId) return
+
+    if (
+      !window.confirm(
+        `Delete village ${form.name} (${form.censusCode})? This cannot be undone.`
+      )
+    ) {
+      return
+    }
+
+    setError('')
+    setMessage('')
+    setSaving(true)
+
+    try {
+      const response = await fetch(
+        `${endpoint}/${encodeURIComponent(editingId)}`,
+        { method: 'DELETE' }
+      )
+
+      await readResponse(response)
+
+      setVillages((current) =>
+        current.filter((village) => village.id !== editingId)
+      )
+      resetForm()
+      setMessage('Village deleted.')
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : 'Unable to delete Village.'
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function saveVillage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
@@ -424,6 +461,10 @@ export default function VillageMasterPage({
                       required
                       inputMode="numeric"
                       pattern="[0-9]+"
+                      maxLength={6}
+                      title="6 digits (zeros in front count)"
+                      placeholder="e.g. 000001"
+
                       value={form.censusCode}
                       onChange={(event) =>
                         setForm({ ...form, censusCode: event.target.value })
@@ -542,6 +583,16 @@ export default function VillageMasterPage({
                   >
                     {editingId ? 'Cancel Edit' : 'Clear'}
                   </button>
+                  {editingId && (
+                    <button
+                      type="button"
+                      className="vm-button vm-secondary"
+                      disabled={busy}
+                      onClick={() => void deleteVillage()}
+                    >
+                      Delete Village
+                    </button>
+                  )}
                 </div>
               </fieldset>
 

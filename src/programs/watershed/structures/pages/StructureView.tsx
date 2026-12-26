@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
-import EstimatesWorkspace from '../estimates/pages/EstimatesWorkspace'
-import { statusLabels } from '../common/FindStructure'
-import type { ParticipantRow } from '../estimates/components/participants'
-import MeasurementBook from './MeasurementBook'
+import EstimatesWorkspace from '../../estimates/pages/EstimatesWorkspace'
+import { statusLabels } from '../../common/FindStructure'
+import type { ParticipantRow } from '../../estimates/components/participants'
+import MeasurementBook from '../measurement-book/MeasurementBook'
 import StructureBasicDetails from './StructureBasicDetails'
 import StructureComparison from './StructureComparison'
 import StructureOverview from './StructureOverview'
+import StructureLabour from './StructureLabour'
 import StructureParticipants from './StructureParticipants'
-import StructureTechnical from './StructureTechnical'
+import StructureTechnical from '../activities/contour-bund/ContourBundTechnical'
 import {
   buttonStyle,
   chipStyle,
@@ -21,9 +22,13 @@ import {
   tabActiveStyle,
   tabRowStyle,
   tabStyle,
-} from './structureStyles'
-import { dateText } from './structureTypes'
-import type { StructureData, TechnicalNumbers } from './structureTypes'
+} from '../components/structureStyles'
+import { dateText } from '../components/structureTypes'
+import type {
+  LabourMember,
+  StructureData,
+  TechnicalNumbers,
+} from '../components/structureTypes'
 
 // One open structure: the header (always shown) and its tabs.
 
@@ -32,6 +37,7 @@ export type StructureTab =
   | 'basic'
   | 'technical'
   | 'participants'
+  | 'labour'
   | 'comparison'
   | 'mb'
 
@@ -40,6 +46,7 @@ const tabs: { id: StructureTab; label: string }[] = [
   { id: 'basic', label: 'Basic Details' },
   { id: 'technical', label: 'Technical Details' },
   { id: 'participants', label: 'Participants' },
+  { id: 'labour', label: 'Labour' },
   { id: 'comparison', label: 'Comparison' },
   { id: 'mb', label: 'Measurement Book' },
 ]
@@ -71,7 +78,15 @@ export default function StructureView({
   locationName,
   locationSpsCode,
   onChangeStructure,
+  tab: shownTab,
+  onTabChange,
+  onDirtyChange,
 }: {
+  // When several structures are open at once, the page above keeps ONE tab
+  // for all of them (so switching structure keeps the chosen tab).
+  tab?: StructureTab
+  onTabChange?: (tab: StructureTab) => void
+  onDirtyChange?: (dirty: boolean) => void
   estimateId: string
   locationId: string
   locationName: string
@@ -80,11 +95,13 @@ export default function StructureView({
 }) {
   const [data, setData] = useState<StructureData | null>(null)
   const [error, setError] = useState('')
-  const [tab, setTab] = useState<StructureTab>('overview')
+  const [ownTab, setOwnTab] = useState<StructureTab>('overview')
   const [roleCode, setRoleCode] = useState('')
   const [actual, setActual] = useState<TechnicalNumbers | null>(null)
   const [participants, setParticipants] = useState<ParticipantRow[]>([])
-  const [saving, setSaving] = useState<'technical' | 'participants' | ''>('')
+  const [labour, setLabour] = useState<LabourMember[]>([])
+  const [labourMessage, setLabourMessage] = useState<Message>(null)
+  const [saving, setSaving] = useState<'technical' | 'participants' | 'labour' | ''>('')
   const [techMessage, setTechMessage] = useState<Message>(null)
   const [peopleMessage, setPeopleMessage] = useState<Message>(null)
   const [showEstimate, setShowEstimate] = useState(false)
@@ -100,6 +117,7 @@ export default function StructureView({
     setData(next)
     setActual(next.actual)
     setParticipants(next.participants)
+    setLabour(next.labour)
   }, [])
 
   useEffect(() => {
@@ -126,6 +144,12 @@ export default function StructureView({
     return () => controller.abort()
   }, [estimateId, apply])
 
+  const setTab = onTabChange ?? setOwnTab
+  const wantedTab = shownTab ?? ownTab
+  // Technical Details exists only for some structures.
+  const tab: StructureTab =
+    wantedTab === 'technical' && data && !data.hasTechnical ? 'overview' : wantedTab
+
   const canEdit = roleCode === 'PROGRAM_OFFICER' || roleCode === 'DATA_ENTRY'
 
   const techDirty =
@@ -136,11 +160,27 @@ export default function StructureView({
     data !== null &&
     JSON.stringify(participants) !== JSON.stringify(data.participants)
 
-  async function save(kind: 'technical' | 'participants') {
+  const labourDirty =
+    data !== null &&
+    JSON.stringify(labour.map((item) => item.memberId)) !==
+      JSON.stringify(data.labour.map((item) => item.memberId))
+
+  const dirtyNow = techDirty || peopleDirty || labourDirty
+
+  useEffect(() => {
+    onDirtyChange?.(dirtyNow)
+  }, [dirtyNow, onDirtyChange])
+
+  async function save(kind: 'technical' | 'participants' | 'labour') {
     if (!data || !actual) return
 
     setSaving(kind)
-    const setMessage = kind === 'technical' ? setTechMessage : setPeopleMessage
+    const setMessage =
+      kind === 'technical'
+        ? setTechMessage
+        : kind === 'labour'
+          ? setLabourMessage
+          : setPeopleMessage
 
     setMessage(null)
 
@@ -151,7 +191,11 @@ export default function StructureView({
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(
-            kind === 'technical' ? actual : { participants }
+            kind === 'technical'
+              ? actual
+              : kind === 'labour'
+                ? { labour: labour.map((item) => ({ memberId: item.memberId })) }
+                : { participants }
           ),
         }
       )
@@ -161,6 +205,7 @@ export default function StructureView({
       setData(body)
 
       if (kind === 'technical') setActual(body.actual)
+      else if (kind === 'labour') setLabour(body.labour)
       else setParticipants(body.participants)
 
       setMessage({ ok: true, text: 'Saved.' })
@@ -177,7 +222,7 @@ export default function StructureView({
 
   function leave() {
     if (
-      (techDirty || peopleDirty) &&
+      (techDirty || peopleDirty || labourDirty) &&
       !window.confirm(
         'There are unsaved changes. Change the structure without saving them?'
       )
@@ -228,23 +273,23 @@ export default function StructureView({
 
   if (!data || !actual) return <p role="status">Opening the structure…</p>
 
-  // View Estimate: the estimate, read only. Only Download and Close work.
-  if (showEstimate) {
-    return (
-      <EstimatesWorkspace
-        key={`view-${data.estimateId}`}
-        locationId={locationId}
-        locationName={locationName}
-        locationSpsCode={locationSpsCode}
-        openEstimateId={data.estimateId}
-        viewOnly
-        onClose={() => setShowEstimate(false)}
-      />
-    )
-  }
-
+  // View Estimate opens the estimate read only. The structure screen stays
+  // alive behind it (only hidden), so an open Measurement Book, its task rows
+  // and any unsaved typing are exactly as they were when Close is pressed.
   return (
-    <div style={pageStyle}>
+    <>
+      {showEstimate && (
+        <EstimatesWorkspace
+          key={`view-${data.estimateId}`}
+          locationId={locationId}
+          locationName={locationName}
+          locationSpsCode={locationSpsCode}
+          openEstimateId={data.estimateId}
+          viewOnly
+          onClose={() => setShowEstimate(false)}
+        />
+      )}
+    <div style={showEstimate ? { ...pageStyle, display: 'none' } : pageStyle}>
       <div style={headerStyle}>
         <div style={headerTopStyle}>
           <strong style={{ fontSize: '18px' }}>{data.structureName}</strong>
@@ -300,7 +345,8 @@ export default function StructureView({
           .map((item) => {
           const unsaved =
             (item.id === 'technical' && techDirty) ||
-            (item.id === 'participants' && peopleDirty)
+            (item.id === 'participants' && peopleDirty) ||
+            (item.id === 'labour' && labourDirty)
 
           return (
             <button
@@ -365,6 +411,27 @@ export default function StructureView({
         />
       )}
 
+      {tab === 'labour' && (
+        <StructureLabour
+          data={data}
+          labour={labour}
+          canEdit={canEdit}
+          dirty={labourDirty}
+          saving={saving === 'labour'}
+          message={labourMessage}
+          onChange={(next) => {
+            setLabourMessage(null)
+            setLabour(next)
+          }}
+          onSave={() => void save('labour')}
+          onReset={() => {
+            setLabourMessage(null)
+            setLabour(data.labour)
+          }}
+          onBack={() => setTab('overview')}
+        />
+      )}
+
       {tab === 'mb' && (
         <MeasurementBook
           data={data}
@@ -388,5 +455,6 @@ export default function StructureView({
         />
       )}
     </div>
+    </>
   )
 }

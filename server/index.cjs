@@ -80,6 +80,8 @@ app.use(
   '/api/watershed/structure-entry',
   require('./programs/watershed/structures/structure-entry.cjs')(pool)
 )
+const { normalizeCensusCode } = require('./common/masters/census-code.cjs')
+
 function validateState(body) {
   const name =
     typeof body?.name === 'string' ? body.name.trim() : ''
@@ -93,11 +95,13 @@ function validateState(body) {
     return { error: 'Enter State Name and Census Code.' }
   }
 
-  if (!/^\d+$/.test(censusCode)) {
-    return { error: 'Census Code must contain digits only.' }
+  const checked = normalizeCensusCode('state', censusCode)
+
+  if (checked.error) {
+    return { error: checked.error }
   }
 
-  return { name, censusCode }
+  return { name, censusCode: checked.code }
 }
 
 function databaseError(error, res) {
@@ -112,6 +116,37 @@ function databaseError(error, res) {
   return res.status(500).json({
     message: 'Unable to complete the request. Please try again.',
   })
+}
+
+async function deleteMasterRecord(req, res, table, label) {
+  const id = String(req.params.id)
+
+  if (!/^[1-9]\d{0,17}$/.test(id)) {
+    return res.status(400).json({ message: `Invalid ${label} record ID.` })
+  }
+
+  try {
+    const result = await pool.query(
+      `DELETE FROM ${table} WHERE id = $1 RETURNING id`,
+      [id]
+    )
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: `${label} not found.` })
+    }
+
+    res.json({ message: `${label} deleted.` })
+  } catch (error) {
+    if (error.code === '23503') {
+      return res.status(409).json({
+        message: `This ${label} is in use by other records and cannot be deleted.`,
+      })
+    }
+
+    console.error(`${label} delete failed. Code:`, error.code)
+
+    res.status(500).json({ message: `Unable to delete the ${label}.` })
+  }
 }
 
 const stateColumns = `
@@ -154,6 +189,14 @@ app.post('/api/states', async (req, res) => {
   } catch (error) {
     databaseError(error, res)
   }
+})
+
+app.delete('/api/states/:id', async (req, res) => {
+  await deleteMasterRecord(req, res, 'public.states', 'State')
+})
+
+app.delete('/api/districts/:id', async (req, res) => {
+  await deleteMasterRecord(req, res, 'public.districts', 'District')
 })
 
 app.put('/api/states/:id', async (req, res) => {
@@ -209,18 +252,29 @@ function validateDistrict(body) {
     }
   }
 
-  if (!/^\d+$/.test(censusCode)) {
-    return { error: 'Census Code must contain digits only.' }
+  const checked = normalizeCensusCode('district', censusCode)
+
+  if (checked.error) {
+    return { error: checked.error }
   }
 
   if (!/^[1-9]\d*$/.test(stateId)) {
     return { error: 'Select a valid State.' }
   }
 
-  return { name, censusCode, stateId }
+  return { name, censusCode: checked.code, stateId }
 }
 
 function districtError(error, res) {
+  if (
+    error.code === '23505' &&
+    String(error.constraint).includes('census_code_unique')
+  ) {
+    return res.status(409).json({
+      message: 'This Census Code is already used by another District.',
+    })
+  }
+
   if (error.code === '23505') {
     return res.status(409).json({
       message:

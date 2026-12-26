@@ -1,4 +1,5 @@
 const express = require('express')
+const addDeleteRoute = require('./delete-route.cjs')
 
 module.exports = function createPanchayatRouter(pool) {
   const router = express.Router({ mergeParams: true })
@@ -51,6 +52,13 @@ module.exports = function createPanchayatRouter(pool) {
   }
 
   function handleError(error, res) {
+    if (error.code === '23505') {
+      return res.status(409).json({
+        message:
+          'A Panchayat with this name already exists in the same Block and Sub-District.',
+      })
+    }
+
     if (error.code === '23503') {
       return res.status(400).json({
         message:
@@ -242,6 +250,8 @@ module.exports = function createPanchayatRouter(pool) {
       handleError(error, res)
     }
   })
+
+  addDeleteRoute(router, pool, { table: 'public.panchayats', label: 'Panchayat', locationScoped: true })
 
   return router
 }

@@ -58,4 +58,8 @@ CREATE TABLE public.panchayats (
         REFERENCES public.subdistricts(id, district_id)
 );
 
+-- A Panchayat name is used once inside the same Block and Sub-District.
+CREATE UNIQUE INDEX panchayats_block_subdistrict_name_unique
+    ON public.panchayats (block_id, subdistrict_id, LOWER(BTRIM(name)));
+
 COMMIT;

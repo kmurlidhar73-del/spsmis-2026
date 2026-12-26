@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { deleteRecord } from '../common/deleteRecord'
 
 type BlockRecord = {
   id: string
@@ -71,6 +72,7 @@ export default function PanchayatMasterPage({
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
   const busy = loading || loadFailed || saving
@@ -129,7 +131,7 @@ export default function PanchayatMasterPage({
       } catch (error) {
         if (!controller.signal.aborted) {
           setLoadFailed(true)
-          setMessage(
+          setError(
             error instanceof Error
               ? error.message
               : 'Unable to load records.'
@@ -154,6 +156,33 @@ export default function PanchayatMasterPage({
     setRemark('')
   }
 
+    async function deleteSelected() {
+    if (busy || !editing) return
+
+    const result = await deleteRecord(
+      `${endpoint}/${encodeURIComponent(editing.id)}`,
+      `Panchayat ${editing.name}`
+    )
+
+    if (result.status === 'cancelled') return
+
+    if (result.status === 'failed') {
+      setError(result.message)
+      return
+    }
+
+    setRecords((current) =>
+      current.filter((record) => record.id !== editing.id)
+    )
+    clearForm()
+    setMessage(result.message)
+  }
+
+  function clearNotice() {
+    setMessage('')
+    setError('')
+  }
+
   function editRecord(record: PanchayatRecord) {
     if (busy) return
 
@@ -162,21 +191,19 @@ export default function PanchayatMasterPage({
     setBlockId(record.blockId)
     setSubdistrictId(record.subdistrictId)
     setRemark(record.remark)
-    setMessage('')
+    clearNotice()
   }
 
   async function saveRecord() {
     if (busy) return
 
     if (!name.trim() || !selectedBlock || !validSelection) {
-      setMessage(
-        'Enter Panchayat Name and select a Block and matching Sub-District.'
-      )
+      setError('Enter Panchayat Name and select a Block and matching Sub-District.')
       return
     }
 
     setSaving(true)
-    setMessage('')
+    clearNotice()
 
     try {
       const response = await fetch(
@@ -229,7 +256,7 @@ export default function PanchayatMasterPage({
           : 'Panchayat saved to the database.'
       )
     } catch (error) {
-      setMessage(
+      setError(
         error instanceof Error
           ? error.message
           : 'Unable to save Panchayat.'
@@ -561,15 +588,32 @@ export default function PanchayatMasterPage({
                     className="pm-button pm-secondary"
                     onClick={() => {
                       clearForm()
-                      setMessage('')
+                      clearNotice()
                     }}
                   >
                     {editing ? 'Cancel Edit' : 'Clear'}
                   </button>
+                  {editing && (
+                    <button
+                      type="button"
+                      className="pm-button pm-secondary"
+                      disabled={busy}
+                      onClick={() => void deleteSelected()}
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               </fieldset>
 
-              <p role="status">{message}</p>
+              {error && (
+                <p role="alert" className="form-alert">
+                  {error}
+                </p>
+              )}
+              <p role="status" className="form-ok">
+                {message}
+              </p>
             </div>
           </form>
 
@@ -597,7 +641,7 @@ export default function PanchayatMasterPage({
                     type="button"
                     className="pm-button"
                     onClick={() => {
-                      setMessage('')
+                      clearNotice()
                       setReloadKey((value) => value + 1)
                     }}
                   >

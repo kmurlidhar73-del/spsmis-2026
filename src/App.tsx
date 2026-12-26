@@ -12,6 +12,7 @@ import FunderMasterPage from './masters/funder/FunderMasterPage'
 import ProgramMasterPage from './masters/program/ProgramMasterPage'
 import StaffMasterPage from './masters/staff/StaffMasterPage'
 import VendorMasterPage from './masters/vendors/VendorMasterPage'
+import BackBar from './common/BackBar'
 import WatershedAdminPage from './programs/watershed/WatershedAdminPage'
 
 type Screen =
@@ -91,15 +92,87 @@ export default function App() {
       )}
 
       {screen === 'location' && <LocationPage />}
-      {screen === 'state' && <StateMasterPage />}
-      {screen === 'district' && <DistrictMasterPage />}
-      {screen === 'block' && <BlockMasterPage />}
-      {screen === 'subdistrict' && <SubDistrictMasterPage />}
-      {screen === 'location-master' && <LocationMasterPage />}
-      {screen === 'bank' && <BankMasterPage />}
-      {screen === 'funder' && <FunderMasterPage />}
-      {screen === 'program' && <ProgramMasterPage />}
-      {screen === 'staff' && <StaffMasterPage />}
+      {screen === 'state' && (
+        <>
+          <BackBar
+            label="Back to Admin"
+            onBack={() => setScreen('admin')}
+          />
+          <StateMasterPage />
+        </>
+      )}
+      {screen === 'district' && (
+        <>
+          <BackBar
+            label="Back to Admin"
+            onBack={() => setScreen('admin')}
+          />
+          <DistrictMasterPage />
+        </>
+      )}
+      {screen === 'block' && (
+        <>
+          <BackBar
+            label="Back to Admin"
+            onBack={() => setScreen('admin')}
+          />
+          <BlockMasterPage />
+        </>
+      )}
+      {screen === 'subdistrict' && (
+        <>
+          <BackBar
+            label="Back to Admin"
+            onBack={() => setScreen('admin')}
+          />
+          <SubDistrictMasterPage />
+        </>
+      )}
+      {screen === 'location-master' && (
+        <>
+          <BackBar
+            label="Back to Admin"
+            onBack={() => setScreen('admin')}
+          />
+          <LocationMasterPage />
+        </>
+      )}
+      {screen === 'bank' && (
+        <>
+          <BackBar
+            label="Back to Admin"
+            onBack={() => setScreen('admin')}
+          />
+          <BankMasterPage />
+        </>
+      )}
+      {screen === 'funder' && (
+        <>
+          <BackBar
+            label="Back to Admin"
+            onBack={() => setScreen('admin')}
+          />
+          <FunderMasterPage />
+        </>
+      )}
+      {screen === 'program' && (
+        <>
+          <BackBar
+            label="Back to Admin"
+            onBack={() => setScreen('admin')}
+          />
+          <ProgramMasterPage />
+        </>
+      )}
+      {screen === 'staff' && (
+        <>
+          <BackBar
+            label="Back to Admin"
+            onBack={() => setScreen('admin')}
+          />
+          <StaffMasterPage />
+        </>
+      )}
       {screen === 'vendor' && (
         <VendorMasterPage onClose={() => setScreen('admin')} />
       )}

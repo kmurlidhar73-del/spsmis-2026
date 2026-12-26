@@ -59,6 +59,48 @@ module.exports = function createVendorRouter(pool) {
     return result.rows[0]
   }
 
+  // Format rules for Vendor identification numbers. Empty values are fine
+  // (the fields are optional); a filled value must match its format.
+  // Capital letters and no spaces are applied automatically.
+  function cleanVendorIds(body) {
+    const text = (value) => String(value ?? '').trim()
+    const compact = (value) => text(value).replace(/\s+/g, '')
+
+    const pan = compact(body.pan).toUpperCase()
+    const gst = compact(body.gstRegistrationNo).toUpperCase()
+    const pin = compact(body.pinCode)
+    const contact = compact(body.contactNumber)
+    const account = compact(body.accountNumber)
+
+    const rules = [
+      [pan, /^[A-Z]{5}[0-9]{4}[A-Z]$/, 'PAN must be 10 characters like ABCDE1234F.'],
+      [
+        gst,
+        /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/,
+        'GST Registration No. must be 15 characters like 23ABCDE1234F1Z5.',
+      ],
+      [pin, /^[1-9][0-9]{5}$/, 'PIN Code must be exactly 6 digits.'],
+      [contact, /^[0-9]{10}$/, 'Contact Number must be exactly 10 digits.'],
+      [
+        account,
+        /^[0-9]{9,18}$/,
+        'Account Number must be digits only (9 to 18 digits).',
+      ],
+    ]
+
+    for (const [value, pattern, message] of rules) {
+      if (value && !pattern.test(value)) return { error: message }
+    }
+
+    body.pan = pan
+    body.gstRegistrationNo = gst
+    body.pinCode = pin
+    body.contactNumber = contact
+    body.accountNumber = account
+
+    return {}
+  }
+
   const handleError = (res, error) => {
     console.error('Vendor API error:', error)
 
@@ -69,8 +111,18 @@ module.exports = function createVendorRouter(pool) {
     }
 
     if (error.code === '23505') {
+      const name = String(error.constraint)
+      const known = [
+        ['pan', 'This PAN already belongs to another Vendor.'],
+        ['gst', 'This GST Registration No. already belongs to another Vendor.'],
+        [
+          'bank_account',
+          'This Bank Account is already saved for another Vendor.',
+        ],
+      ].find(([part]) => name.includes(part))
+
       return res.status(409).json({
-        error: 'Duplicate vendor record.',
+        error: known ? known[1] : 'Duplicate vendor record.',
       })
     }
 
@@ -186,6 +238,12 @@ module.exports = function createVendorRouter(pool) {
         })
       }
 
+      const idCheck = cleanVendorIds(body)
+
+      if (idCheck.error) {
+        return res.status(400).json({ error: idCheck.error })
+      }
+
       const districtId = body.districtId || null
       const bankId = body.bankId || null
 
@@ -287,6 +345,12 @@ module.exports = function createVendorRouter(pool) {
         return res.status(400).json({
           error: 'Vendor Name is required.',
         })
+      }
+
+      const idCheck = cleanVendorIds(body)
+
+      if (idCheck.error) {
+        return res.status(400).json({ error: idCheck.error })
       }
 
       const districtId = body.districtId || null

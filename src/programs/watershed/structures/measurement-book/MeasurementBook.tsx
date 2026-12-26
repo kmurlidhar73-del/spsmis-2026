@@ -17,8 +17,8 @@ import {
   noteStyle,
   primaryButtonStyle,
   smallLabelStyle,
-} from './structureStyles'
-import type { StructureData } from './structureTypes'
+} from '../components/structureStyles'
+import type { StructureData } from '../components/structureTypes'
 
 // Measurement Book tab: slim structure bar, header (one row), entry list,
 // and the slim strip to add or change an entry. Tasks come in the next step.

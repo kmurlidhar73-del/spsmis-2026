@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { GREEN, GREEN_DARK, GREY_LINE, MUTED, buttonStyle } from './structureStyles'
+import { GREEN, GREEN_DARK, GREY_LINE, MUTED, buttonStyle } from '../components/structureStyles'
 import { dmy } from './measurementBookTypes'
 
 // Full window listing the SOR master. Click an SOR number to choose it.

@@ -45,8 +45,10 @@ CREATE TABLE public.villages (
   name TEXT NOT NULL
     CHECK (BTRIM(name) <> ''),
 
+  -- Census 2011 Village code: exactly 6 digits, 000001 to 799999.
   census_code TEXT NOT NULL
-    CHECK (census_code ~ '^[0-9]+$'),
+    CONSTRAINT villages_census_code_digits
+    CHECK (census_code ~ '^[0-7][0-9]{5}$' AND census_code <> '000000'),
 
   panchayat_id BIGINT NOT NULL,
 
@@ -81,6 +83,14 @@ CREATE TABLE public.villages (
     )
     ON UPDATE CASCADE
 );
+
+-- Census 2011 codes are unique in the whole country.
+CREATE UNIQUE INDEX villages_census_code_unique
+ON public.villages (census_code);
+
+-- A Village name is used once inside the same Panchayat.
+CREATE UNIQUE INDEX villages_panchayat_name_unique
+ON public.villages (panchayat_id, LOWER(BTRIM(name)));
 
 CREATE INDEX villages_location_idx
 ON public.villages(location_id);

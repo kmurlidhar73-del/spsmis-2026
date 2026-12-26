@@ -307,12 +307,26 @@ module.exports = function (pool) {
     ['averageSlopePct', 'average_slope_pct'],
   ]
 
+  // What the Labour tab shows for one person (read from the Member).
+  const LABOUR_COLUMNS = `
+    m.id::text AS "memberId",
+    m.name,
+    m.father_husband_name AS "fatherHusbandName",
+    v.name AS "villageName",
+    m.location_id::text AS "locationId",
+    l.name AS "locationName",
+    m.member_sssm_id AS "memberSssmId",
+    m.job_card_member_id AS "jobCardMemberId",
+    m.account_number AS "accountNumber"
+  `
+
   // Started = any Actual number or participant is saved. (Measurement
   // Book entries and payments will be added to this check when built.)
   async function isStarted(db, root) {
     const found = await db.query(
       `SELECT EXISTS (SELECT 1 FROM public.structure_contour_bund WHERE estimate_id = $1)
            OR EXISTS (SELECT 1 FROM public.structure_participants WHERE estimate_id = $1)
+           OR EXISTS (SELECT 1 FROM public.structure_labour WHERE estimate_id = $1)
            OR EXISTS (SELECT 1 FROM public.structure_measurement_book WHERE estimate_id = $1)
               AS started`,
       [root]
@@ -438,8 +452,23 @@ module.exports = function (pool) {
       [root]
     )
 
+    // Labour (workers of this structure), saved as Member ids only; the
+    // screen reads the Member's name, IDs and account from the Member list.
+    const labour = await pool.query(
+      `SELECT ${LABOUR_COLUMNS}
+       FROM public.structure_labour sl
+       JOIN public.members m ON m.id = sl.member_id
+       JOIN public.households h ON h.id = m.household_id
+       JOIN public.villages v ON v.id = h.village_id
+       JOIN public.locations l ON l.id = m.location_id
+       WHERE sl.estimate_id = $1
+       ORDER BY m.name, m.father_husband_name, m.id`,
+      [root]
+    )
+
     return {
       rootId: root,
+      labour: labour.rows,
       ...head.rows[0],
       canRemove: !(await isStarted(pool, root)),
       workStatus: (await workStatusOf(root)),
@@ -815,6 +844,190 @@ module.exports = function (pool) {
 
       res.json(await loadStructure(req.params.id))
     } catch (error) {
+      handleError(error, res)
+    }
+  })
+
+  // ===== Section 5: saving the Labour list =============================
+  // The whole list is saved at once (Save button). A Member can be in the
+  // list only once; every Member must belong to the structure's Location.
+
+  // Labour may come from this structure's own Location or from any other
+  // Location that runs the Watershed program.
+  async function labourLocationIds(db, ownLocationId) {
+    const result = await db.query(
+      `SELECT DISTINCT l.id::text AS id
+       FROM public.locations l
+       JOIN public.location_programs lp ON lp.location_id = l.id
+       JOIN public.programs p ON p.id = lp.program_id
+       WHERE p.code = 'WS'`
+    )
+
+    return [...new Set([String(ownLocationId), ...result.rows.map((r) => r.id)])]
+  }
+
+  // The Locations the Labour picker may offer (this structure's own first).
+  router.get('/:id/labour-locations', async (req, res) => {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid Estimate.' })
+    }
+
+    try {
+      const cur = await currentEstimate(pool, req.params.id)
+      const ids = await labourLocationIds(pool, cur.location_id)
+      const result = await pool.query(
+        `SELECT id::text AS id, name, sps_code AS "spsCode"
+         FROM public.locations WHERE id = ANY($1::bigint[]) ORDER BY name`,
+        [ids]
+      )
+
+      res.json({
+        ownLocationId: String(cur.location_id),
+        locations: result.rows,
+      })
+    } catch (error) {
+      handleError(error, res)
+    }
+  })
+
+  // The Members of one allowed Location, for the Labour picker.
+  router.get('/:id/labour-members', async (req, res) => {
+    const from = String(req.query.from ?? '')
+
+    if (!validId(req.params.id) || !validId(from)) {
+      return res.status(400).json({ message: 'Invalid request.' })
+    }
+
+    try {
+      const cur = await currentEstimate(pool, req.params.id)
+      const allowed = await labourLocationIds(pool, cur.location_id)
+
+      if (!allowed.includes(from)) {
+        return res.status(400).json({
+          message: 'People of that Location cannot be used for this structure.',
+        })
+      }
+
+      const result = await pool.query(
+        `SELECT ${LABOUR_COLUMNS}
+         FROM public.members m
+         JOIN public.households h ON h.id = m.household_id
+         JOIN public.villages v ON v.id = h.village_id
+         JOIN public.locations l ON l.id = m.location_id
+         WHERE m.location_id = $1
+         ORDER BY m.name, m.father_husband_name, m.id`,
+        [from]
+      )
+
+      res.json(result.rows)
+    } catch (error) {
+      handleError(error, res)
+    }
+  })
+
+  router.put('/:id/labour', async (req, res) => {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid Estimate.' })
+    }
+
+    const list = req.body?.labour
+
+    if (!Array.isArray(list) || list.length > 5000) {
+      return res.status(400).json({ message: 'The Labour list is not valid.' })
+    }
+
+    const memberIds = []
+
+    for (const item of list) {
+      const id = String(item?.memberId ?? '').trim()
+
+      if (!validId(id)) {
+        return res
+          .status(400)
+          .json({ message: 'Select a Member for every Labour row.' })
+      }
+
+      if (memberIds.includes(id)) {
+        return res.status(400).json({
+          message: 'The same person cannot be added twice to one structure.',
+        })
+      }
+
+      memberIds.push(id)
+    }
+
+    try {
+      await inTransaction(async (client) => {
+        const cur = await currentEstimate(client, req.params.id)
+        const root = rootOf(cur)
+        const filter = await filterColumns(client, root)
+
+        if (memberIds.length > 0) {
+          const allowed = await labourLocationIds(client, cur.location_id)
+          const found = await client.query(
+            `SELECT id FROM public.members
+             WHERE id = ANY($1::bigint[]) AND location_id = ANY($2::bigint[])`,
+            [memberIds, allowed]
+          )
+
+          if (found.rows.length !== memberIds.length) {
+            throw httpError(
+              400,
+              'A person in the Labour list belongs to a Location that cannot be used for this structure.'
+            )
+          }
+
+          // A Labour payment goes to a bank account, so every person in the
+          // list must have one.
+          const noAccount = await client.query(
+            `SELECT name FROM public.members
+             WHERE id = ANY($1::bigint[])
+               AND COALESCE(account_number, '') = ''
+             ORDER BY name`,
+            [memberIds]
+          )
+
+          if (noAccount.rows.length > 0) {
+            throw httpError(
+              400,
+              `${noAccount.rows.map((r) => r.name).join(', ')} ${
+                noAccount.rows.length === 1 ? 'has' : 'have'
+              } no account number, so cannot be added. Add the account number in the Household Master first.`
+            )
+          }
+        }
+
+        await client.query(
+          'DELETE FROM public.structure_labour WHERE estimate_id = $1',
+          [root]
+        )
+
+        for (const memberId of memberIds) {
+          await client.query(
+            `INSERT INTO public.structure_labour
+               (estimate_id, location_sps_code, village_census_code,
+                village_id, structure_code, member_id)
+             VALUES ($1, $2, $3, $4, $5, $6)`,
+            [
+              root,
+              filter.location_sps_code,
+              filter.village_census_code,
+              filter.village_id,
+              filter.structure_code,
+              memberId,
+            ]
+          )
+        }
+      })
+
+      res.json(await loadStructure(req.params.id))
+    } catch (error) {
+      if (error.code === '23505') {
+        return res.status(400).json({
+          message: 'The same person cannot be added twice to one structure.',
+        })
+      }
+
       handleError(error, res)
     }
   })

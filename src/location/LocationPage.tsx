@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
+import BackBar from '../common/BackBar'
 import VillageMasterPage from '../masters/village/VillageMasterPage'
 import PanchayatMasterPage from '../masters/panchayat/PanchayatMasterPage'
 import HouseholdMasterPage from '../masters/household/HouseholdMasterPage'
 import LandRecordMasterPage from '../programs/watershed/masters/LandRecordMasterPage'
 import LocationProjectsPage from '../programs/watershed/projects/LocationProjectsPage'
 import ReportsPage from '../programs/watershed/reports/ReportsPage'
-import StructureEntryWorkspace from '../programs/watershed/structures/StructureEntryWorkspace'
+import StructureEntryWorkspace from '../programs/watershed/structures/pages/StructureEntryWorkspace'
 import EstimatesWorkspace from '../programs/watershed/estimates/pages/EstimatesWorkspace'
 
 type Location = {
   id: string
   spsCode: string
   name: string
+  stateName?: string
 }
 
 // A Program that runs at the selected Location (Location Master decides).
@@ -495,16 +497,22 @@ export default function LocationPage() {
                 {activeMaster === 'household' && (
                   <div style={{ marginTop: '24px' }}>
                     <HouseholdMasterPage
+                      onBack={() => setActiveMaster(null)}
                       key={selectedLocation.id}
                       locationId={selectedLocation.id}
                       locationName={selectedLocation.name}
                       locationSpsCode={selectedLocation.spsCode}
+                      stateName={selectedLocation.stateName}
                     />
                   </div>
                 )}
 
                 {activeMaster === 'panchayat' && (
                   <div style={{ marginTop: '24px' }}>
+                    <BackBar
+                      label="Back to Location masters"
+                      onBack={() => setActiveMaster(null)}
+                    />
                     <PanchayatMasterPage
                       key={selectedLocation.id}
                       locationId={selectedLocation.id}
@@ -516,6 +524,10 @@ export default function LocationPage() {
 
                 {activeMaster === 'village' && (
                   <div style={{ marginTop: '24px' }}>
+                    <BackBar
+                      label="Back to Location masters"
+                      onBack={() => setActiveMaster(null)}
+                    />
                     <VillageMasterPage
                       key={selectedLocation.id}
                       locationId={selectedLocation.id}
@@ -527,6 +539,10 @@ export default function LocationPage() {
 
                 {activeMaster === 'land-record' && (
                   <div style={{ marginTop: '24px' }}>
+                    <BackBar
+                      label="Back to Location masters"
+                      onBack={() => setActiveMaster(null)}
+                    />
                     <LandRecordMasterPage
                       key={selectedLocation.id}
                       locationId={selectedLocation.id}

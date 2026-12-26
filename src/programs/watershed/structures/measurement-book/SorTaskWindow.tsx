@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { GREEN, GREEN_DARK, GREY_LINE, MUTED, buttonStyle } from './structureStyles'
+import { GREEN, GREEN_DARK, GREY_LINE, MUTED, buttonStyle } from '../components/structureStyles'
 
 // Full window listing the tasks of one SOR. Click a task number to choose it.
 // Search by task number and by words of the description.

@@ -66,6 +66,7 @@ export default function SorEntryMasterPage() {
   const [saving, setSaving] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
   const busy = loading || saving
@@ -127,7 +128,12 @@ export default function SorEntryMasterPage() {
     setAppliedDate(record.appliedDate)
     setDistrictId(record.districtId)
     setRemark(record.remark)
+    clearNotice()
+  }
+
+  function clearNotice() {
     setMessage('')
+    setError('')
   }
 
   async function saveRecord(event: FormEvent<HTMLFormElement>) {
@@ -136,12 +142,12 @@ export default function SorEntryMasterPage() {
     if (busy || loadError) return
 
     if (!appliedDate || !districtId) {
-      setMessage('Enter Applied Date and select a District.')
+      setError('Enter Applied Date and select a District.')
       return
     }
 
     setSaving(true)
-    setMessage('')
+    clearNotice()
 
     try {
       const saved = await readResponse<SaveResult>(
@@ -183,7 +189,7 @@ export default function SorEntryMasterPage() {
         )
       }
     } catch (error) {
-      setMessage(
+      setError(
         error instanceof Error
           ? error.message
           : 'Unable to save the SOR.'
@@ -507,14 +513,19 @@ export default function SorEntryMasterPage() {
                 disabled={saving}
                 onClick={() => {
                   clearForm()
-                  setMessage('')
+                  clearNotice()
                 }}
               >
                 {editing ? 'Cancel Edit' : 'Clear'}
               </button>
             </div>
 
-            <p role="status" style={{ marginBottom: 0 }}>
+            {error && (
+              <p role="alert" className="form-alert">
+                {error}
+              </p>
+            )}
+            <p role="status" className="form-ok">
               {message}
             </p>
           </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { deleteRecord } from '../common/deleteRecord'
 
 type StateRecord = {
   id: string
@@ -35,6 +36,7 @@ export default function DistrictMasterPage() {
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
   const busy = loading || loadFailed || saving
@@ -82,7 +84,7 @@ export default function DistrictMasterPage() {
       } catch (error) {
         if (!controller.signal.aborted) {
           setLoadFailed(true)
-          setMessage(
+          setError(
             error instanceof Error
               ? error.message
               : 'Unable to load records.'
@@ -106,6 +108,33 @@ export default function DistrictMasterPage() {
     setStateId('')
   }
 
+    async function deleteSelected() {
+    if (busy || !editing) return
+
+    const result = await deleteRecord(
+      `/api/districts/${editing.id}`,
+      `District ${editing.name}`
+    )
+
+    if (result.status === 'cancelled') return
+
+    if (result.status === 'failed') {
+      setError(result.message)
+      return
+    }
+
+    setRecords((current) =>
+      current.filter((record) => record.id !== editing.id)
+    )
+    clearForm()
+    setMessage(result.message)
+  }
+
+  function clearNotice() {
+    setMessage('')
+    setError('')
+  }
+
   function editRecord(record: DistrictRecord) {
     if (busy) return
 
@@ -113,29 +142,29 @@ export default function DistrictMasterPage() {
     setName(record.name)
     setCensusCode(record.censusCode)
     setStateId(record.stateId)
-    setMessage('')
+    clearNotice()
   }
 
   async function saveRecord() {
     if (cannotSave) return
 
     if (!name.trim() || !censusCode.trim() || !stateId) {
-      setMessage('Enter District Name, Census Code and select a State.')
+      setError('Enter District Name, Census Code and select a State.')
       return
     }
 
     if (!/^\d+$/.test(censusCode.trim())) {
-      setMessage('Census Code must contain digits only.')
+      setError('Census Code must contain digits only.')
       return
     }
 
     if (!states.some((state) => state.id === stateId)) {
-      setMessage('Select a valid State.')
+      setError('Select a valid State.')
       return
     }
 
     setSaving(true)
-    setMessage('')
+    clearNotice()
 
     try {
       const response = await fetch(
@@ -172,7 +201,7 @@ export default function DistrictMasterPage() {
           : 'District saved to the database.'
       )
     } catch (error) {
-      setMessage(
+      setError(
         error instanceof Error
           ? error.message
           : 'Unable to save district.'
@@ -406,6 +435,10 @@ export default function DistrictMasterPage() {
                     onChange={(event) => setCensusCode(event.target.value)}
                     inputMode="numeric"
                     pattern="[0-9]+"
+                    maxLength={3}
+                    title="3 digits (zeros in front count)"
+                    placeholder="e.g. 001"
+
                     required
                   />
                 </div>
@@ -424,11 +457,21 @@ export default function DistrictMasterPage() {
                     className="dm-button dm-secondary"
                     onClick={() => {
                       clearForm()
-                      setMessage('')
+                      clearNotice()
                     }}
                   >
                     {editing ? 'Cancel Edit' : 'Clear'}
                   </button>
+                  {editing && (
+                    <button
+                      type="button"
+                      className="dm-button dm-secondary"
+                      disabled={busy}
+                      onClick={() => void deleteSelected()}
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               </fieldset>
 
@@ -436,7 +479,14 @@ export default function DistrictMasterPage() {
                 <p>Add a State in State Master before adding Districts.</p>
               )}
 
-              <p role="status">{message}</p>
+              {error && (
+                <p role="alert" className="form-alert">
+                  {error}
+                </p>
+              )}
+              <p role="status" className="form-ok">
+                {message}
+              </p>
             </div>
           </form>
 
@@ -463,7 +513,7 @@ export default function DistrictMasterPage() {
                     type="button"
                     className="dm-button"
                     onClick={() => {
-                      setMessage('')
+                      clearNotice()
                       setReloadKey((value) => value + 1)
                     }}
                   >

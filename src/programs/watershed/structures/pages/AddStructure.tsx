@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import FindStructure from '../common/FindStructure'
-import { buttonStyle } from './structureStyles'
+import FindStructure from '../../common/FindStructure'
+import { buttonStyle } from '../components/structureStyles'
 
 // Add Structure (Program Admin only): pick sanctioned estimates that are
 // ready for construction and not added yet, then add them to Structure

@@ -1,4 +1,6 @@
 const express = require('express')
+const { normalizeCensusCode } = require('./census-code.cjs')
+const addDeleteRoute = require('./delete-route.cjs')
 
 module.exports = function createSubDistrictRouter(pool) {
   const router = express.Router()
@@ -35,18 +37,29 @@ module.exports = function createSubDistrictRouter(pool) {
       }
     }
 
-    if (!/^\d+$/.test(censusCode)) {
-      return { error: 'Census Code must contain digits only.' }
+    const checked = normalizeCensusCode('subdistrict', censusCode)
+
+    if (checked.error) {
+      return { error: checked.error }
     }
 
     if (!validId(districtId)) {
       return { error: 'Select a valid District.' }
     }
 
-    return { name, censusCode, districtId, remark }
+    return { name, censusCode: checked.code, districtId, remark }
   }
 
   function handleError(error, res) {
+    if (
+      error.code === '23505' &&
+      String(error.constraint).includes('census_code_unique')
+    ) {
+      return res.status(409).json({
+        message: 'This Census Code is already used by another Sub-District.',
+      })
+    }
+
     if (error.code === '23505') {
       return res.status(409).json({
         message:
@@ -169,6 +182,8 @@ module.exports = function createSubDistrictRouter(pool) {
       handleError(error, res)
     }
   })
+
+  addDeleteRoute(router, pool, { table: 'public.subdistricts', label: 'Sub-District' })
 
   return router
 }

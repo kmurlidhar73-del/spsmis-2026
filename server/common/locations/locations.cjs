@@ -1,4 +1,5 @@
 const express = require('express')
+const addDeleteRoute = require('../masters/delete-route.cjs')
 
 module.exports = function createLocationRouter(pool) {
   const router = express.Router()
@@ -253,6 +254,8 @@ module.exports = function createLocationRouter(pool) {
       handleError(error, res)
     }
   })
+
+  addDeleteRoute(router, pool, { table: 'public.locations', label: 'Location' })
 
   return router
 }

@@ -1,5 +1,5 @@
-import { PdfDocument, PAGE_W, textWidth } from '../common/simplePdf'
-import type { PdfPage } from '../common/simplePdf'
+import { PdfDocument, PAGE_W, textWidth } from '../../common/simplePdf'
+import type { PdfPage } from '../../common/simplePdf'
 import { basicRows } from './StructureBasicDetails'
 import {
   buttonStyle,
@@ -11,7 +11,7 @@ import {
   tdBoxStyle,
   tdLabelStyle,
   thStyle,
-} from './structureStyles'
+} from '../components/structureStyles'
 import {
   actualTotalLength,
   actualValue,
@@ -20,8 +20,8 @@ import {
   estimatedValue,
   plain,
   technicalRows,
-} from './structureTypes'
-import type { StructureData } from './structureTypes'
+} from '../components/structureTypes'
+import type { StructureData } from '../components/structureTypes'
 
 // Comparison: numbers only, Estimated beside Actual, no Difference column.
 // It always uses the SAVED Actual values. Printable as a PDF.

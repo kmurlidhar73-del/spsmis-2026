@@ -22,6 +22,7 @@ type MasterLayoutProps = {
   busy: boolean
   onSubmit: () => void
   onClear: () => void
+  onDelete?: () => void
   extraActions?: ReactNode
   error: string
   message: string
@@ -79,6 +80,7 @@ export default function MasterLayout({
   busy,
   onSubmit,
   onClear,
+  onDelete,
   extraActions,
   error,
   message,
@@ -137,6 +139,16 @@ export default function MasterLayout({
                   >
                     {editing ? 'Cancel Edit' : 'Clear'}
                   </button>
+
+                  {editing && onDelete && (
+                    <button
+                      type="button"
+                      className="mst-button mst-secondary"
+                      onClick={onDelete}
+                    >
+                      Delete
+                    </button>
+                  )}
 
                   {extraActions}
                 </div>

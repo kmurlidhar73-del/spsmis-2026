@@ -14,7 +14,7 @@ import {
   errorBoxStyle,
   noteStyle,
   primaryButtonStyle,
-} from './structureStyles'
+} from '../components/structureStyles'
 
 // Filling view: the task rows of ONE entry.
 // Typed (white): Numbers, Length, Width, Depth/Ht, Remarks.
@@ -357,6 +357,14 @@ export default function TaskFilling({
           </tbody>
         </table>
       </div>
+
+      {editing && (
+        <div>
+          <button type="button" style={buttonStyle} onClick={() => setPicking(true)}>
+            + Add task
+          </button>
+        </div>
+      )}
 
       {picking && (
         <SorTaskWindow

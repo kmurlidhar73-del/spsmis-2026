@@ -11,15 +11,34 @@ module.exports = function createHouseholdRouter(pool) {
     )
   }
 
+  // Fixed-length / digits rules for IDs entered by the user.
+  // Returns a message, or '' when the value is fine (or empty).
+  function idProblem(label, value, pattern, hint) {
+    if (value && !pattern.test(value)) {
+      return `${label} must be ${hint}.`
+    }
+
+    return ''
+  }
+
   function optionalText(value) {
     return typeof value === 'string' ? value.trim() || null : null
   }
 
   function handleError(error, res) {
     if (error.code === '23505') {
+      const name = String(error.constraint)
+      const known = [
+        ['family_sssm', 'This Family SSSM ID already exists.'],
+        ['member_sssm', 'This Member SSSM ID already exists.'],
+        ['job_card_number', 'This Job Card Number already exists.'],
+        ['job_card_member', 'This Job Card Member ID already exists.'],
+      ].find(([part]) => name.includes(part))
+
       return res.status(409).json({
-        message:
-          'An official identification number already exists. Check the Household and Member IDs.',
+        message: known
+          ? known[1]
+          : 'An official identification number already exists. Check the Household and Member IDs.',
       })
     }
 
@@ -140,14 +159,14 @@ module.exports = function createHouseholdRouter(pool) {
         `SELECT
            m.id::text AS id,
            m.household_id::text AS "householdId",
-           m.sps_code AS "spsCode",
            m.name,
            m.father_husband_name AS "fatherHusbandName",
            v.name AS "villageName",
-           m.account_number AS "accountNumber",
-           h.category,
            h.family_sssm_id AS "familySssmId",
-           m.member_sssm_id AS "memberSssmId"
+           h.job_card_number AS "jobCardNumber",
+           m.member_sssm_id AS "memberSssmId",
+           m.job_card_member_id AS "jobCardMemberId",
+           m.account_number AS "accountNumber"
          FROM public.members m
          JOIN public.households h
            ON h.id = m.household_id
@@ -228,6 +247,17 @@ module.exports = function createHouseholdRouter(pool) {
       })
     }
 
+    const familyProblem = idProblem(
+      'Family SSSM ID',
+      optionalText(body?.familySssmId),
+      /^[0-9]{8}$/,
+      'exactly 8 digits'
+    )
+
+    if (familyProblem) {
+      return res.status(400).json({ message: familyProblem })
+    }
+
     if (
       !Array.isArray(body?.members) ||
       body.members.length < 1 ||
@@ -256,6 +286,24 @@ module.exports = function createHouseholdRouter(pool) {
         accountNumber: optionalText(member?.accountNumber),
         bankId: optionalText(member?.bankId),
         bankRemark: optionalText(member?.bankRemark) || '',
+      }
+
+      const memberProblem =
+        idProblem(
+          `Member SSSM ID of ${values.name || 'a Member'}`,
+          values.memberSssmId,
+          /^[0-9]{9}$/,
+          'exactly 9 digits'
+        ) ||
+        idProblem(
+          `Bank Account Number of ${values.name || 'a Member'}`,
+          values.accountNumber,
+          /^[0-9]{9,18}$/,
+          'digits only (9 to 18 digits)'
+        )
+
+      if (memberProblem) {
+        return res.status(400).json({ message: memberProblem })
       }
 
       if (

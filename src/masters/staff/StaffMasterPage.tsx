@@ -1,6 +1,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
+import { deleteRecord } from '../common/deleteRecord'
 
 type Location = {
   id: string
@@ -134,6 +135,28 @@ export default function StaffMasterPage() {
 
     return () => controller.abort()
   }, [])
+
+  async function deleteSelected() {
+    if (busy || !editing) return
+
+    const result = await deleteRecord(
+      `/api/staff/${editing.id}`,
+      `Staff ${editing.staffName}`
+    )
+
+    if (result.status === 'cancelled') return
+
+    if (result.status === 'failed') {
+      setMessage(result.message)
+      return
+    }
+
+    setRecords((current) =>
+      current.filter((record) => record.id !== editing.id)
+    )
+    clearForm()
+    setMessage(result.message)
+  }
 
   function clearForm() {
     setEditing(null)
@@ -577,6 +600,17 @@ export default function StaffMasterPage() {
                 >
                   Clear
                 </button>
+
+                {editing && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => void deleteSelected()}
+                    disabled={busy}
+                  >
+                    Delete Staff
+                  </button>
+                )}
               </div>
             </form>
           </section>

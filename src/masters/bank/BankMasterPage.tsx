@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import MasterLayout, { MasterField } from '../common/MasterLayout'
+import { deleteRecord } from '../common/deleteRecord'
 
 type Bank = {
   id: string
@@ -162,6 +163,28 @@ export default function BankMasterPage() {
     }
   }
 
+  async function deleteSelected() {
+    if (busy || !editing) return
+
+    const result = await deleteRecord(
+      `/api/banks/${encodeURIComponent(editing.id)}`,
+      `Bank ${editing.name}`
+    )
+
+    if (result.status === 'cancelled') return
+
+    if (result.status === 'failed') {
+      setMessage(result.message)
+      return
+    }
+
+    setBanks((current) =>
+      current.filter((record) => record.id !== editing.id)
+    )
+    clearForm()
+    setMessage(result.message)
+  }
+
   const listBody = loading ? (
     <p className="mst-empty">Loading Banks...</p>
   ) : loadFailed ? (
@@ -238,6 +261,7 @@ export default function BankMasterPage() {
       busy={busy}
       onSubmit={() => void saveBank()}
       onClear={clearForm}
+      onDelete={() => void deleteSelected()}
       error={error}
       message={message}
       listTitle="Saved Banks"

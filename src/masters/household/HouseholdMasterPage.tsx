@@ -5,6 +5,8 @@ type Props = {
   locationId: string
   locationName: string
   locationSpsCode: string
+  stateName?: string
+  onBack?: () => void
 }
 
 type Village = {
@@ -25,8 +27,38 @@ type MemberRecord = {
   name: string
   fatherHusbandName: string
   villageName: string
+  familySssmId: string | null
+  jobCardNumber: string | null
+  memberSssmId: string | null
+  jobCardMemberId: string | null
   accountNumber: string | null
 }
+
+type HouseholdRecord = {
+  id: string
+  spsCode: string
+  name: string
+  fatherHusbandName: string
+  villageName: string
+  familySssmId: string | null
+  jobCardNumber: string | null
+  memberCount: number
+}
+
+// Which identification numbers belong to the Location's State:
+// MP uses SSSM IDs, Maharashtra uses Job Cards, any other State shows both.
+type IdMode = 'MP' | 'MH' | 'BOTH'
+
+function idModeOf(stateName?: string): IdMode {
+  const name = (stateName ?? '').toUpperCase()
+
+  if (name.includes('MADHYA')) return 'MP'
+  if (name.includes('MAHARASHTRA')) return 'MH'
+
+  return 'BOTH'
+}
+
+const HOUSEHOLD_LIST_LIMIT = 200
 
 const emptyHousehold = {
   name: '',
@@ -123,13 +155,27 @@ export default function HouseholdMasterPage({
   locationId,
   locationName,
   locationSpsCode,
+  stateName,
+  onBack,
 }: Props) {
+  const idMode = idModeOf(stateName)
+  const showSssm = idMode !== 'MH'
+  const showJobCard = idMode !== 'MP'
+  const suffix = (text: string, tag: string) =>
+    idMode === 'BOTH' ? `${text} — ${tag}` : text
+  const memberFields = memberTextFields.filter(
+    (field) =>
+      (field.key !== 'memberSssmId' || showSssm) &&
+      (field.key !== 'jobCardMemberId' || showJobCard)
+  )
   const [form, setForm] = useState(emptyHousehold)
   const [members, setMembers] = useState<Member[]>([newMember(1)])
   const [activeMemberKey, setActiveMemberKey] = useState(1)
   const [villages, setVillages] = useState<Village[]>([])
   const [banks, setBanks] = useState<Bank[]>([])
   const [records, setRecords] = useState<MemberRecord[]>([])
+  const [households, setHouseholds] = useState<HouseholdRecord[]>([])
+  const [view, setView] = useState<'households' | 'members'>('households')
 
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -141,12 +187,16 @@ export default function HouseholdMasterPage({
   const [editingCode, setEditingCode] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
+  const [searchHouseholdName, setSearchHouseholdName] = useState('')
+  const [searchHouseholdVillage, setSearchHouseholdVillage] = useState('')
+  const [searchHouseholdId, setSearchHouseholdId] = useState('')
+  const [searchMemberId, setSearchMemberId] = useState('')
   const [searchName, setSearchName] = useState('')
   const [searchVillage, setSearchVillage] = useState('')
   const [searchAccount, setSearchAccount] = useState('')
 
   const nextKey = useRef(2)
-  const editorRef = useRef<HTMLFormElement>(null)
+  const editorRef = useRef<HTMLDivElement>(null)
 
   const endpoint =
     `/api/locations/${encodeURIComponent(locationId)}/households`
@@ -160,16 +210,36 @@ export default function HouseholdMasterPage({
     (member) => member.key === activeMemberKey
   )
 
+  const matchesText = (value: string | null, needle: string) =>
+    (value ?? '').toLowerCase().includes(needle.trim().toLowerCase())
+
+  const allVisibleHouseholds = households
+    .filter(
+      (household) =>
+        matchesText(household.name, searchHouseholdName) &&
+        matchesText(household.villageName, searchHouseholdVillage) &&
+        (!searchHouseholdId.trim() ||
+          matchesText(household.familySssmId, searchHouseholdId) ||
+          matchesText(household.jobCardNumber, searchHouseholdId))
+    )
+    .sort((a, b) => a.name.localeCompare(b.name))
+
+  const visibleHouseholds = allVisibleHouseholds.slice(
+    0,
+    HOUSEHOLD_LIST_LIMIT
+  )
+
   const visibleRecords = records
     .filter(
       (record) =>
-        record.name
-          .toLowerCase()
-          .includes(searchName.trim().toLowerCase()) &&
-        record.villageName
-          .toLowerCase()
-          .includes(searchVillage.trim().toLowerCase()) &&
-        (record.accountNumber ?? '').includes(searchAccount.trim())
+        matchesText(record.name, searchName) &&
+        matchesText(record.villageName, searchVillage) &&
+        (record.accountNumber ?? '').includes(searchAccount.trim()) &&
+        (!searchMemberId.trim() ||
+          matchesText(record.memberSssmId, searchMemberId) ||
+          matchesText(record.jobCardMemberId, searchMemberId) ||
+          matchesText(record.familySssmId, searchMemberId) ||
+          matchesText(record.jobCardNumber, searchMemberId))
     )
     .sort(
       (a, b) =>
@@ -192,12 +262,16 @@ export default function HouseholdMasterPage({
     setVillages([])
     setBanks([])
     setRecords([])
+    setHouseholds([])
     nextKey.current = 2
 
     async function load() {
       try {
-        const [memberData, villageData, bankData] = await Promise.all([
+        const [memberData, householdData, villageData, bankData] =
+          await Promise.all([
           fetch(memberEndpoint, { signal: controller.signal })
+            .then(readResponse),
+          fetch(endpoint, { signal: controller.signal })
             .then(readResponse),
           fetch(villageEndpoint, { signal: controller.signal })
             .then(readResponse),
@@ -208,6 +282,7 @@ export default function HouseholdMasterPage({
         if (controller.signal.aborted) return
 
         setRecords(memberData)
+        setHouseholds(householdData)
         setVillages(villageData)
         setBanks(bankData)
       } catch (error) {
@@ -224,7 +299,7 @@ export default function HouseholdMasterPage({
 
     void load()
     return () => controller.abort()
-  }, [memberEndpoint, villageEndpoint, reloadKey])
+  }, [endpoint, memberEndpoint, villageEndpoint, reloadKey])
 
   function changeMember(
     key: number,
@@ -245,6 +320,15 @@ export default function HouseholdMasterPage({
     setActiveMemberKey(member.key)
     setEditingId('')
     setEditingCode('')
+  }
+
+  function newHousehold() {
+    if (saving || opening) return
+
+    clearForm()
+    setError('')
+    setMessage('Ready for a new Household.')
+    editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   function addMember() {
@@ -271,7 +355,7 @@ export default function HouseholdMasterPage({
     setMessage('')
   }
 
-  async function openHousehold(record: MemberRecord) {
+  async function openHousehold(record: { householdId: string; id: string }) {
     if (busy) return
 
     setOpening(true)
@@ -446,9 +530,12 @@ export default function HouseholdMasterPage({
       )
 
       try {
-        const refreshed: MemberRecord[] = await fetch(memberEndpoint)
-          .then(readResponse)
+        const [refreshed, refreshedHouseholds] = await Promise.all([
+          fetch(memberEndpoint).then(readResponse),
+          fetch(endpoint).then(readResponse),
+        ])
         setRecords(refreshed)
+        setHouseholds(refreshedHouseholds)
       } catch {
         setError(
           'Your changes were saved, but the records list could not refresh. ' +
@@ -483,8 +570,43 @@ export default function HouseholdMasterPage({
         .household-master .hm-layout {
           display: grid;
           grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-          gap: 20px;
-          align-items: start;
+          gap: 0 20px;
+          align-items: stretch;
+        }
+        .household-master .hm-editor,
+        .household-master .hm-editor > fieldset {
+          display: contents;
+        }
+        .household-master .hm-hh-panel {
+          grid-column: 1;
+          grid-row: 1;
+        }
+        .household-master .hm-records-cell {
+          grid-column: 2;
+          grid-row: 1;
+          display: flex;
+        }
+        .household-master .hm-records-panel {
+          flex: 1 1 auto;
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+        }
+        .household-master .hm-records-panel > h3,
+        .household-master .hm-records-panel > .hm-tabs,
+        .household-master .hm-records-panel > .hm-search {
+          flex: 0 0 auto;
+        }
+        .household-master .hm-rest {
+          grid-column: 1 / -1;
+          grid-row: 2;
+          min-width: 0;
+        }
+        .household-master .hm-topbar {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 10px;
         }
         .household-master .hm-editor {
           min-width: 0;
@@ -586,7 +708,9 @@ export default function HouseholdMasterPage({
           overflow-wrap: anywhere;
         }
         .household-master .hm-record-window {
-          height: 520px;
+          flex: 1 1 auto;
+          height: 0;
+          min-height: 240px;
           overflow: auto;
         }
         .household-master table {
@@ -626,6 +750,32 @@ export default function HouseholdMasterPage({
         .household-master .hm-record-button:hover:not(:disabled) {
           text-decoration: underline;
         }
+        .household-master .hm-tabs {
+          display: flex;
+          gap: 8px;
+          padding: 12px 16px 0;
+          overflow: visible;
+          background: #EDF3EF;
+        }
+        .household-master .hm-tab {
+          padding: 9px 14px;
+          line-height: 1.3;
+          white-space: nowrap;
+          border: 1px solid #B8D3C2;
+          border-bottom: 0;
+          border-radius: 8px 8px 0 0;
+          background: #FFFFFF;
+          color: #173A32;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        .household-master .hm-tab-on {
+          background: #226C50;
+          color: #FFFFFF;
+        }
+        .household-master .hm-search-grid.hm-search-grid-4 {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
         .household-master .hm-search {
           padding: 16px;
           background: #F5F7F4;
@@ -637,7 +787,19 @@ export default function HouseholdMasterPage({
           gap: 12px;
         }
         .household-master .hm-search label {
+          font-size: 12px;
+        }
+        .household-master .hm-search input {
+          padding: 8px 8px;
           font-size: 13px;
+        }
+        .household-master .hm-records-panel th,
+        .household-master .hm-records-panel td {
+          padding: 9px 6px;
+          font-size: 13px;
+        }
+        .household-master .hm-records-panel th {
+          white-space: nowrap;
         }
         .household-master .hm-note {
           color: #52665C;
@@ -656,6 +818,12 @@ export default function HouseholdMasterPage({
         @media (max-width: 950px) {
           .household-master .hm-layout {
             grid-template-columns: minmax(0, 1fr);
+          }
+          .household-master .hm-hh-panel,
+          .household-master .hm-records-cell,
+          .household-master .hm-rest {
+            grid-column: 1;
+            grid-row: auto;
           }
         }
         @media (max-width: 600px) {
@@ -676,8 +844,38 @@ export default function HouseholdMasterPage({
         {' | '}Location SPS Code: <strong>{locationSpsCode}</strong>
       </p>
       <p className="hm-note">
-        * Mandatory. MP requires Family and Member SSSM IDs.
-        Maharashtra requires Household Job Card Number and Job Card Member IDs.
+        {idMode === 'MP'
+          ? '* Mandatory. Madhya Pradesh uses the Family SSSM ID and the Member SSSM IDs.'
+          : idMode === 'MH'
+            ? '* Mandatory. Maharashtra uses the Household Job Card Number and the Job Card Member IDs.'
+            : '* Mandatory. MP requires Family and Member SSSM IDs. Maharashtra requires Household Job Card Number and Job Card Member IDs.'}
+      </p>
+
+      <p className="hm-topbar">
+        {onBack && (
+          <button
+            type="button"
+            className="hm-button hm-secondary"
+            onClick={onBack}
+          >
+            ← Back
+          </button>
+        )}
+        <button
+          type="button"
+          className="hm-button"
+          disabled={saving || opening}
+          onClick={newHousehold}
+        >
+          + New Household
+        </button>
+        {editingId && (
+          <span className="hm-note">
+            {' '}
+            Editing Household {editingCode}. Press New Household to start a
+            blank one.
+          </span>
+        )}
       </p>
 
       {error && <p role="alert" className="hm-error">{error}</p>}
@@ -687,15 +885,14 @@ export default function HouseholdMasterPage({
         <p>Add a Village in this Location before creating a Household.</p>
       )}
 
-      <div className="hm-layout">
+      <div className="hm-layout" ref={editorRef}>
         <form
-          ref={editorRef}
           onSubmit={saveHousehold}
           className="hm-editor"
           noValidate
         >
           <fieldset disabled={formDisabled}>
-            <section className="hm-panel">
+            <section className="hm-panel hm-hh-panel">
               <h3 className="hm-heading">
                 {editingId ? 'Edit Household' : 'Add Household'}
               </h3>
@@ -768,19 +965,24 @@ export default function HouseholdMasterPage({
                   </select>
                 </label>
 
+                {showSssm && (
                 <label>
-                  Family SSSM ID — MP
+                  {suffix('Family SSSM ID', 'MP')}
                   <input
                     inputMode="numeric"
-                    pattern="[0-9]+"
+                    pattern="[0-9]{8}"
+                    maxLength={8}
+                    title="Exactly 8 digits"
                     value={form.familySssmId}
                     onChange={(event) =>
                       setForm({ ...form, familySssmId: event.target.value })
                     }
                   />
                 </label>
+                )}
+                {showJobCard && (
                 <label>
-                  Job Card Number — MH
+                  {suffix('Job Card Number', 'MH')}
                   <input
                     value={form.jobCardNumber}
                     onChange={(event) =>
@@ -788,6 +990,7 @@ export default function HouseholdMasterPage({
                     }
                   />
                 </label>
+                )}
 
                 <label className="hm-wide">
                   Remark
@@ -802,6 +1005,7 @@ export default function HouseholdMasterPage({
               </div>
             </section>
 
+            <div className="hm-rest">
             <h3>Family Members ({members.length})</h3>
             <div
               className="hm-actions hm-member-buttons"
@@ -857,9 +1061,13 @@ export default function HouseholdMasterPage({
                         </label>
                       </div>
 
-                      {memberTextFields.map((field) => (
+                      {memberFields.map((field) => (
                         <label key={field.key}>
-                          {field.label}
+                          {field.key === 'memberSssmId'
+                            ? suffix('Member SSSM ID', 'MP')
+                            : field.key === 'jobCardMemberId'
+                              ? suffix('Job Card Member ID', 'MH')
+                              : field.label}
                           <input
                             required={field.required}
                             value={member[field.key]}
@@ -872,11 +1080,15 @@ export default function HouseholdMasterPage({
                               field.key === 'mobileNumber'
                                 ? '[0-9]{10}'
                                 : field.key === 'memberSssmId'
-                                  ? '[0-9]+'
+                                  ? '[0-9]{9}'
                                   : undefined
                             }
                             maxLength={
-                              field.key === 'mobileNumber' ? 10 : undefined
+                              field.key === 'mobileNumber'
+                                ? 10
+                                : field.key === 'memberSssmId'
+                                  ? 9
+                                  : undefined
                             }
                             onChange={(event) =>
                               changeMember(
@@ -939,6 +1151,10 @@ export default function HouseholdMasterPage({
                         Account Number
                         <input
                           type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]{9,18}"
+                          maxLength={18}
+                          title="Digits only, 9 to 18 digits"
                           value={member.accountNumber}
                           onChange={(event) =>
                             changeMember(
@@ -1032,21 +1248,48 @@ export default function HouseholdMasterPage({
                 {editingId ? 'Cancel Edit' : 'Clear'}
               </button>
             </div>
+            </div>
           </fieldset>
         </form>
 
-        <section className="hm-panel" aria-labelledby="member-records-heading">
+        <div className="hm-records-cell">
+        <section
+          className="hm-panel hm-records-panel"
+          aria-labelledby="member-records-heading"
+        >
           <h3 id="member-records-heading" className="hm-heading">
-            Saved Members
+            Saved Records
           </h3>
+
+          <div className="hm-tabs" role="tablist" aria-label="Saved records">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'households'}
+              className={view === 'households' ? 'hm-tab hm-tab-on' : 'hm-tab'}
+              onClick={() => setView('households')}
+            >
+              Households ({households.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'members'}
+              className={view === 'members' ? 'hm-tab hm-tab-on' : 'hm-tab'}
+              onClick={() => setView('members')}
+            >
+              Members ({records.length})
+            </button>
+          </div>
+
           <div
             className="hm-record-window"
             role="region"
-            aria-label="Saved Member records"
+            aria-label="Saved records"
             tabIndex={0}
           >
             {loading ? (
-              <p className="hm-empty">Loading Members...</p>
+              <p className="hm-empty">Loading records...</p>
             ) : loadFailed ? (
               <div className="hm-empty">
                 <p>Check the backend, then retry.</p>
@@ -1058,6 +1301,74 @@ export default function HouseholdMasterPage({
                   Retry
                 </button>
               </div>
+            ) : view === 'households' ? (
+              visibleHouseholds.length === 0 ? (
+                <p className="hm-empty">
+                  {households.length === 0
+                    ? 'No Households added to this Location yet.'
+                    : 'No Households match your search.'}
+                </p>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Name</th>
+                      <th scope="col">F/H</th>
+                      <th scope="col">Village</th>
+                      <th scope="col">
+                        {idMode === 'MP'
+                          ? 'F-SSSM ID'
+                          : idMode === 'MH'
+                            ? 'Job Card'
+                            : 'F-SSSM / Job Card'}
+                      </th>
+                      <th scope="col">Mem</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleHouseholds.map((household) => {
+                      const selected = editingId === household.id
+
+                      return (
+                        <tr
+                          key={household.id}
+                          className={selected ? 'hm-selected-row' : ''}
+                        >
+                          <td>
+                            <button
+                              type="button"
+                              className="hm-record-button"
+                              disabled={busy}
+                              onClick={() =>
+                                void openHousehold({
+                                  householdId: household.id,
+                                  id: '',
+                                })
+                              }
+                              aria-label={`Open Household ${household.name}`}
+                              aria-pressed={selected}
+                            >
+                              {household.name}
+                            </button>
+                          </td>
+                          <td>{household.fatherHusbandName}</td>
+                          <td>{household.villageName}</td>
+                          <td>
+                            {idMode === 'MP'
+                              ? household.familySssmId ?? '—'
+                              : idMode === 'MH'
+                                ? household.jobCardNumber ?? '—'
+                                : household.familySssmId ??
+                                  household.jobCardNumber ??
+                                  '—'}
+                          </td>
+                          <td>{household.memberCount}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              )
             ) : visibleRecords.length === 0 ? (
               <p className="hm-empty">
                 {records.length === 0
@@ -1068,10 +1379,24 @@ export default function HouseholdMasterPage({
               <table>
                 <thead>
                   <tr>
-                    <th scope="col">Member Name</th>
-                    <th scope="col">Father/Husband</th>
+                    <th scope="col">Name</th>
+                    <th scope="col">F/H</th>
                     <th scope="col">Village</th>
-                    <th scope="col">Account Number</th>
+                    <th scope="col">
+                      {idMode === 'MP'
+                        ? 'F-SSSM ID'
+                        : idMode === 'MH'
+                          ? 'Job Card'
+                          : 'F-SSSM / Job Card'}
+                    </th>
+                    <th scope="col">
+                      {idMode === 'MP'
+                        ? 'M-SSSM ID'
+                        : idMode === 'MH'
+                          ? 'Card Mem ID'
+                          : 'M-SSSM / Card Mem'}
+                    </th>
+                    <th scope="col">A/C No.</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1099,6 +1424,24 @@ export default function HouseholdMasterPage({
                         </td>
                         <td>{record.fatherHusbandName}</td>
                         <td>{record.villageName}</td>
+                        <td>
+                          {idMode === 'MP'
+                            ? record.familySssmId ?? '—'
+                            : idMode === 'MH'
+                              ? record.jobCardNumber ?? '—'
+                              : record.familySssmId ??
+                                record.jobCardNumber ??
+                                '—'}
+                        </td>
+                        <td>
+                          {idMode === 'MP'
+                            ? record.memberSssmId ?? '—'
+                            : idMode === 'MH'
+                              ? record.jobCardMemberId ?? '—'
+                              : record.memberSssmId ??
+                                record.jobCardMemberId ??
+                                '—'}
+                        </td>
                         <td>{record.accountNumber ?? '—'}</td>
                       </tr>
                     )
@@ -1109,51 +1452,115 @@ export default function HouseholdMasterPage({
           </div>
 
           <div className="hm-search">
-            <div className="hm-search-grid">
-              <label>
-                Search Name
-                <input
-                  type="search"
-                  value={searchName}
-                  onChange={(event) => setSearchName(event.target.value)}
-                  disabled={loading || loadFailed}
-                  placeholder="Member Name..."
-                />
-              </label>
-              <label>
-                Search Village
-                <input
-                  type="search"
-                  value={searchVillage}
-                  onChange={(event) => setSearchVillage(event.target.value)}
-                  disabled={loading || loadFailed}
-                  placeholder="Village..."
-                />
-              </label>
-              <label>
-                Search Account
-                <input
-                  type="search"
-                  value={searchAccount}
-                  onChange={(event) => setSearchAccount(event.target.value)}
-                  disabled={loading || loadFailed}
-                  placeholder="Account Number..."
-                />
-              </label>
-            </div>
+            {view === 'households' ? (
+              <div className="hm-search-grid">
+                <label>
+                  Name
+                  <input
+                    type="search"
+                    value={searchHouseholdName}
+                    onChange={(event) =>
+                      setSearchHouseholdName(event.target.value)
+                    }
+                    disabled={loading || loadFailed}
+                    placeholder="Name"
+                  />
+                </label>
+                <label>
+                  Village
+                  <input
+                    type="search"
+                    value={searchHouseholdVillage}
+                    onChange={(event) =>
+                      setSearchHouseholdVillage(event.target.value)
+                    }
+                    disabled={loading || loadFailed}
+                    placeholder="Village"
+                  />
+                </label>
+                <label>
+                  {idMode === 'MP'
+                    ? 'F-SSSM ID'
+                    : idMode === 'MH'
+                      ? 'Job Card'
+                      : 'F-SSSM / Job Card'}
+                  <input
+                    type="search"
+                    value={searchHouseholdId}
+                    onChange={(event) =>
+                      setSearchHouseholdId(event.target.value)
+                    }
+                    disabled={loading || loadFailed}
+                    placeholder="Number"
+                  />
+                </label>
+              </div>
+            ) : (
+              <div className="hm-search-grid hm-search-grid-4">
+                <label>
+                  Name
+                  <input
+                    type="search"
+                    value={searchName}
+                    onChange={(event) => setSearchName(event.target.value)}
+                    disabled={loading || loadFailed}
+                    placeholder="Name"
+                  />
+                </label>
+                <label>
+                  Village
+                  <input
+                    type="search"
+                    value={searchVillage}
+                    onChange={(event) => setSearchVillage(event.target.value)}
+                    disabled={loading || loadFailed}
+                    placeholder="Village"
+                  />
+                </label>
+                <label>
+                  {idMode === 'MP'
+                    ? 'SSSM ID'
+                    : idMode === 'MH'
+                      ? 'Job Card'
+                      : 'SSSM / Job Card'}
+                  <input
+                    type="search"
+                    value={searchMemberId}
+                    onChange={(event) => setSearchMemberId(event.target.value)}
+                    disabled={loading || loadFailed}
+                    placeholder="F or M ID"
+                  />
+                </label>
+                <label>
+                  A/C No.
+                  <input
+                    type="search"
+                    value={searchAccount}
+                    onChange={(event) => setSearchAccount(event.target.value)}
+                    disabled={loading || loadFailed}
+                    placeholder="A/C No."
+                  />
+                </label>
+              </div>
+            )}
             <p className="hm-note" role="status">
               {loading
                 ? 'Loading records...'
                 : loadFailed
                   ? 'Records unavailable.'
-                  : `Showing ${visibleRecords.length} of ${records.length} Members.`}
+                  : view === 'households'
+                    ? allVisibleHouseholds.length > visibleHouseholds.length
+                      ? `Showing the first ${visibleHouseholds.length} of ${allVisibleHouseholds.length} Households. Type in a search box to narrow the list.`
+                      : `Showing ${visibleHouseholds.length} of ${households.length} Households.`
+                    : `Showing ${visibleRecords.length} of ${records.length} Members.`}
             </p>
             <p className="hm-note">
-              Click a Member Name to open their Household and that Member’s form.
-              Search fields can be used together.
+              Click a name to open that Household. Search fields can be used
+              together.
             </p>
           </div>
         </section>
+        </div>
       </div>
     </section>
   )

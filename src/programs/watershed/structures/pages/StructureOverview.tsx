@@ -7,16 +7,16 @@ import {
   cardStyle,
   chipSoftStyle,
   smallLabelStyle,
-} from './structureStyles'
+} from '../components/structureStyles'
 import {
   actualTotalLength,
   countOf,
   num,
   plain,
   rupees,
-} from './structureTypes'
-import type { StructureData, TechnicalNumbers } from './structureTypes'
-import type { ParticipantRow } from '../estimates/components/participants'
+} from '../components/structureTypes'
+import type { StructureData, TechnicalNumbers } from '../components/structureTypes'
+import type { ParticipantRow } from '../../estimates/components/participants'
 import type { StructureTab } from './StructureView'
 
 // Overview: a view-only dashboard of the structure.

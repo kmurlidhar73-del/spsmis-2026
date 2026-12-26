@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import MasterLayout, { MasterField } from '../common/MasterLayout'
+import { deleteRecord } from '../common/deleteRecord'
 
 type Funder = {
   id: string
@@ -144,6 +145,28 @@ export default function FunderMasterPage() {
     }
   }
 
+  async function deleteSelected() {
+    if (busy || !editing) return
+
+    const result = await deleteRecord(
+      `/api/funders/${encodeURIComponent(editing.id)}`,
+      `Funder ${editing.name}`
+    )
+
+    if (result.status === 'cancelled') return
+
+    if (result.status === 'failed') {
+      setMessage(result.message)
+      return
+    }
+
+    setRecords((current) =>
+      current.filter((record) => record.id !== editing.id)
+    )
+    clearForm()
+    setMessage(result.message)
+  }
+
   const listBody = loading ? (
     <p className="mst-empty">Loading Funders...</p>
   ) : loadFailed ? (
@@ -218,6 +241,7 @@ export default function FunderMasterPage() {
       busy={busy}
       onSubmit={() => void save()}
       onClear={clearForm}
+      onDelete={() => void deleteSelected()}
       error={error}
       message={message}
       listTitle="Saved Funders"

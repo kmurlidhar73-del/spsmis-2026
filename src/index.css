@@ -15,3 +15,27 @@ select,
 button {
   font: inherit;
 }
+/* ---------------------------------------------------------------------
+   Messages on every master and form
+   Problems (errors, warnings, "cannot delete") are red and bold.
+   Confirmations are dark green. Any element with role="alert" is red,
+   even if a screen forgets its own style.
+   --------------------------------------------------------------------- */
+[role='alert'],
+.form-alert {
+  color: #b42318;
+  font-weight: 700;
+}
+
+.form-alert {
+  margin: 8px 0;
+  padding: 8px 12px;
+  background: #fef3f2;
+  border: 1px solid #fda29b;
+  border-radius: 8px;
+}
+
+.form-ok {
+  color: #05603a;
+  font-weight: 700;
+}

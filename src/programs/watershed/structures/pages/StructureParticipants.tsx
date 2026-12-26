@@ -1,6 +1,6 @@
-import ParticipantsEditor from '../estimates/components/ParticipantsEditor'
-import type { ParticipantRow } from '../estimates/components/participants'
-import { totalLengthOf, lengthText } from '../estimates/components/participants'
+import ParticipantsEditor from '../../estimates/components/ParticipantsEditor'
+import type { ParticipantRow } from '../../estimates/components/participants'
+import { totalLengthOf, lengthText } from '../../estimates/components/participants'
 import {
   buttonStyle,
   cardStyle,
@@ -8,9 +8,9 @@ import {
   noteStyle,
   okTextStyle,
   primaryButtonStyle,
-} from './structureStyles'
-import { countOf } from './structureTypes'
-import type { StructureData } from './structureTypes'
+} from '../components/structureStyles'
+import { countOf } from '../components/structureTypes'
+import type { StructureData } from '../components/structureTypes'
 
 // Actual participants of the structure. Same boxes as the estimate's
 // Participant List. The Estimated list is shown only as counts.

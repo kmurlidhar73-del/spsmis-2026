@@ -11,14 +11,14 @@ import {
   tdBoxStyle,
   tdLabelStyle,
   thStyle,
-} from './structureStyles'
+} from '../../components/structureStyles'
 import {
   actualValue,
   estimatedValue,
   technicalRows,
-} from './structureTypes'
-import type { StructureData, TechnicalNumbers } from './structureTypes'
-import type { ParticipantRow } from '../estimates/components/participants'
+} from '../../components/structureTypes'
+import type { StructureData, TechnicalNumbers } from '../../components/structureTypes'
+import type { ParticipantRow } from '../../../estimates/components/participants'
 
 // Technical Details: Estimated (grey, from the estimate) beside Actual.
 // Actual boxes are typed (white) or calculated (grey).

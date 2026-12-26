@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { deleteRecord } from '../common/deleteRecord'
 
 type StateRecord = {
   id: string
@@ -95,6 +96,28 @@ export default function StateMasterPage() {
     resetFields()
     setError('')
     setMessage('')
+  }
+
+    async function deleteSelected() {
+    if (busy || !editing) return
+
+    const result = await deleteRecord(
+      `/api/states/${editing.id}`,
+      `State ${editing.name}`
+    )
+
+    if (result.status === 'cancelled') return
+
+    if (result.status === 'failed') {
+      setMessage(result.message)
+      return
+    }
+
+    setRecords((current) =>
+      current.filter((record) => record.id !== editing.id)
+    )
+    clearForm()
+    setMessage(result.message)
   }
 
   function editRecord(record: StateRecord) {
@@ -576,6 +599,8 @@ export default function StateMasterPage() {
                     placeholder="Enter Census Code"
                     inputMode="numeric"
                     pattern="[0-9]+"
+                    maxLength={2}
+                    title="2 digits (zeros in front count)"
                     required
                   />
                 </div>
@@ -596,6 +621,16 @@ export default function StateMasterPage() {
                   >
                     {editing ? 'Cancel Edit' : 'Clear'}
                   </button>
+                  {editing && (
+                    <button
+                      type="button"
+                      className="stm-button stm-secondary"
+                      disabled={busy}
+                      onClick={() => void deleteSelected()}
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
 
                 <p className="stm-required-note">

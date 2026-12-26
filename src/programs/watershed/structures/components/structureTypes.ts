@@ -4,7 +4,7 @@
 //   ESTIMATED = read from the latest sanctioned estimate (grey, never typed)
 //   ACTUAL    = typed after construction, or calculated (also grey)
 
-import type { ParticipantRow } from '../estimates/components/participants'
+import type { ParticipantRow } from '../../estimates/components/participants'
 
 export type TechnicalNumbers = {
   areaHa: string
@@ -55,6 +55,21 @@ export type StructureData = {
   estimatedParticipants: { type: string; length: string }[]
   actual: TechnicalNumbers
   participants: ParticipantRow[]
+  // Labour of this structure (workers), A to Z by name.
+  labour: LabourMember[]
+}
+
+// One worker: read from the Member record (can be of another Location).
+export type LabourMember = {
+  memberId: string
+  name: string
+  fatherHusbandName: string
+  villageName: string
+  locationId: string
+  locationName: string
+  memberSssmId: string | null
+  jobCardMemberId: string | null
+  accountNumber: string | null
 }
 
 export const emptyActual: TechnicalNumbers = {

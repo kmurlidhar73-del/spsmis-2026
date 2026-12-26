@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { deleteRecord } from '../common/deleteRecord'
 
 type District = {
   id: string
@@ -43,6 +44,7 @@ export default function BlockMasterPage() {
   const [searchName, setSearchName] = useState('')
 
   const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -92,7 +94,7 @@ export default function BlockMasterPage() {
       } catch (error) {
         if (!controller.signal.aborted) {
           setLoadFailed(true)
-          setMessage(
+          setError(
             error instanceof Error
               ? error.message
               : 'Unable to load records.'
@@ -117,6 +119,33 @@ export default function BlockMasterPage() {
     setRemark('')
   }
 
+    async function deleteSelected() {
+    if (busy || !editing) return
+
+    const result = await deleteRecord(
+      `/api/blocks/${editing.id}`,
+      `Block ${editing.name}`
+    )
+
+    if (result.status === 'cancelled') return
+
+    if (result.status === 'failed') {
+      setError(result.message)
+      return
+    }
+
+    setRecords((current) =>
+      current.filter((record) => record.id !== editing.id)
+    )
+    clearForm()
+    setMessage(result.message)
+  }
+
+  function clearNotice() {
+    setMessage('')
+    setError('')
+  }
+
   function editRecord(record: Block) {
     if (busy) return
 
@@ -125,29 +154,29 @@ export default function BlockMasterPage() {
     setCensusCode(record.censusCode)
     setDistrictId(record.districtId)
     setRemark(record.remark)
-    setMessage('')
+    clearNotice()
   }
 
   async function saveRecord() {
     if (cannotSave) return
 
     if (!name.trim() || !censusCode.trim() || !districtId) {
-      setMessage('Enter Block Name, Census Code and select a District.')
+      setError('Enter Block Name, Census Code and select a District.')
       return
     }
 
     if (!/^\d+$/.test(censusCode.trim())) {
-      setMessage('Census Code must contain digits only.')
+      setError('Census Code must contain digits only.')
       return
     }
 
     if (!districts.some((district) => district.id === districtId)) {
-      setMessage('Select a valid District.')
+      setError('Select a valid District.')
       return
     }
 
     setSaving(true)
-    setMessage('')
+    clearNotice()
 
     try {
       const response = await fetch(
@@ -192,7 +221,7 @@ export default function BlockMasterPage() {
           : 'Block saved to the database.'
       )
     } catch (error) {
-      setMessage(
+      setError(
         error instanceof Error
           ? error.message
           : 'Unable to save Block.'
@@ -484,11 +513,21 @@ export default function BlockMasterPage() {
                     className="bm-button bm-secondary"
                     onClick={() => {
                       clearForm()
-                      setMessage('')
+                      clearNotice()
                     }}
                   >
                     {editing ? 'Cancel Edit' : 'Clear'}
                   </button>
+                  {editing && (
+                    <button
+                      type="button"
+                      className="bm-button bm-secondary"
+                      disabled={busy}
+                      onClick={() => void deleteSelected()}
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               </fieldset>
 
@@ -496,7 +535,14 @@ export default function BlockMasterPage() {
                 <p>Add a District in District Master first.</p>
               )}
 
-              <p role="status">{message}</p>
+              {error && (
+                <p role="alert" className="form-alert">
+                  {error}
+                </p>
+              )}
+              <p role="status" className="form-ok">
+                {message}
+              </p>
             </div>
           </form>
 
@@ -524,7 +570,7 @@ export default function BlockMasterPage() {
                     type="button"
                     className="bm-button"
                     onClick={() => {
-                      setMessage('')
+                      clearNotice()
                       setReloadKey((value) => value + 1)
                     }}
                   >

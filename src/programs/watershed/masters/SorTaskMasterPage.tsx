@@ -55,6 +55,7 @@ export default function SorTaskMasterPage() {
   const [sorError, setSorError] = useState('')
   const [taskError, setTaskError] = useState('')
   const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
   const [reloadSors, setReloadSors] = useState(0)
   const [reloadTasks, setReloadTasks] = useState(0)
 
@@ -126,6 +127,11 @@ export default function SorTaskMasterPage() {
     return () => controller.abort()
   }, [sorId, reloadTasks])
 
+  function clearNotice() {
+    setMessage('')
+    setError('')
+  }
+
   function clearForm() {
     setForm({ ...emptyForm })
     setEditingId(null)
@@ -141,7 +147,7 @@ export default function SorTaskMasterPage() {
       rate: record.rate === null ? '' : String(record.rate),
       remark: record.remark,
     })
-    setMessage('')
+    clearNotice()
   }
 
   async function saveTask(event: FormEvent<HTMLFormElement>) {
@@ -154,7 +160,7 @@ export default function SorTaskMasterPage() {
       !form.description.trim() ||
       !form.unit.trim()
     ) {
-      setMessage('Enter Task Number, Description and Unit.')
+      setError('Enter Task Number, Description and Unit.')
       return
     }
 
@@ -162,14 +168,14 @@ export default function SorTaskMasterPage() {
       form.rate.trim() !== '' &&
       !/^\d{1,10}(\.\d{1,4})?$/.test(form.rate.trim())
     ) {
-      setMessage(
+      setError(
         'Enter a non-negative Rate with up to 10 digits before and 4 digits after the decimal.'
       )
       return
     }
 
     setSaving(true)
-    setMessage('')
+    clearNotice()
 
     try {
       const base = `/api/watershed/sor-entries/${sorId}/tasks`
@@ -210,7 +216,7 @@ export default function SorTaskMasterPage() {
           : 'Task saved successfully.'
       )
     } catch (error) {
-      setMessage(
+      setError(
         error instanceof Error ? error.message : 'Unable to save Task.'
       )
     } finally {
@@ -415,7 +421,7 @@ export default function SorTaskMasterPage() {
             setSorId(nextId)
             setRecords([])
             clearForm()
-            setMessage('')
+            clearNotice()
             setTaskError('')
             setSearchNumber('')
             setSearchDescription('')
@@ -573,7 +579,7 @@ export default function SorTaskMasterPage() {
                       className="st-button st-secondary"
                       onClick={() => {
                         clearForm()
-                        setMessage('')
+                        clearNotice()
                       }}
                     >
                       {editingId ? 'Cancel Edit' : 'Clear'}
@@ -581,7 +587,14 @@ export default function SorTaskMasterPage() {
                   </div>
                 </fieldset>
 
-                <p role="status">{message}</p>
+                {error && (
+                  <p role="alert" className="form-alert">
+                    {error}
+                  </p>
+                )}
+                <p role="status" className="form-ok">
+                  {message}
+                </p>
               </div>
             </form>
 

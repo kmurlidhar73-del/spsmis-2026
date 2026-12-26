@@ -1,4 +1,5 @@
 const express = require('express')
+const addDeleteRoute = require('./delete-route.cjs')
 
 module.exports = function createBlockRouter(pool) {
   const router = express.Router()
@@ -169,6 +170,8 @@ module.exports = function createBlockRouter(pool) {
       handleError(error, res)
     }
   })
+
+  addDeleteRoute(router, pool, { table: 'public.blocks', label: 'Block' })
 
   return router
 }

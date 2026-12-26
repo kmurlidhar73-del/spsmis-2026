@@ -35,10 +35,12 @@ CREATE TABLE public.households (
   location_sps_code TEXT NOT NULL
     CHECK (location_sps_code ~ '^[0-9]{2}$'),
 
+  -- MP Samagra Family ID: exactly 8 digits (never padded).
   family_sssm_id TEXT UNIQUE
+    CONSTRAINT households_family_sssm_id_length
     CHECK (
       family_sssm_id IS NULL
-      OR family_sssm_id ~ '^[0-9]+$'
+      OR family_sssm_id ~ '^[0-9]{8}$'
     ),
 
   job_card_number TEXT UNIQUE
@@ -102,10 +104,12 @@ CREATE TABLE public.members (
   physically_challenged TEXT NOT NULL
     CHECK (physically_challenged IN ('Y', 'N')),
 
+  -- MP Samagra Member ID: exactly 9 digits (never padded).
   member_sssm_id TEXT UNIQUE
+    CONSTRAINT members_member_sssm_id_length
     CHECK (
       member_sssm_id IS NULL
-      OR member_sssm_id ~ '^[0-9]+$'
+      OR member_sssm_id ~ '^[0-9]{9}$'
     ),
 
   job_card_member_id TEXT UNIQUE
@@ -136,6 +140,11 @@ CREATE TABLE public.members (
     CHECK (
       account_number IS NULL
       OR BTRIM(account_number) <> ''
+    )
+    CONSTRAINT members_account_number_digits
+    CHECK (
+      account_number IS NULL
+      OR account_number ~ '^[0-9]{9,18}$'
     ),
 
   bank_id BIGINT
@@ -537,5 +546,49 @@ CREATE TRIGGER members_prevent_truncate
 BEFORE TRUNCATE ON public.members
 FOR EACH STATEMENT
 EXECUTE FUNCTION public.prevent_household_member_deletion();
+
+-- ---------------------------------------------------------------------
+-- Job Card numbers are saved without spaces and in CAPITAL letters, so that
+-- MH-01/001, mh-01/001 and "MH-01/001 " are the same number.
+-- (Trigger names start with "clean" so they run before the ID checks.)
+-- ---------------------------------------------------------------------
+
+CREATE FUNCTION public.clean_job_card(value TEXT)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+AS $$
+  SELECT NULLIF(UPPER(REGEXP_REPLACE(BTRIM(value), '\s+', '', 'g')), '')
+$$;
+
+CREATE FUNCTION public.clean_household_job_card()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  NEW.job_card_number := public.clean_job_card(NEW.job_card_number);
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION public.clean_member_job_card()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  NEW.job_card_member_id := public.clean_job_card(NEW.job_card_member_id);
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER households_clean_job_card
+BEFORE INSERT OR UPDATE ON public.households
+FOR EACH ROW
+EXECUTE FUNCTION public.clean_household_job_card();
+
+CREATE TRIGGER members_clean_job_card
+BEFORE INSERT OR UPDATE ON public.members
+FOR EACH ROW
+EXECUTE FUNCTION public.clean_member_job_card();
 
 COMMIT;

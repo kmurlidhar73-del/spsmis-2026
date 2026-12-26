@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { deleteRecord } from '../common/deleteRecord'
 
 type District = {
   id: string
@@ -43,6 +44,7 @@ export default function SubDistrictMasterPage() {
   const [searchName, setSearchName] = useState('')
 
   const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -97,7 +99,7 @@ export default function SubDistrictMasterPage() {
       } catch (error) {
         if (!controller.signal.aborted) {
           setLoadFailed(true)
-          setMessage(
+          setError(
             error instanceof Error
               ? error.message
               : 'Unable to load records.'
@@ -123,6 +125,33 @@ export default function SubDistrictMasterPage() {
     setRemark('')
   }
 
+    async function deleteSelected() {
+    if (busy || !editing) return
+
+    const result = await deleteRecord(
+      `/api/subdistricts/${editing.id}`,
+      `Sub-District ${editing.name}`
+    )
+
+    if (result.status === 'cancelled') return
+
+    if (result.status === 'failed') {
+      setError(result.message)
+      return
+    }
+
+    setRecords((current) =>
+      current.filter((record) => record.id !== editing.id)
+    )
+    clearForm()
+    setMessage(result.message)
+  }
+
+  function clearNotice() {
+    setMessage('')
+    setError('')
+  }
+
   function editRecord(record: SubDistrict) {
     if (busy) return
 
@@ -131,29 +160,29 @@ export default function SubDistrictMasterPage() {
     setCensusCode(record.censusCode)
     setDistrictId(record.districtId)
     setRemark(record.remark)
-    setMessage('')
+    clearNotice()
   }
 
   async function saveRecord() {
     if (cannotSave) return
 
     if (!name.trim() || !censusCode.trim() || !districtId) {
-      setMessage('Enter Name, Census Code and select a District.')
+      setError('Enter Name, Census Code and select a District.')
       return
     }
 
     if (!/^\d+$/.test(censusCode.trim())) {
-      setMessage('Census Code must contain digits only.')
+      setError('Census Code must contain digits only.')
       return
     }
 
     if (!districts.some((district) => district.id === districtId)) {
-      setMessage('Select a valid District.')
+      setError('Select a valid District.')
       return
     }
 
     setSaving(true)
-    setMessage('')
+    clearNotice()
 
     try {
       const response = await fetch(
@@ -198,7 +227,7 @@ export default function SubDistrictMasterPage() {
           : 'Sub-District saved to the database.'
       )
     } catch (error) {
-      setMessage(
+      setError(
         error instanceof Error
           ? error.message
           : 'Unable to save Sub-District.'
@@ -445,6 +474,10 @@ export default function SubDistrictMasterPage() {
                     onChange={(event) => setCensusCode(event.target.value)}
                     inputMode="numeric"
                     pattern="[0-9]+"
+                    maxLength={5}
+                    title="5 digits (zeros in front count)"
+                    placeholder="e.g. 00001"
+
                     required
                   />
                 </div>
@@ -493,11 +526,21 @@ export default function SubDistrictMasterPage() {
                     className="sdm-button sdm-secondary"
                     onClick={() => {
                       clearForm()
-                      setMessage('')
+                      clearNotice()
                     }}
                   >
                     {editing ? 'Cancel Edit' : 'Clear'}
                   </button>
+                  {editing && (
+                    <button
+                      type="button"
+                      className="sdm-button sdm-secondary"
+                      disabled={busy}
+                      onClick={() => void deleteSelected()}
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               </fieldset>
 
@@ -505,7 +548,14 @@ export default function SubDistrictMasterPage() {
                 <p>Add a District in District Master first.</p>
               )}
 
-              <p role="status">{message}</p>
+              {error && (
+                <p role="alert" className="form-alert">
+                  {error}
+                </p>
+              )}
+              <p role="status" className="form-ok">
+                {message}
+              </p>
             </div>
           </form>
 
@@ -533,7 +583,7 @@ export default function SubDistrictMasterPage() {
                     type="button"
                     className="sdm-button"
                     onClick={() => {
-                      setMessage('')
+                      clearNotice()
                       setReloadKey((value) => value + 1)
                     }}
                   >

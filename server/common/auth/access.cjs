@@ -37,6 +37,19 @@ const writeRules = [
     who: ['PROGRAM_OFFICER', 'DATA_ENTRY'],
   },
 
+  // Payment Entry: the Program Officer and Data Entry add and change
+  // payments. Only Program Admin corrects an ACCOUNT NUMBER of a payment
+  // (PATCH). Deleting a payment is an admin job (see canDelete).
+  {
+    test: /^\/watershed\/payments\/\d+\/accounts$/,
+    who: ADMIN,
+    methods: ['PATCH'],
+  },
+  {
+    test: /^\/watershed\/payments(\/|$)/,
+    who: ['PROGRAM_OFFICER', 'DATA_ENTRY'],
+  },
+
   // Community Contribution entry: the Program Officer and Data Entry.
   {
     test: /^\/watershed\/contributions(\/|$)/,

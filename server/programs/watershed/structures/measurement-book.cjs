@@ -75,17 +75,45 @@ module.exports = function addMeasurementBook(router, ctx) {
     }
   }
 
-  // ---- Hooks for later steps ------------------------------------------
-  // TODO (Payment Entry): an entry is LOCKED when a payment is mapped to it.
-  async function entryLocked() {
-    return false
+  // ---- Payment Entry hooks --------------------------------------------
+  // An entry is LOCKED when its payment is Paid (Y). A payment that is not
+  // paid yet (N) follows the entry (dates and Measurement amount are read
+  // from it again), so the Program Officer can still correct the entry.
+  async function entryLocked(db, entryId) {
+    const found = await db.query(
+      `SELECT 1 FROM public.structure_payments
+       WHERE mb_entry_id = $1 AND paid LIMIT 1`,
+      [entryId]
+    )
+
+    return found.rows.length > 0
   }
 
-  // TODO (Payment Entry): "Work completed" may be ticked only after the
-  // payment of the LAST entry is made. Until Payment Entry exists it is
-  // allowed. UPDATE THIS CHECK when Payment Entry is built.
-  async function lastEntryPaid() {
-    return true
+  // An entry that has a payment (paid or not) cannot be deleted: delete the
+  // payment first.
+  async function entryHasPayment(db, entryId) {
+    const found = await db.query(
+      `SELECT 1 FROM public.structure_payments WHERE mb_entry_id = $1 LIMIT 1`,
+      [entryId]
+    )
+
+    return found.rows.length > 0
+  }
+
+  // "Work completed" may be ticked only after the payment of the LAST entry
+  // is made (Paid = Y). A structure with no entry yet cannot be completed.
+  async function lastEntryPaid(db, root) {
+    const last = await db.query(
+      `SELECT en.id,
+              EXISTS (SELECT 1 FROM public.structure_payments p
+                      WHERE p.mb_entry_id = en.id AND p.paid) AS paid
+       FROM public.structure_mb_entries en
+       WHERE en.estimate_id = $1
+       ORDER BY en.entry_no DESC LIMIT 1`,
+      [root]
+    )
+
+    return last.rows.length > 0 && last.rows[0].paid
   }
 
   // ---- Reading ---------------------------------------------------------
@@ -434,15 +462,15 @@ module.exports = function addMeasurementBook(router, ctx) {
   function onlyOfficer(req, locked) {
     const role = req.user?.roleCode
 
-    if (role === 'PROGRAM_OFFICER') return
-    if (role === 'PROGRAM_ADMIN' && locked) return
+    // A paid entry: only Program Admin may change it.
+    if (locked) {
+      if (role === 'PROGRAM_ADMIN') return
+      throw httpError(403, 'This entry is paid. Only Program Admin can change it.')
+    }
 
-    throw httpError(
-      403,
-      locked
-        ? 'This entry is paid. Only Program Admin can change it.'
-        : 'Only the Program Officer prepares the Measurement Book.'
-    )
+    if (role === 'PROGRAM_OFFICER') return
+
+    throw httpError(403, 'Only the Program Officer prepares the Measurement Book.')
   }
 
   router.post('/:id/measurement-book/entries', async (req, res) => {
@@ -615,6 +643,13 @@ module.exports = function addMeasurementBook(router, ctx) {
 
         if (await entryLocked(client, entry.id)) {
           throw httpError(409, 'A paid entry cannot be deleted.')
+        }
+
+        if (await entryHasPayment(client, entry.id)) {
+          throw httpError(
+            409,
+            'This entry has a payment. Delete the payment first.'
+          )
         }
 
         onlyOfficer(req, false)

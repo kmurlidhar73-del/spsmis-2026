@@ -107,6 +107,7 @@ module.exports = function (pool) {
     const result = await db.query(
       `SELECT c.id::text AS id,
               c.mode,
+              c.labour_category AS "labourCategory",
               c.material_id::text AS "materialId",
               mt.name AS "materialName",
               c.book_no AS "bookNo",
@@ -170,6 +171,8 @@ module.exports = function (pool) {
       const row = `Row ${index + 1}: `
       const id = text(item?.id)
       const mode = text(item?.mode).toUpperCase()
+      // No Labour / S-Labour category: a contribution belongs to the person.
+      const categoryText = 'LABOUR'
       const materialId = text(item?.materialId)
       const memberId = text(item?.memberId)
       const vendorId = text(item?.vendorId)
@@ -192,6 +195,10 @@ module.exports = function (pool) {
         }
       } else if (materialId) {
         throw httpError(400, `${row}Material is only for Mode Material.`)
+      }
+
+      if (!['LABOUR', 'SKILLED'].includes(categoryText)) {
+        throw httpError(400, `${row}invalid Labour category.`)
       }
 
       if (Boolean(memberId) === Boolean(vendorId)) {
@@ -258,6 +265,8 @@ module.exports = function (pool) {
         materialId,
         memberId,
         vendorId,
+        // A Vendor row has no Labour category.
+        category: memberId ? categoryText : 'LABOUR',
         bookNo,
         receiptNo,
         receiptDate,
@@ -309,28 +318,48 @@ module.exports = function (pool) {
           }
         }
 
-        // People: only from this structure's Labour list.
-        const memberIds = [...new Set(rows.filter((r) => r.memberId).map((r) => r.memberId))]
+        // People: only from this structure's Labour list (category Labour)
+        // or S-Labour list (category Skilled Labour). One person may be in
+        // both lists, so the lookup is kept per list.
         const people = new Map()
+        const LISTS = [
+          ['LABOUR', 'structure_labour', 'Labour'],
+        ]
 
-        if (memberIds.length > 0) {
+        for (const [category, table, label] of LISTS) {
+          const ids = [
+            ...new Set(
+              rows
+                .filter((r) => r.memberId && r.category === category)
+                .map((r) => r.memberId)
+            ),
+          ]
+
+          if (ids.length === 0) continue
+
           const found = await client.query(
             `SELECT m.id::text AS id, m.member_sssm_id, m.job_card_member_id,
                     h.family_sssm_id, h.job_card_number
-             FROM public.structure_labour sl
+             FROM public.${table} sl
              JOIN public.members m ON m.id = sl.member_id
              JOIN public.households h ON h.id = m.household_id
              WHERE sl.estimate_id = $1 AND sl.member_id = ANY($2::bigint[])`,
-            [root, memberIds]
+            [root, ids]
           )
 
-          for (const person of found.rows) people.set(person.id, person)
+          for (const person of found.rows) {
+            people.set(`${category}:${person.id}`, person)
+          }
 
           for (const row of rows) {
-            if (row.memberId && !people.has(row.memberId)) {
+            if (
+              row.memberId &&
+              row.category === category &&
+              !people.has(`${category}:${row.memberId}`)
+            ) {
               throw httpError(
                 400,
-                `Row ${row.position}: this person is not in the Labour list of the structure.`
+                `Row ${row.position}: this person is not in the ${label} list of the structure.`
               )
             }
           }
@@ -384,7 +413,9 @@ module.exports = function (pool) {
             continue
           }
 
-          const person = row.memberId ? people.get(row.memberId) : null
+          const person = row.memberId
+            ? people.get(`${row.category}:${row.memberId}`)
+            : null
           const values = [
             row.mode,
             row.mode === 'MATERIAL' ? row.materialId : null,
@@ -401,6 +432,7 @@ module.exports = function (pool) {
             row.vendorId || null,
             row.remark,
             row.position,
+            row.category,
           ]
 
           if (row.id) {
@@ -411,7 +443,7 @@ module.exports = function (pool) {
                    maint_fund = $8, member_id = $9, family_sssm_id = $10,
                    job_card_number = $11, member_sssm_id = $12,
                    job_card_member_id = $13, vendor_id = $14, remark = $15,
-                   line_no = $16, updated_at = now()
+                   line_no = $16, labour_category = $17, updated_at = now()
                WHERE id = $1`,
               [row.id, ...values]
             )
@@ -421,9 +453,10 @@ module.exports = function (pool) {
                  (estimate_id, location_id, mode, material_id, book_no,
                   receipt_no, receipt_date, contribution_amount, maint_fund,
                   member_id, family_sssm_id, job_card_number, member_sssm_id,
-                  job_card_member_id, vendor_id, remark, line_no)
+                  job_card_member_id, vendor_id, remark, line_no,
+                  labour_category)
                VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8, $9, $10, $11,
-                       $12, $13, $14, $15, $16, $17)`,
+                       $12, $13, $14, $15, $16, $17, $18)`,
               [root, locationId, ...values]
             )
           }

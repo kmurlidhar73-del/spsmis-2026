@@ -82,6 +82,10 @@ app.use(
   require('./programs/watershed/financial/contributions.cjs')(pool)
 )
 app.use(
+  '/api/watershed/payments',
+  require('./programs/watershed/financial/payments.cjs')(pool)
+)
+app.use(
   '/api/watershed/purchases',
   require('./programs/watershed/financial/purchases.cjs')(pool)
 )

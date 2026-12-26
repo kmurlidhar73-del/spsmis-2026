@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import PurchaseEntry from './PurchaseEntry'
 import ContributionEntry from './ContributionEntry'
+import PaymentEntry from './PaymentEntry'
 import {
   GREEN_DARK,
   MUTED,
@@ -19,7 +20,7 @@ export default function FinancialEntryWorkspace({
   locationName: string
   onClose: () => void
 }) {
-  const [form, setForm] = useState<'' | 'purchase' | 'contribution'>('')
+  const [form, setForm] = useState<'' | 'purchase' | 'contribution' | 'payment'>('')
 
   if (form === 'purchase') {
     return (
@@ -41,7 +42,15 @@ export default function FinancialEntryWorkspace({
     )
   }
 
-  const later = ['Payment Entry']
+  if (form === 'payment') {
+    return (
+      <PaymentEntry
+        locationId={locationId}
+        locationName={locationName}
+        onClose={() => setForm('')}
+      />
+    )
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -74,14 +83,16 @@ export default function FinancialEntryWorkspace({
             Labour, material and cash given by the community
           </div>
         </button>
-        {later.map((name) => (
-          <div key={name} style={{ ...cardStyle, opacity: 0.6 }}>
-            <strong>{name}</strong>
-            <div style={{ color: MUTED, fontSize: '13px', marginTop: '4px' }}>
-              Will be added next
-            </div>
+        <button
+          type="button"
+          style={{ ...cardStyle, textAlign: 'left', cursor: 'pointer' }}
+          onClick={() => setForm('payment')}
+        >
+          <strong style={{ color: GREEN_DARK }}>Payment Entry</strong>
+          <div style={{ color: MUTED, fontSize: '13px', marginTop: '4px' }}>
+            Payments of a structure: labour, S-labour and vendors
           </div>
-        ))}
+        </button>
       </div>
     </div>
   )

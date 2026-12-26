@@ -94,11 +94,17 @@ module.exports = function (pool) {
     }
   }
 
-  // A bill that Payment Entry has mapped cannot be edited or deleted by
-  // anybody. Payment Entry is not built yet, so nothing is locked for now.
-  // TODO (Payment Entry): return true when a payment is mapped to the bill.
-  async function isLocked(_db, _purchaseId) {
-    return false
+  // A bill that Payment Entry has mapped (a vendor line of a payment)
+  // cannot be edited or deleted by anybody. Removing the line, or deleting
+  // the unpaid payment, frees the bill again.
+  async function isLocked(db, purchaseId) {
+    const found = await db.query(
+      `SELECT 1 FROM public.structure_payment_lines
+       WHERE purchase_id = $1 LIMIT 1`,
+      [purchaseId]
+    )
+
+    return found.rows.length > 0
   }
 
   // ----- reading ------------------------------------------------------

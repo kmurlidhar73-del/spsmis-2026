@@ -60,6 +60,8 @@ type Row = {
   memberId: string
   sssmId: string
   labourName: string
+  // Labour list or S-Labour (skilled) list of the structure.
+  labourCategory: 'LABOUR' | 'SKILLED'
   vendorId: string
   vendorName: string
   remark: string
@@ -173,6 +175,7 @@ function signature(rows: Row[]) {
       r.amount,
       r.maintFund,
       r.memberId,
+      r.labourCategory,
       r.vendorId,
       r.remark,
     ])
@@ -196,6 +199,8 @@ function ContributionView({
   const [saved, setSaved] = useState('[]')
   const [ticked, setTicked] = useState<string[]>([])
   const [picker, setPicker] = useState(false)
+  // Which list the person picker shows: Labour or S-Labour.
+  const [pickerKind, setPickerKind] = useState<'LABOUR' | 'SKILLED'>('LABOUR')
   const [order, setOrder] = useState<string[]>([])
   const [find, setFind] = useState('')
   const [vendorPicker, setVendorPicker] = useState(false)
@@ -223,6 +228,7 @@ function ContributionView({
         memberId: String(item.memberId ?? ''),
         sssmId: String(item.sssmId ?? ''),
         labourName: String(item.labourName ?? ''),
+        labourCategory: item.labourCategory === 'SKILLED' ? 'SKILLED' : 'LABOUR',
         vendorId: String(item.vendorId ?? ''),
         vendorName: String(item.vendorName ?? ''),
         remark: String(item.remark ?? ''),
@@ -300,7 +306,7 @@ function ContributionView({
     Row,
     | 'id' | 'bookNo' | 'receiptNo' | 'receiptDate' | 'amount' | 'maintFund'
     | 'materialId' | 'remark' | 'locked' | 'memberId' | 'sssmId'
-    | 'labourName' | 'vendorId' | 'vendorName'
+    | 'labourName' | 'labourCategory' | 'vendorId' | 'vendorName'
   > {
     return {
       id: '',
@@ -315,6 +321,7 @@ function ContributionView({
       memberId: '',
       sssmId: '',
       labourName: '',
+      labourCategory: 'LABOUR',
       vendorId: '',
       vendorName: '',
     }
@@ -347,7 +354,8 @@ function ContributionView({
   }
 
   function addPicked() {
-    const labour = data?.labour ?? []
+    const labour =
+      data?.labour ?? []
     const added: Row[] = []
 
     for (const memberId of order) {
@@ -362,6 +370,7 @@ function ContributionView({
         memberId,
         sssmId: person.memberSssmId ?? '',
         labourName: person.name,
+        labourCategory: pickerKind,
       })
     }
 
@@ -451,6 +460,7 @@ function ContributionView({
             amount: row.amount,
             maintFund: row.maintFund,
             memberId: row.memberId,
+            labourCategory: row.labourCategory,
             vendorId: row.vendorId,
             remark: row.remark,
           })),
@@ -516,7 +526,9 @@ function ContributionView({
 
   if (!data) return <p role="status">Opening the structure…</p>
 
-  const labour: Labour[] = data.labour ?? []
+  const labour: Labour[] =
+    data.labour ?? []
+  const pickerLabel = pickerKind === 'SKILLED' ? 'S-Labour' : 'Labour'
   const words = find.trim().toLowerCase()
   const pickList = labour.filter((person) =>
     words === ''
@@ -529,6 +541,7 @@ function ContributionView({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <h3 style={{ margin: 0, color: GREEN_DARK }}>Community Contribution</h3>
       <div style={headerStyle}>
         <div style={headerTopStyle}>
           <strong style={{ fontSize: '18px' }}>{data.structureName}</strong>
@@ -595,6 +608,8 @@ function ContributionView({
             type="button"
             style={primaryButtonStyle}
             onClick={() => {
+              setPickerKind('LABOUR')
+              setOrder([])
               setPicker(true)
               setVendorPicker(false)
             }}
@@ -637,7 +652,7 @@ function ContributionView({
             }}
           >
             <strong style={{ color: GREEN_DARK }}>
-              Labour of this structure - tick the people. They are added in the
+              {pickerLabel} of this structure - tick the people. They are added in the
               order you tick.
             </strong>
             <input
@@ -650,8 +665,8 @@ function ContributionView({
           </div>
           {labour.length === 0 ? (
             <p style={noteStyle}>
-              This structure has no Labour yet. Add people in the Labour tab of
-              Structure Entry first.
+              This structure has no {pickerLabel} yet. Add people in the{' '}
+              {pickerLabel} tab of Structure Entry first.
             </p>
           ) : (
             <div style={{ maxHeight: '240px', overflow: 'auto', background: '#FFFFFF' }}>

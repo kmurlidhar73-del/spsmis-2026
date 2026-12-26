@@ -327,6 +327,7 @@ module.exports = function (pool) {
       `SELECT EXISTS (SELECT 1 FROM public.structure_contour_bund WHERE estimate_id = $1)
            OR EXISTS (SELECT 1 FROM public.structure_participants WHERE estimate_id = $1)
            OR EXISTS (SELECT 1 FROM public.structure_labour WHERE estimate_id = $1)
+           OR EXISTS (SELECT 1 FROM public.structure_payments WHERE estimate_id = $1)
            OR EXISTS (SELECT 1 FROM public.purchases WHERE estimate_id = $1)
            OR EXISTS (SELECT 1 FROM public.structure_contributions WHERE estimate_id = $1)
            OR EXISTS (SELECT 1 FROM public.structure_measurement_book WHERE estimate_id = $1)
@@ -927,112 +928,150 @@ module.exports = function (pool) {
     }
   })
 
-  router.put('/:id/labour', async (req, res) => {
-    if (!validId(req.params.id)) {
-      return res.status(400).json({ message: 'Invalid Estimate.' })
-    }
+  // Saves the Labour list (kind LABOUR) or the S-Labour list (kind SKILLED)
+  // of a structure. The two lists have the same format and the same rules,
+  // but separate records.
+  function saveLabourRoute(path, table, bodyKey, kind, label) {
+    router.put(path, async (req, res) => {
+      if (!validId(req.params.id)) {
+        return res.status(400).json({ message: 'Invalid Estimate.' })
+      }
 
-    const list = req.body?.labour
+      const list = req.body?.[bodyKey]
 
-    if (!Array.isArray(list) || list.length > 5000) {
-      return res.status(400).json({ message: 'The Labour list is not valid.' })
-    }
-
-    const memberIds = []
-
-    for (const item of list) {
-      const id = String(item?.memberId ?? '').trim()
-
-      if (!validId(id)) {
+      if (!Array.isArray(list) || list.length > 5000) {
         return res
           .status(400)
-          .json({ message: 'Select a Member for every Labour row.' })
+          .json({ message: `The ${label} list is not valid.` })
       }
 
-      if (memberIds.includes(id)) {
-        return res.status(400).json({
-          message: 'The same person cannot be added twice to one structure.',
-        })
+      const memberIds = []
+
+      for (const item of list) {
+        const id = String(item?.memberId ?? '').trim()
+
+        if (!validId(id)) {
+          return res
+            .status(400)
+            .json({ message: `Select a Member for every ${label} row.` })
+        }
+
+        if (memberIds.includes(id)) {
+          return res.status(400).json({
+            message: `The same person cannot be added twice to the ${label} list of one structure.`,
+          })
+        }
+
+        memberIds.push(id)
       }
 
-      memberIds.push(id)
-    }
+      try {
+        await inTransaction(async (client) => {
+          const cur = await currentEstimate(client, req.params.id)
+          const root = rootOf(cur)
+          const filter = await filterColumns(client, root)
 
-    try {
-      await inTransaction(async (client) => {
-        const cur = await currentEstimate(client, req.params.id)
-        const root = rootOf(cur)
-        const filter = await filterColumns(client, root)
+          if (memberIds.length > 0) {
+            const allowed = await labourLocationIds(client, cur.location_id)
+            const found = await client.query(
+              `SELECT id FROM public.members
+               WHERE id = ANY($1::bigint[]) AND location_id = ANY($2::bigint[])`,
+              [memberIds, allowed]
+            )
 
-        if (memberIds.length > 0) {
-          const allowed = await labourLocationIds(client, cur.location_id)
-          const found = await client.query(
-            `SELECT id FROM public.members
-             WHERE id = ANY($1::bigint[]) AND location_id = ANY($2::bigint[])`,
-            [memberIds, allowed]
+            if (found.rows.length !== memberIds.length) {
+              throw httpError(
+                400,
+                `A person in the ${label} list belongs to a Location that cannot be used for this structure.`
+              )
+            }
+
+            // A payment goes to a bank account, so every person in the
+            // list must have one.
+            const noAccount = await client.query(
+              `SELECT name FROM public.members
+               WHERE id = ANY($1::bigint[])
+                 AND COALESCE(account_number, '') = ''
+               ORDER BY name`,
+              [memberIds]
+            )
+
+            if (noAccount.rows.length > 0) {
+              throw httpError(
+                400,
+                `${noAccount.rows.map((r) => r.name).join(', ')} ${
+                  noAccount.rows.length === 1 ? 'has' : 'have'
+                } no account number, so cannot be added. Add the account number in the Household Master first.`
+              )
+            }
+          }
+
+          // A person who already has a payment line or a contribution under
+          // this list cannot be taken out of it.
+          const inUse = await client.query(
+            `SELECT DISTINCT m.name
+             FROM public.members m
+             WHERE m.id <> ALL($2::bigint[])
+               AND (
+                 EXISTS (
+                   SELECT 1 FROM public.structure_payment_lines pl
+                   JOIN public.structure_payments p ON p.id = pl.payment_id
+                   WHERE p.estimate_id = $1 AND pl.member_id = m.id
+                 )
+                 OR EXISTS (
+                   SELECT 1 FROM public.structure_contributions c
+                   WHERE c.estimate_id = $1 AND c.member_id = m.id
+                 )
+               )
+             ORDER BY m.name`,
+            [root, memberIds]
           )
 
-          if (found.rows.length !== memberIds.length) {
+          if (inUse.rows.length > 0) {
             throw httpError(
-              400,
-              'A person in the Labour list belongs to a Location that cannot be used for this structure.'
+              409,
+              `${inUse.rows.map((r) => r.name).join(', ')} already ${
+                inUse.rows.length === 1 ? 'has' : 'have'
+              } a contribution or a payment in the ${label} list, so cannot be removed.`
             )
           }
 
-          // A Labour payment goes to a bank account, so every person in the
-          // list must have one.
-          const noAccount = await client.query(
-            `SELECT name FROM public.members
-             WHERE id = ANY($1::bigint[])
-               AND COALESCE(account_number, '') = ''
-             ORDER BY name`,
-            [memberIds]
-          )
+          await client.query(`DELETE FROM public.${table} WHERE estimate_id = $1`, [
+            root,
+          ])
 
-          if (noAccount.rows.length > 0) {
-            throw httpError(
-              400,
-              `${noAccount.rows.map((r) => r.name).join(', ')} ${
-                noAccount.rows.length === 1 ? 'has' : 'have'
-              } no account number, so cannot be added. Add the account number in the Household Master first.`
+          for (const memberId of memberIds) {
+            await client.query(
+              `INSERT INTO public.${table}
+                 (estimate_id, location_sps_code, village_census_code,
+                  village_id, structure_code, member_id)
+               VALUES ($1, $2, $3, $4, $5, $6)`,
+              [
+                root,
+                filter.location_sps_code,
+                filter.village_census_code,
+                filter.village_id,
+                filter.structure_code,
+                memberId,
+              ]
             )
           }
-        }
-
-        await client.query(
-          'DELETE FROM public.structure_labour WHERE estimate_id = $1',
-          [root]
-        )
-
-        for (const memberId of memberIds) {
-          await client.query(
-            `INSERT INTO public.structure_labour
-               (estimate_id, location_sps_code, village_census_code,
-                village_id, structure_code, member_id)
-             VALUES ($1, $2, $3, $4, $5, $6)`,
-            [
-              root,
-              filter.location_sps_code,
-              filter.village_census_code,
-              filter.village_id,
-              filter.structure_code,
-              memberId,
-            ]
-          )
-        }
-      })
-
-      res.json(await loadStructure(req.params.id))
-    } catch (error) {
-      if (error.code === '23505') {
-        return res.status(400).json({
-          message: 'The same person cannot be added twice to one structure.',
         })
-      }
 
-      handleError(error, res)
-    }
-  })
+        res.json(await loadStructure(req.params.id))
+      } catch (error) {
+        if (error.code === '23505') {
+          return res.status(400).json({
+            message: `The same person cannot be added twice to the ${label} list of one structure.`,
+          })
+        }
+
+        handleError(error, res)
+      }
+    })
+  }
+
+  saveLabourRoute('/:id/labour', 'structure_labour', 'labour', 'LABOUR', 'Labour')
 
   // Measurement Book routes (header, entries) are in their own file.
   require('./measurement-book.cjs')(router, {

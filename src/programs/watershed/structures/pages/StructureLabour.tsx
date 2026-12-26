@@ -95,7 +95,11 @@ export default function StructureLabour({
   onSave,
   onReset,
   onBack,
+  label = 'Labour',
 }: {
+  // 'Labour' or 'S-Labour' (skilled labour): the same list format, kept
+  // as a separate record list.
+  label?: string
   data: StructureData
   labour: LabourMember[]
   canEdit: boolean
@@ -244,7 +248,7 @@ export default function StructureLabour({
 
     if (!person) return
 
-    if (!window.confirm(`Remove ${person.name} from the Labour list? Press Save to keep the change.`)) {
+    if (!window.confirm(`Remove ${person.name} from the ${label} list? Press Save to keep the change.`)) {
       return
     }
 
@@ -269,8 +273,8 @@ export default function StructureLabour({
           </button>
           <strong style={{ color: GREEN_DARK, fontSize: '16px' }}>
             {adding
-              ? 'Add Labour: tick the people who worked on this structure'
-              : `Edit Labour: choose the person to use instead of ${selectedPerson?.name ?? ''}`}
+              ? `Add ${label}: tick the people who worked on this structure`
+              : `Edit ${label}: choose the person to use instead of ${selectedPerson?.name ?? ''}`}
           </strong>
         </div>
 
@@ -463,7 +467,7 @@ export default function StructureLabour({
           ← Back
         </button>
         <strong style={{ color: GREEN_DARK, fontSize: '16px' }}>
-          Labour of this structure ({rows.length})
+          {label} of this structure ({rows.length})
         </strong>
         <span style={{ flexGrow: 1 }} />
         <button
@@ -499,7 +503,7 @@ export default function StructureLabour({
       </div>
 
       <p style={noteStyle}>
-        Only these people will be offered when a Labour payment is made for
+        Only these people will be offered when a {label} payment is made for
         this structure. A person can be added once. Click a row to select it
         for Edit or Delete. Workers from another Location are marked in the
         Location column.
@@ -576,7 +580,7 @@ export default function StructureLabour({
         </button>
         {!canEdit && (
           <span style={{ color: MUTED }}>
-            Only the Program Officer and Data Entry can change the Labour list.
+            Only the Program Officer and Data Entry can change the {label} list.
           </span>
         )}
         {message && (

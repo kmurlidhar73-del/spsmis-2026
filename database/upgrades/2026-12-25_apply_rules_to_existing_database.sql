@@ -205,8 +205,8 @@ BEGIN
     SELECT 'Vendors ' || names || ' share Bank Account ' || account_number FROM (
       SELECT account_number,
              string_agg(vendor_name || ' (id ' || id || ')', ', ' ORDER BY id) AS names
-      FROM public.vendors WHERE account_number IS NOT NULL AND bank_id IS NOT NULL
-      GROUP BY bank_id, account_number HAVING COUNT(*) > 1 LIMIT 20) va
+      FROM public.vendors WHERE account_number IS NOT NULL
+      GROUP BY account_number HAVING COUNT(*) > 1 LIMIT 20) va
   ) all_found;
 
   IF found IS NOT NULL THEN
@@ -330,8 +330,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS vendors_pan_unique
 CREATE UNIQUE INDEX IF NOT EXISTS vendors_gst_unique
   ON public.vendors (gst_registration_no) WHERE gst_registration_no IS NOT NULL;
 
-CREATE UNIQUE INDEX IF NOT EXISTS vendors_bank_account_unique
-  ON public.vendors (bank_id, account_number)
-  WHERE account_number IS NOT NULL AND bank_id IS NOT NULL;
+DROP INDEX IF EXISTS public.vendors_bank_account_unique;
+CREATE UNIQUE INDEX IF NOT EXISTS vendors_account_number_unique
+  ON public.vendors (account_number)
+  WHERE account_number IS NOT NULL;
 
 COMMIT;

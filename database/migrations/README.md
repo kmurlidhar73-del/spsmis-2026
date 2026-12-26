@@ -43,7 +43,7 @@ needed on a new database.
 
 ## Adding a new change from now on
 
-1. Write a NEW numbered file in the right folder (next free number: 045).
+1. Write a NEW numbered file in the right folder (next free number: 049).
 2. Never edit a file that was already run on a database that holds data you
    want to keep; add a new file instead.
 3. Run `node server/run-migration.cjs`.

@@ -20,6 +20,7 @@ const masters = [
   'Funder Master',
   'Staff Master',
   'Vendor Master',
+  'Material Master',
 ]
 
 type AdminPageProps = {
@@ -34,6 +35,7 @@ type AdminPageProps = {
   onOpenWatershed: () => void
   onOpenStaffMaster?: () => void
   onOpenVendorMaster: () => void
+  onOpenMaterialMaster: () => void
 }
 
 export default function AdminPage({
@@ -48,6 +50,7 @@ export default function AdminPage({
   onOpenWatershed,
   onOpenStaffMaster,
   onOpenVendorMaster,
+  onOpenMaterialMaster,
 }: AdminPageProps) {
   const [message, setMessage] = useState('')
   const [programs, setPrograms] = useState<ProgramCard[]>([])
@@ -234,6 +237,8 @@ export default function AdminPage({
                     }
                   } else if (master === 'Vendor Master') {
                     onOpenVendorMaster()
+                  } else if (master === 'Material Master') {
+                    onOpenMaterialMaster()
                   } else {
                     setMessage(
                       `${master} selected. The master form is not connected yet.`

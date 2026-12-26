@@ -55,15 +55,15 @@ CREATE TABLE vendors (
         CHECK (account_number IS NULL OR account_number ~ '^[0-9]{9,18}$')
 );
 
--- One PAN, one GST number and one bank account belong to one Vendor.
+-- One PAN, one GST number and one Account Number belong to one Vendor.
 CREATE UNIQUE INDEX vendors_pan_unique
     ON vendors (pan) WHERE pan IS NOT NULL;
 
 CREATE UNIQUE INDEX vendors_gst_unique
     ON vendors (gst_registration_no) WHERE gst_registration_no IS NOT NULL;
 
-CREATE UNIQUE INDEX vendors_bank_account_unique
-    ON vendors (bank_id, account_number)
-    WHERE account_number IS NOT NULL AND bank_id IS NOT NULL;
+CREATE UNIQUE INDEX vendors_account_number_unique
+    ON vendors (account_number)
+    WHERE account_number IS NOT NULL;
 
 COMMIT;

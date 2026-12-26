@@ -327,6 +327,8 @@ module.exports = function (pool) {
       `SELECT EXISTS (SELECT 1 FROM public.structure_contour_bund WHERE estimate_id = $1)
            OR EXISTS (SELECT 1 FROM public.structure_participants WHERE estimate_id = $1)
            OR EXISTS (SELECT 1 FROM public.structure_labour WHERE estimate_id = $1)
+           OR EXISTS (SELECT 1 FROM public.purchases WHERE estimate_id = $1)
+           OR EXISTS (SELECT 1 FROM public.structure_contributions WHERE estimate_id = $1)
            OR EXISTS (SELECT 1 FROM public.structure_measurement_book WHERE estimate_id = $1)
               AS started`,
       [root]

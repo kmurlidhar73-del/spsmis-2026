@@ -99,6 +99,8 @@ const inputStyle: React.CSSProperties = {
   outlineColor: '#2563eb',
 }
 
+const GREEN = '#226C50'
+
 const labelStyle: React.CSSProperties = {
   display: 'block',
   fontSize: 12,
@@ -242,7 +244,12 @@ export default function VendorMasterPage({
 
   const saveVendor = async () => {
     if (!form.vendorName.trim()) {
-      setError('Please enter Vendor Name.')
+      setError('Please enter Firm/Vendor Name.')
+      return
+    }
+
+    if (!form.accountNumber.trim()) {
+      setError('Account Number is required for a Vendor.')
       return
     }
 
@@ -365,11 +372,46 @@ export default function VendorMasterPage({
             Manage vendor and bank account details
           </p>
         </div>
+      </div>
+
+      {/* Buttons: top row, one colour (the software's green). */}
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 9,
+          marginBottom: 16,
+        }}
+      >
+        <button style={buttonStyle(GREEN)} onClick={resetForm}>
+          Add
+        </button>
 
         <button
-          style={buttonStyle('#6b7280')}
-          onClick={() => onClose?.()}
+          style={buttonStyle(GREEN)}
+          onClick={() => {
+            if (!selectedId) {
+              setError('Please select a vendor to edit.')
+              return
+            }
+
+            const vendor = vendors.find((v) => v.id === selectedId)
+
+            if (vendor) editVendor(vendor)
+          }}
         >
+          Edit
+        </button>
+
+        <button style={buttonStyle(GREEN)} onClick={deleteVendor}>
+          Delete
+        </button>
+
+        <button style={buttonStyle(GREEN)} onClick={resetForm}>
+          Clear
+        </button>
+
+        <button style={buttonStyle(GREEN)} onClick={() => onClose?.()}>
           Close
         </button>
       </div>
@@ -414,7 +456,7 @@ export default function VendorMasterPage({
               gap: 13,
             }}
           >
-            {field('Vendor Name *', 'vendorName')}
+            {field('Firm/Vendor Name *', 'vendorName')}
 
             <div>
               <label style={labelStyle}>Vendor Code</label>
@@ -558,7 +600,7 @@ export default function VendorMasterPage({
             </div>
 
             {field('Account Holder Name', 'accountHolderName')}
-            {field('Account Number', 'accountNumber')}
+            {field('Account Number *', 'accountNumber')}
           </div>
 
           <h3 style={{ ...sectionStyle, marginTop: 22 }}>
@@ -587,48 +629,11 @@ export default function VendorMasterPage({
             }}
           >
             <button
-              style={buttonStyle('#2563eb')}
+              style={buttonStyle(GREEN)}
               onClick={saveVendor}
               disabled={saving}
             >
-              {saving ? 'Saving...' : editingId ? 'Update' : 'Add'}
-            </button>
-
-            <button
-              style={buttonStyle('#0f766e')}
-              onClick={() => {
-                if (!selectedId) {
-                  setError('Please select a vendor to edit.')
-                  return
-                }
-
-                const vendor = vendors.find((v) => v.id === selectedId)
-
-                if (vendor) editVendor(vendor)
-              }}
-            >
-              Edit
-            </button>
-
-            <button
-              style={buttonStyle('#dc2626')}
-              onClick={deleteVendor}
-            >
-              Delete
-            </button>
-
-            <button
-              style={buttonStyle('#6b7280')}
-              onClick={resetForm}
-            >
-              Clear
-            </button>
-
-            <button
-              style={buttonStyle('#374151')}
-              onClick={() => onClose?.()}
-            >
-              Close
+              {saving ? 'Saving...' : 'Save'}
             </button>
           </div>
         </div>
@@ -672,7 +677,7 @@ export default function VendorMasterPage({
                       borderBottom: '1px solid #e5e7eb',
                     }}
                   >
-                    Vendor Name
+                    Firm/Vendor Name
                   </th>
 
                   <th
@@ -760,12 +765,12 @@ export default function VendorMasterPage({
             }}
           >
             <div>
-              <label style={labelStyle}>Search by Vendor Name</label>
+              <label style={labelStyle}>Search by Firm/Vendor Name</label>
               <input
                 style={inputStyle}
                 value={vendorSearch}
                 onChange={(e) => setVendorSearch(e.target.value)}
-                placeholder="Enter vendor name"
+                placeholder="Enter firm or vendor name"
               />
             </div>
 

@@ -12,6 +12,7 @@ import FunderMasterPage from './masters/funder/FunderMasterPage'
 import ProgramMasterPage from './masters/program/ProgramMasterPage'
 import StaffMasterPage from './masters/staff/StaffMasterPage'
 import VendorMasterPage from './masters/vendors/VendorMasterPage'
+import MaterialMasterPage from './masters/material/MaterialMasterPage'
 import BackBar from './common/BackBar'
 import WatershedAdminPage from './programs/watershed/WatershedAdminPage'
 
@@ -28,6 +29,7 @@ type Screen =
   | 'program'
   | 'staff'
   | 'vendor'
+  | 'material'
   | 'watershed-admin'
 
 export default function App() {
@@ -87,6 +89,7 @@ export default function App() {
           onOpenProgramMaster={() => setScreen('program')}
           onOpenStaffMaster={() => setScreen('staff')}
           onOpenVendorMaster={() => setScreen('vendor')}
+          onOpenMaterialMaster={() => setScreen('material')}
           onOpenWatershed={() => setScreen('watershed-admin')}
         />
       )}
@@ -174,7 +177,22 @@ export default function App() {
         </>
       )}
       {screen === 'vendor' && (
-        <VendorMasterPage onClose={() => setScreen('admin')} />
+        <>
+          <BackBar
+            label="Back to Admin"
+            onBack={() => setScreen('admin')}
+          />
+          <VendorMasterPage />
+        </>
+      )}
+      {screen === 'material' && (
+        <>
+          <BackBar
+            label="Back to Admin"
+            onBack={() => setScreen('admin')}
+          />
+          <MaterialMasterPage />
+        </>
       )}
       {screen === 'watershed-admin' && <WatershedAdminPage />}
     </>

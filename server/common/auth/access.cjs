@@ -17,6 +17,11 @@ const writeRules = [
   { test: /^\/programs(\/|$)/, who: ['SUPER_ADMIN'] },
   { test: /^\/(states|districts)(\/|$)/, who: ['SUPER_ADMIN'] },
 
+  // A new Vendor can be ADDED by anyone who works on the data (the unique
+  // PAN / GST / Account Number rules stop duplicates). Editing a Vendor and
+  // deleting one stay with the admins.
+  { test: /^\/vendors\/?$/, who: FIELD, methods: ['POST'] },
+
   // Field-level masters and entry forms (Data Entry and Program Officer)
   {
     test: /^\/locations\/\d+\/(villages|panchayats|households)(\/|$)/,
@@ -24,6 +29,19 @@ const writeRules = [
   },
   { test: /^\/watershed\/land-records(\/|$)/, who: FIELD },
   { test: /^\/watershed\/projects(\/|$)/, who: FIELD },
+
+  // Purchase Entry (Financial Entry): the Program Officer and Data Entry
+  // enter and change bills. Deleting a bill is an admin job (see canDelete).
+  {
+    test: /^\/watershed\/purchases(\/|$)/,
+    who: ['PROGRAM_OFFICER', 'DATA_ENTRY'],
+  },
+
+  // Community Contribution entry: the Program Officer and Data Entry.
+  {
+    test: /^\/watershed\/contributions(\/|$)/,
+    who: ['PROGRAM_OFFICER', 'DATA_ENTRY'],
+  },
 
   // Structure Entry: only Program Admin ADDS a structure for construction
   {
@@ -257,7 +275,10 @@ module.exports = function createGuard(pool) {
         return next()
       }
 
-      const rule = writeRules.find((item) => item.test.test(path))
+      const rule = writeRules.find(
+        (item) =>
+          item.test.test(path) && (!item.methods || item.methods.includes(method))
+      )
       const allowed = rule ? rule.who : ADMIN
 
       if (!allowed.includes(role)) {

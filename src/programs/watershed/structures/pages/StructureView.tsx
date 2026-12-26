@@ -67,7 +67,19 @@ function Item({ label, value }: { label: string; value: string }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
       <span style={smallLabelStyle}>{label}</span>
-      <div style={{ ...greyBoxStyle, textAlign: 'left' }}>{value || '—'}</div>
+      <div
+        title={value}
+        style={{
+          ...greyBoxStyle,
+          textAlign: 'left',
+          padding: '7px 10px',
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+      >
+        {value || '—'}
+      </div>
     </div>
   )
 }
@@ -315,19 +327,7 @@ export default function StructureView({
 
         <div style={headerGridStyle}>
           <Item label="Name of work" value={data.workName} />
-          <Item label="Project" value={data.projectName ?? ''} />
-          <Item label="Funder" value={data.funderName ?? ''} />
-          <Item label="Panchayat" value={data.panchayatName} />
           <Item label="Village" value={data.villageName} />
-          <Item label="Structure ID" value={data.spsCode} />
-          <Item
-            label="Technical Sanction"
-            value={
-              data.technicalSanctionAt
-                ? `${data.sanctionNumber ?? ''} · ${dateText(data.technicalSanctionAt)}`
-                : ''
-            }
-          />
           <Item
             label="Administrative Sanction"
             value={
@@ -336,6 +336,8 @@ export default function StructureView({
                 : ''
             }
           />
+          <Item label="Project" value={data.projectName ?? ''} />
+          <Item label="Structure ID" value={data.spsCode} />
         </div>
       </div>
 

@@ -88,6 +88,9 @@ module.exports = function createVendorRouter(pool) {
       ],
     ]
 
+    // A payment goes to a bank account, so the Account Number is required.
+    if (!account) return { error: 'Account Number is required for a Vendor.' }
+
     for (const [value, pattern, message] of rules) {
       if (value && !pattern.test(value)) return { error: message }
     }
@@ -116,8 +119,8 @@ module.exports = function createVendorRouter(pool) {
         ['pan', 'This PAN already belongs to another Vendor.'],
         ['gst', 'This GST Registration No. already belongs to another Vendor.'],
         [
-          'bank_account',
-          'This Bank Account is already saved for another Vendor.',
+          'account_number',
+          'This Account Number is already saved for another Vendor.',
         ],
       ].find(([part]) => name.includes(part))
 
@@ -234,7 +237,7 @@ module.exports = function createVendorRouter(pool) {
 
       if (!vendorName) {
         return res.status(400).json({
-          error: 'Vendor Name is required.',
+          error: 'Firm/Vendor Name is required.',
         })
       }
 
@@ -343,7 +346,7 @@ module.exports = function createVendorRouter(pool) {
 
       if (!vendorName) {
         return res.status(400).json({
-          error: 'Vendor Name is required.',
+          error: 'Firm/Vendor Name is required.',
         })
       }
 

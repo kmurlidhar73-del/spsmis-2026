@@ -9,6 +9,7 @@ import LocationProjectsPage from '../programs/watershed/projects/LocationProject
 import ReportsPage from '../programs/watershed/reports/ReportsPage'
 import StructureEntryWorkspace from '../programs/watershed/structures/pages/StructureEntryWorkspace'
 import EstimatesWorkspace from '../programs/watershed/estimates/pages/EstimatesWorkspace'
+import FinancialEntryWorkspace from '../programs/watershed/financial/pages/FinancialEntryWorkspace'
 
 type Location = {
   id: string
@@ -45,6 +46,7 @@ export default function LocationPage() {
   const [showGeneralEntry, setShowGeneralEntry] = useState(false)
   const [showReports, setShowReports] = useState(false)
   const [showStructureEntry, setShowStructureEntry] = useState(false)
+  const [showFinancialEntry, setShowFinancialEntry] = useState(false)
   // Estimate chosen in Reports for its PDF; Return goes back to Reports.
   const [printEstimateId, setPrintEstimateId] = useState('')
   const [locationPrograms, setLocationPrograms] = useState<
@@ -160,7 +162,7 @@ export default function LocationPage() {
 
       <div
         style={{
-          maxWidth: '1100px',
+          maxWidth: '1500px',
           margin: '0 auto',
           padding: '32px 24px',
         }}
@@ -179,6 +181,7 @@ export default function LocationPage() {
             setActiveMaster(null)
             setShowEstimation(false)
             setShowStructureEntry(false)
+            setShowFinancialEntry(false)
             setOpenProgram('')
             setTab('programs')
             setMessage('')
@@ -251,6 +254,7 @@ export default function LocationPage() {
                   setActiveMaster(null)
                   setShowEstimation(false)
             setShowStructureEntry(false)
+            setShowFinancialEntry(false)
                   setShowGeneralEntry(false)
                   setOpenProgram('')
                   setMessage('')
@@ -338,6 +342,7 @@ export default function LocationPage() {
                     setOpenProgram('')
                     setShowEstimation(false)
             setShowStructureEntry(false)
+                    setShowFinancialEntry(false)
                     setShowGeneralEntry(false)
                     setShowReports(false)
                     setPrintEstimateId('')
@@ -349,7 +354,14 @@ export default function LocationPage() {
 
                 <h2 id="watershed-heading">Watershed workspace</h2>
 
-                {showStructureEntry ? (
+                {showFinancialEntry ? (
+                  <FinancialEntryWorkspace
+                    key={selectedLocation.id}
+                    locationId={selectedLocation.id}
+                    locationName={selectedLocation.name}
+                    onClose={() => setShowFinancialEntry(false)}
+                  />
+                ) : showStructureEntry ? (
                   <StructureEntryWorkspace
                     key={selectedLocation.id}
                     locationId={selectedLocation.id}
@@ -426,6 +438,9 @@ export default function LocationPage() {
                           } else if (name === 'Structure Entry') {
                             setMessage('')
                             setShowStructureEntry(true)
+                          } else if (name === 'Financial Entry') {
+                            setMessage('')
+                            setShowFinancialEntry(true)
                           } else if (name === 'Reports') {
                             setMessage('')
                             setShowReports(true)

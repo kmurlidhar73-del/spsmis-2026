@@ -24,6 +24,13 @@ type MasterLayoutProps = {
   onClear: () => void
   onDelete?: () => void
   extraActions?: ReactNode
+  // Optional: a row of buttons above the form and list (used by masters that
+  // keep Add / Edit / Delete at the top), and "saveOnly" to show only the
+  // Save button at the bottom of the form.
+  topActions?: ReactNode
+  saveOnly?: boolean
+  // "green" = the software's green theme (instead of the blue one).
+  theme?: 'blue' | 'green'
   error: string
   message: string
 
@@ -82,6 +89,9 @@ export default function MasterLayout({
   onClear,
   onDelete,
   extraActions,
+  topActions,
+  saveOnly,
+  theme,
   error,
   message,
   listTitle,
@@ -96,7 +106,7 @@ export default function MasterLayout({
   hint,
 }: MasterLayoutProps) {
   return (
-    <main className="master-shell">
+    <main className={theme === 'green' ? 'master-shell mst-green' : 'master-shell'}>
       <style>{layoutCss}</style>
 
       <div className="mst-container">
@@ -105,6 +115,8 @@ export default function MasterLayout({
         <h1 className="mst-page-heading">{title}</h1>
 
         <p className="mst-description">{description}</p>
+
+        {topActions && <div className="mst-toolbar">{topActions}</div>}
 
         <div className="mst-layout">
           <form
@@ -132,6 +144,7 @@ export default function MasterLayout({
                         : 'Save'}
                   </button>
 
+                  {!saveOnly && (
                   <button
                     type="button"
                     className="mst-button mst-secondary"
@@ -139,8 +152,9 @@ export default function MasterLayout({
                   >
                     {editing ? 'Cancel Edit' : 'Clear'}
                   </button>
+                  )}
 
-                  {editing && onDelete && (
+                  {!saveOnly && editing && onDelete && (
                     <button
                       type="button"
                       className="mst-button mst-secondary"
@@ -368,6 +382,35 @@ const layoutCss = `
     margin: 6px 0 0;
     color: var(--mst-muted);
     font-size: 12px;
+  }
+
+  .master-shell.mst-green {
+    --mst-navy: #173A32;
+    --mst-teal: #226C50;
+    --mst-background: #F5F7F4;
+    --mst-pale-blue: #E8F2EB;
+    --mst-border: #CFE0D5;
+  }
+
+  .master-shell.mst-green .mst-panel-description {
+    color: #CFE0D5;
+  }
+
+  .master-shell.mst-green .mst-button:hover:not(:disabled) {
+    background: #1B5640;
+    border-color: #1B5640;
+  }
+
+  .master-shell.mst-green .mst-secondary,
+  .master-shell.mst-green .mst-secondary:hover:not(:disabled) {
+    border-color: #B8D3C2;
+  }
+
+  .master-shell .mst-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 18px;
   }
 
   .master-shell .mst-actions {

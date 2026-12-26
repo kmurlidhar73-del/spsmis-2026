@@ -16,7 +16,7 @@ export const pageStyle: CSSProperties = {
 }
 
 export const headerStyle: CSSProperties = {
-  padding: '16px 18px',
+  padding: '12px 16px',
   background: `linear-gradient(135deg, ${GREEN_SOFT}, #FFFFFF)`,
   border: `1px solid ${GREEN}`,
   borderRadius: '12px',
@@ -27,13 +27,14 @@ export const headerTopStyle: CSSProperties = {
   flexWrap: 'wrap',
   alignItems: 'center',
   gap: '10px',
-  marginBottom: '12px',
+  marginBottom: '8px',
 }
 
 export const headerGridStyle: CSSProperties = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
-  gap: '10px 18px',
+  // One row only: Name of work, Village, Admin Sanction, Project, Structure ID.
+  gridTemplateColumns: '1.5fr 1fr 2fr 0.9fr 0.9fr',
+  gap: '10px 14px',
 }
 
 export const buttonStyle: CSSProperties = {

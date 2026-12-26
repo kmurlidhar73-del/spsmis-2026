@@ -532,6 +532,7 @@ export default function SorTaskMasterPage() {
                         <option value="Number" />
                         <option value="Litre" />
                         <option value="Hectare" />
+                        <option value="Hours" />
                       </datalist>
                     </div>
 

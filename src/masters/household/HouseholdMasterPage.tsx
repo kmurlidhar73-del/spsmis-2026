@@ -176,6 +176,9 @@ export default function HouseholdMasterPage({
   const [records, setRecords] = useState<MemberRecord[]>([])
   const [households, setHouseholds] = useState<HouseholdRecord[]>([])
   const [view, setView] = useState<'households' | 'members'>('households')
+  // When a Household is open, the Members tab lists only its Members.
+  // "Show all Members" turns that off until another Household is opened.
+  const [showAllMembers, setShowAllMembers] = useState(false)
 
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -229,7 +232,12 @@ export default function HouseholdMasterPage({
     HOUSEHOLD_LIST_LIMIT
   )
 
-  const visibleRecords = records
+  const onlyThisHousehold = editingId !== '' && !showAllMembers
+  const householdMembers = onlyThisHousehold
+    ? records.filter((record) => record.householdId === editingId)
+    : records
+
+  const visibleRecords = householdMembers
     .filter(
       (record) =>
         matchesText(record.name, searchName) &&
@@ -406,6 +414,7 @@ export default function HouseholdMasterPage({
           ?? loadedMembers[0]).key
       )
       setEditingId(data.id)
+      setShowAllMembers(false)
       setEditingCode(data.spsCode)
       setMessage(
         `Opened Household ${data.spsCode}. Select a family member below.`
@@ -1278,7 +1287,7 @@ export default function HouseholdMasterPage({
               className={view === 'members' ? 'hm-tab hm-tab-on' : 'hm-tab'}
               onClick={() => setView('members')}
             >
-              Members ({records.length})
+              Members ({householdMembers.length})
             </button>
           </div>
 
@@ -1552,7 +1561,21 @@ export default function HouseholdMasterPage({
                     ? allVisibleHouseholds.length > visibleHouseholds.length
                       ? `Showing the first ${visibleHouseholds.length} of ${allVisibleHouseholds.length} Households. Type in a search box to narrow the list.`
                       : `Showing ${visibleHouseholds.length} of ${households.length} Households.`
-                    : `Showing ${visibleRecords.length} of ${records.length} Members.`}
+                    : onlyThisHousehold
+                      ? `Showing ${visibleRecords.length} Member(s) of the open Household.`
+                      : `Showing ${visibleRecords.length} of ${records.length} Members.`}
+              {view === 'members' && onlyThisHousehold && (
+                <>
+                  {' '}
+                  <button
+                    type="button"
+                    className="hm-button"
+                    onClick={() => setShowAllMembers(true)}
+                  >
+                    Show all Members
+                  </button>
+                </>
+              )}
             </p>
             <p className="hm-note">
               Click a name to open that Household. Search fields can be used

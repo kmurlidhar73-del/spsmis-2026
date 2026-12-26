@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import AddStructure from './AddStructure'
 import FindStructure from '../../common/FindStructure'
+import PageHeader from '../../common/PageHeader'
 import type { FoundStructure } from '../../common/FindStructure'
 import StructureView from './StructureView'
 import type { StructureTab } from './StructureView'
@@ -188,27 +189,21 @@ export default function StructureEntryWorkspace({
 
   return (
     <section aria-label="Structure Entry">
-      <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap' }}>
-        <strong>Structure Entry</strong>
-        <span style={{ color: MUTED }}>
-          {locationName} ({locationSpsCode})
-        </span>
-        <span style={{ flexGrow: 1 }} />
-        {roleCode === 'PROGRAM_ADMIN' && (
-          <button type="button" style={buttonStyle} onClick={() => setAdding(true)}>
-            + ADD STRUCTURE
-          </button>
-        )}
-        <button type="button" style={buttonStyle} onClick={onClose}>
-          RETURN
-        </button>
+      <div style={{ marginBottom: '12px' }}>
+        <PageHeader
+          trail={['Watershed', 'Structure Entry']}
+          title="Structure Entry - select structure"
+          locationName={`${locationName} (${locationSpsCode})`}
+          onBack={onClose}
+          right={
+            roleCode === 'PROGRAM_ADMIN' ? (
+              <button type="button" style={barBtn} onClick={() => setAdding(true)}>
+                + ADD STRUCTURE
+              </button>
+            ) : undefined
+          }
+        />
       </div>
-
-      <p style={{ margin: '0 0 12px', fontSize: '14px' }}>
-        Structures added for construction. Click the Estimate No. to open one,
-        or tick several and press OPEN to work on them one after another. A
-        new structure is added by Program Admin with + ADD STRUCTURE.
-      </p>
 
       <FindStructure
         key={reload}
@@ -268,4 +263,16 @@ const chipActive = {
   cursor: 'pointer',
   fontFamily: 'inherit',
   padding: '5px 12px',
+} as const
+
+const barBtn = {
+  padding: '5px 14px',
+  background: '#FFFFFF',
+  color: '#173A32',
+  border: '1px solid #FFFFFF',
+  borderRadius: '6px',
+  fontFamily: 'inherit',
+  fontSize: '13px',
+  fontWeight: 600,
+  cursor: 'pointer',
 } as const

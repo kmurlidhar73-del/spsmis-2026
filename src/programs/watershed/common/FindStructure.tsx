@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
 // Common "Find Structure" window. Every form that works on an existing
@@ -48,6 +48,7 @@ const categoryOrder = [
   'Land Development',
   'Drainage Line Treatment',
   'Water Governance',
+  'Other Structure',
   'Renovation',
 ]
 
@@ -209,12 +210,10 @@ function day(value: string | null) {
 
 export default function FindStructure({
   locationId,
-  locationName,
   selectable = false,
   onOpen,
   actions,
   onlyStatuses,
-  title = 'Find Structure',
   listUrl,
   showWorkStatus = false,
   requireStructure = false,
@@ -229,6 +228,7 @@ export default function FindStructure({
   const [structureCode, setStructureCode] = useState('')
   const [filters, setFilters] = useState<StandardFilters>(emptyStandardFilters)
   const [ticked, setTicked] = useState<Set<string>>(new Set())
+  const radioName = useId()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -313,7 +313,7 @@ export default function FindStructure({
     structures.map((item) => [item.code, item.categoryId])
   )
   const structuresInCategory = structures
-    .filter((item) => item.categoryId === categoryId)
+    .filter((item) => !categoryId || item.categoryId === categoryId)
     .sort((a, b) => a.code.localeCompare(b.code))
 
   const waiting = requireStructure && !structureCode
@@ -361,75 +361,67 @@ export default function FindStructure({
 
   return (
     <section style={boxStyle}>
-      <h3 style={{ margin: '0 0 4px' }}>{title}</h3>
-      <p style={{ margin: '0 0 12px', color: '#64756D', fontSize: '13px' }}>
-        {locationName}
-      </p>
-
-      <p style={stepStyle}>1. Select structure category</p>
-      <div style={chipRowStyle}>
-        <button
-          type="button"
-          aria-pressed={categoryId === ''}
-          style={categoryId === '' ? chipActiveStyle : chipStyle}
-          onClick={() => {
-            setCategoryId('')
-            setStructureCode('')
-          }}
-        >
-          All
-        </button>
+            <div style={radioRowStyle} role="radiogroup" aria-label="Structure category">
         {categories.map((category) => (
-          <button
-            key={category.id}
-            type="button"
-            aria-pressed={categoryId === category.id}
-            style={categoryId === category.id ? chipActiveStyle : chipStyle}
-            onClick={() => {
-              setCategoryId(category.id)
-              setStructureCode('')
-            }}
-          >
+          <label key={category.id} style={radioLabelStyle}>
+            <input
+              type="radio"
+              name={radioName}
+              checked={categoryId === category.id}
+              onChange={() => {
+                setCategoryId(category.id)
+                setStructureCode('')
+              }}
+            />
             {category.name}
-          </button>
+          </label>
         ))}
       </div>
 
-      <p style={stepStyle}>2. Select structure</p>
-      {categoryId === '' ? (
-        <p style={hintStyle}>Choose a category to pick one structure.</p>
-      ) : (
-        <div style={chipRowStyle}>
-          <button
-            type="button"
-            aria-pressed={structureCode === ''}
-            style={structureCode === '' ? chipActiveStyle : chipStyle}
-            onClick={() => setStructureCode('')}
+      <div style={filterRowStyle}>
+        <label style={labelStyle}>
+          Structure type
+          <select
+            value={structureCode}
+            onChange={(event) => setStructureCode(event.target.value)}
+            style={{ ...inputStyle, minWidth: '190px' }}
           >
-            All
-          </button>
-          {structuresInCategory.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={structureCode === item.code}
-              style={structureCode === item.code ? chipActiveStyle : chipStyle}
-              onClick={() => setStructureCode(item.code)}
-            >
-              {item.name}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <p style={stepStyle}>3. Filter the list</p>
-      <StandardFilterBar
-        values={filters}
-        onChange={setFilters}
-        panchayatOptions={panchayatNames}
-        villageOptions={villageNames}
-        onClear={clearFilters}
-      />
+            <option value="">All</option>
+            {structuresInCategory.map((item) => (
+              <option key={item.id} value={item.code}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Select
+          label="Village"
+          value={filters.village}
+          onChange={(village) => setFilters({ ...filters, village })}
+          options={villageNames}
+        />
+        <Select
+          label="Panchayat"
+          value={filters.panchayat}
+          onChange={(panchayat) => setFilters({ ...filters, panchayat })}
+          options={panchayatNames}
+        />
+        <label style={labelStyle}>
+          Sanction No.
+          <input
+            type="text"
+            value={filters.sanctionNo}
+            placeholder="e.g. KOOP/006"
+            onChange={(event) =>
+              setFilters({ ...filters, sanctionNo: event.target.value })
+            }
+            style={{ ...inputStyle, width: '130px' }}
+          />
+        </label>
+        <button type="button" style={plainButtonStyle} onClick={clearFilters}>
+          Clear
+        </button>
+      </div>
 
       {selectable && actions && (
         <div style={actionRowStyle}>
@@ -485,7 +477,10 @@ export default function FindStructure({
               </tr>
             ) : (
               shown.map((row) => (
-                <tr key={row.id}>
+                <tr
+                  key={row.id}
+                  onDoubleClick={() => onOpen?.(row)}
+                >
                   {selectable && (
                     <td style={tdStyle}>
                       <input
@@ -537,6 +532,7 @@ export default function FindStructure({
 
       <p style={{ margin: '8px 0 0', fontSize: '12px', color: '#64756D' }}>
         Showing {shown.length} of {base.length}
+        {onOpen ? ' · Click an Est. No. or double-click a row to open it.' : ''}
       </p>
     </section>
   )
@@ -561,7 +557,7 @@ function Select({
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        style={inputStyle}
+        style={{ ...inputStyle, minWidth: '200px' }}
       >
         <option value="">All</option>
         {options.map((option) => (
@@ -581,42 +577,35 @@ const boxStyle: CSSProperties = {
   borderRadius: '10px',
 }
 
-const stepStyle: CSSProperties = {
-  margin: '14px 0 8px',
-  fontWeight: 700,
-  fontSize: '14px',
-  color: '#173A32',
-}
-
-const hintStyle: CSSProperties = {
-  margin: '0 0 6px',
-  fontSize: '13px',
-  color: '#64756D',
-}
-
-const chipRowStyle: CSSProperties = {
+const radioRowStyle: CSSProperties = {
   display: 'flex',
-  flexWrap: 'wrap',
-  gap: '10px',
+  flexWrap: 'nowrap',
+  justifyContent: 'space-between',
+  gap: '12px',
+  margin: '0 0 12px',
+  padding: '8px 12px',
+  background: '#EEF5F0',
+  borderRadius: '8px',
 }
 
-const chipStyle: CSSProperties = {
-  padding: '9px 16px',
-  background: '#FFFFFF',
-  color: '#173A32',
-  border: '1px solid #226C50',
-  borderRadius: '8px',
-  fontFamily: 'inherit',
-  fontSize: '14px',
+const radioLabelStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: '5px',
+  fontSize: '13px',
   fontWeight: 600,
+  color: '#173A32',
+  whiteSpace: 'nowrap',
   cursor: 'pointer',
 }
 
-const chipActiveStyle: CSSProperties = {
-  ...chipStyle,
-  background: '#226C50',
-  color: '#FFFFFF',
-}
+
+
+
+
+
+
+
 
 const filterRowStyle: CSSProperties = {
   display: 'flex',

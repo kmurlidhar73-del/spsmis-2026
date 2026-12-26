@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import FindStructure from '../../common/FindStructure'
+import PageHeader from '../../common/PageHeader'
 import { statusLabels } from '../../common/FindStructure'
 import type { StructureData } from '../../structures/components/structureTypes'
 import {
@@ -517,7 +518,7 @@ function ContributionView({
         </p>
         <div>
           <button type="button" style={buttonStyle} onClick={onChangeStructure}>
-            ← Change structure
+            ← Back
           </button>
         </div>
       </div>
@@ -541,7 +542,11 @@ function ContributionView({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-      <h3 style={{ margin: 0, color: GREEN_DARK }}>Community Contribution</h3>
+      <PageHeader
+        trail={['Watershed', 'Financial Entry', 'Community Contribution', data.structureName]}
+        title="Community Contribution"
+        onBack={leave}
+      />
       <div style={headerStyle}>
         <div style={headerTopStyle}>
           <strong style={{ fontSize: '18px' }}>{data.structureName}</strong>
@@ -549,10 +554,6 @@ function ContributionView({
           <span style={chipStyle}>
             {data.workStatus === 'completed' ? 'Completed' : 'Ongoing'}
           </span>
-          <span style={{ flexGrow: 1 }} />
-          <button type="button" style={buttonStyle} onClick={leave}>
-            Change structure
-          </button>
         </div>
         <div style={headerGridStyle}>
           <Item label="Name of work" value={data.workName} />
@@ -1062,15 +1063,12 @@ export default function ContributionWorkspace({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-      <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-        <button type="button" style={buttonStyle} onClick={onClose}>
-          ← Back
-        </button>
-        <h3 style={{ margin: 0, color: GREEN_DARK }}>
-          Community Contribution - {locationName}
-        </h3>
-      </div>
-      <p style={noteStyle}>Click an Estimate No. to open the structure.</p>
+      <PageHeader
+        trail={['Watershed', 'Financial Entry', 'Community Contribution']}
+        title="Community Contribution - select structure"
+        locationName={locationName}
+        onBack={onClose}
+      />
       <FindStructure
         locationId={locationId}
         locationName={locationName}

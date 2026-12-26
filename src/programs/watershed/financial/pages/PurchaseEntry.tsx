@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
+import PageHeader from '../../common/PageHeader'
 import {
   GREEN,
   GREEN_DARK,
@@ -650,38 +651,21 @@ export default function PurchaseEntry({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '12px',
-          flexWrap: 'wrap',
+      <PageHeader
+        trail={['Watershed', 'Financial Entry', 'Purchase Entry']}
+        title="Purchase Entry - bills of materials"
+        locationName={locationName}
+        onBack={() => {
+          if (confirmLeave()) onClose()
         }}
-      >
-        <div>
-          <h3 style={{ margin: 0, color: GREEN_DARK }}>Purchase Entry</h3>
-          <div style={{ color: MUTED, fontSize: '13px' }}>
-            {locationName} - bills of materials bought for a structure
-          </div>
-        </div>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          {canEdit && (
-            <button type="button" style={buttonStyle} onClick={newBill}>
+        right={
+          canEdit ? (
+            <button type="button" style={headerBtn} onClick={newBill}>
               New bill
             </button>
-          )}
-          <button
-            type="button"
-            style={buttonStyle}
-            onClick={() => {
-              if (confirmLeave()) onClose()
-            }}
-          >
-            ← Back
-          </button>
-        </div>
-      </div>
+          ) : undefined
+        }
+      />
 
       {!roleCode ? null : isAdmin ? (
         <p style={noteStyle}>
@@ -1219,4 +1203,16 @@ export default function PurchaseEntry({
       </div>
     </div>
   )
+}
+
+const headerBtn: CSSProperties = {
+  padding: '5px 14px',
+  background: '#FFFFFF',
+  color: '#173A32',
+  border: '1px solid #FFFFFF',
+  borderRadius: '6px',
+  fontFamily: 'inherit',
+  fontSize: '13px',
+  fontWeight: 600,
+  cursor: 'pointer',
 }

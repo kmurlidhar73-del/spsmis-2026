@@ -136,6 +136,24 @@ export default function LocationPage() {
     return () => controller.abort()
   }, [locationId])
 
+  // True while a Watershed form (Financial Entry, Structure Entry ...) is open.
+  const inWorkspace =
+    tab === 'programs' &&
+    openProgram === 'WS' &&
+    (showFinancialEntry ||
+      showStructureEntry ||
+      showEstimation ||
+      showReports ||
+      showGeneralEntry)
+
+  // Full-page focus: the green page bar of these forms already shows the
+  // trail and the Location name, so the SPS MIS strip, Programs / Masters
+  // buttons and the "Watershed workspace" row are hidden. Back is in the bar.
+  const focusPage =
+    tab === 'programs' &&
+    openProgram === 'WS' &&
+    (showFinancialEntry || showStructureEntry)
+
   return (
     <main
       style={{
@@ -145,35 +163,40 @@ export default function LocationPage() {
         fontFamily: 'Arial, sans-serif',
       }}
     >
+      {!focusPage && (
       <header
         style={{
           background: '#173A32',
           color: '#FFFFFF',
-          padding: '24px',
+          padding: inWorkspace ? '8px 24px' : '24px',
         }}
       >
         <div style={{ maxWidth: '1500px', margin: '0 auto' }}>
-          <h1 style={{ margin: '0 0 8px' }}>SPS MIS</h1>
-          <p style={{ margin: 0 }}>
-            Integrated Management Information System
-          </p>
+          <h1 style={{ margin: inWorkspace ? 0 : '0 0 8px', fontSize: inWorkspace ? '18px' : undefined }}>SPS MIS</h1>
+          {!inWorkspace && (
+            <p style={{ margin: 0 }}>
+              Integrated Management Information System
+            </p>
+          )}
         </div>
       </header>
+      )}
 
       <div
         style={{
           maxWidth: '1500px',
           margin: '0 auto',
-          padding: '32px 24px',
+          padding: focusPage ? '10px 24px' : inWorkspace ? '12px 24px' : '32px 24px',
         }}
       >
-        <p>Location workspace</p>
-        <h2>Select Location</h2>
+        {!inWorkspace && <p>Location workspace</p>}
+        {!inWorkspace && <h2>Select Location</h2>}
 
-        <label htmlFor="workspace-location">Location Name</label>
+        {!inWorkspace && <label htmlFor="workspace-location">Location Name</label>}
 
         <select
           id="workspace-location"
+          hidden={inWorkspace}
           value={locationId}
           disabled={loading || Boolean(error)}
           onChange={(event) => {
@@ -218,6 +241,10 @@ export default function LocationPage() {
 
         {selectedLocation && (
           <div key={selectedLocation.id}>
+            {/* Inside a workspace the page header is kept short, so the
+                form being used starts near the top of the screen. */}
+            {!inWorkspace && (
+              <>
             <h2 style={{ marginTop: '32px' }}>
               {selectedLocation.name}
             </h2>
@@ -238,12 +265,17 @@ export default function LocationPage() {
               permissions will be connected through the Authority Matrix.
             </div>
 
+              </>
+            )}
+
+            {!focusPage && (
             <nav
               aria-label="Location sections"
               style={{
                 display: 'flex',
                 gap: '12px',
-                marginBottom: '24px',
+                marginTop: inWorkspace ? '10px' : undefined,
+                marginBottom: inWorkspace ? '10px' : '24px',
               }}
             >
               <button
@@ -277,6 +309,7 @@ export default function LocationPage() {
                 Masters
               </button>
             </nav>
+            )}
 
             {tab === 'programs' && openProgram !== 'WS' && (
               <section aria-labelledby="location-programs-heading">
@@ -335,9 +368,18 @@ export default function LocationPage() {
 
             {tab === 'programs' && openProgram === 'WS' && (
               <section aria-labelledby="watershed-heading">
+                {!focusPage && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '14px',
+                    marginBottom: '10px',
+                  }}
+                >
                 <button
                   type="button"
-                  style={cardStyle}
+                  style={{ ...cardStyle, padding: '8px 14px' }}
                   onClick={() => {
                     setOpenProgram('')
                     setShowEstimation(false)
@@ -352,7 +394,15 @@ export default function LocationPage() {
                   ← Programs
                 </button>
 
-                <h2 id="watershed-heading">Watershed workspace</h2>
+                                <h2 id="watershed-heading" style={{ margin: 0, fontSize: '20px' }}>
+                  Watershed workspace
+                </h2>
+                <span style={{ flexGrow: 1 }} />
+                <span style={{ fontSize: '13px', color: '#52665C' }}>
+                  {selectedLocation.name} · {selectedLocation.spsCode}
+                </span>
+                </div>
+                )}
 
                 {showFinancialEntry ? (
                   <FinancialEntryWorkspace

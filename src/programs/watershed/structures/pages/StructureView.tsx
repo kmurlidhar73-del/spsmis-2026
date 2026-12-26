@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import EstimatesWorkspace from '../../estimates/pages/EstimatesWorkspace'
 import { statusLabels } from '../../common/FindStructure'
+import PageHeader from '../../common/PageHeader'
 import type { ParticipantRow } from '../../estimates/components/participants'
 import MeasurementBook from '../measurement-book/MeasurementBook'
 import StructureBasicDetails from './StructureBasicDetails'
@@ -13,10 +14,6 @@ import {
   buttonStyle,
   chipStyle,
   errorBoxStyle,
-  greyBoxStyle,
-  headerGridStyle,
-  headerStyle,
-  headerTopStyle,
   pageStyle,
   smallLabelStyle,
   tabActiveStyle,
@@ -63,26 +60,39 @@ async function readJson(response: Response) {
   return body
 }
 
-function Item({ label, value }: { label: string; value: string }) {
+function StripItem({ label, value, bold = false }: { label: string; value: string; bold?: boolean }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
       <span style={smallLabelStyle}>{label}</span>
-      <div
-        title={value}
-        style={{
-          ...greyBoxStyle,
-          textAlign: 'left',
-          padding: '7px 10px',
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-        }}
-      >
+      <span style={{ fontSize: bold ? '14px' : '13px', fontWeight: bold ? 700 : 400, color: '#173A32' }}>
         {value || '—'}
-      </div>
+      </span>
     </div>
   )
 }
+
+const barBtn = {
+  padding: '5px 14px',
+  background: '#FFFFFF',
+  color: '#173A32',
+  border: '1px solid #FFFFFF',
+  borderRadius: '6px',
+  fontFamily: 'inherit',
+  fontSize: '13px',
+  fontWeight: 600,
+  cursor: 'pointer',
+} as const
+
+const stripBoxStyle = {
+  display: 'flex',
+  gap: '24px',
+  flexWrap: 'wrap',
+  alignItems: 'flex-end',
+  padding: '8px 14px',
+  background: '#FFFFFF',
+  border: '1px solid #B8D3C2',
+  borderRadius: '8px',
+} as const
 
 export default function StructureView({
   estimateId,
@@ -276,7 +286,7 @@ export default function StructureView({
         </p>
         <div>
           <button type="button" style={buttonStyle} onClick={() => onChangeStructure()}>
-            ← Change structure
+            ← Back
           </button>
         </div>
       </div>
@@ -302,43 +312,49 @@ export default function StructureView({
         />
       )}
     <div style={showEstimate ? { ...pageStyle, display: 'none' } : pageStyle}>
-      <div style={headerStyle}>
-        <div style={headerTopStyle}>
-          <strong style={{ fontSize: '18px' }}>{data.structureName}</strong>
-          <span style={chipStyle}>
-            {statusLabels[data.status] ?? data.status}
-          </span>
-          <span style={chipStyle}>
-            {data.workStatus === 'completed' ? 'Completed' : 'Ongoing'}
-          </span>
-          <span style={{ flexGrow: 1 }} />
-          <button type="button" style={buttonStyle} onClick={() => setShowEstimate(true)}>
-            View Estimate
-          </button>
-          {roleCode === 'PROGRAM_ADMIN' && data.canRemove && (
-            <button type="button" style={buttonStyle} onClick={removeStructure}>
-              Remove structure
+      <PageHeader
+        trail={[
+          'Watershed',
+          'Structure Entry',
+          data.structureName,
+          tabs.find((item) => item.id === tab)?.label ?? '',
+        ]}
+        title={`Structure Entry - ${data.workName || data.structureName}`}
+        locationName={locationName}
+        onBack={leave}
+        right={
+          <>
+            <button type="button" style={barBtn} onClick={() => setShowEstimate(true)}>
+              View Estimate
             </button>
-          )}
-          <button type="button" style={buttonStyle} onClick={leave}>
-            Change structure
-          </button>
-        </div>
+            {roleCode === 'PROGRAM_ADMIN' && data.canRemove && (
+              <button type="button" style={barBtn} onClick={removeStructure}>
+                Remove structure
+              </button>
+            )}
+          </>
+        }
+      />
 
-        <div style={headerGridStyle}>
-          <Item label="Name of work" value={data.workName} />
-          <Item label="Village" value={data.villageName} />
-          <Item
-            label="Administrative Sanction"
-            value={
-              data.administrativeSanctionAt
-                ? `${data.sanctionNumber ?? ''} · ${dateText(data.administrativeSanctionAt)}`
-                : ''
-            }
-          />
-          <Item label="Project" value={data.projectName ?? ''} />
-          <Item label="Structure ID" value={data.spsCode} />
-        </div>
+      <div style={stripBoxStyle}>
+        <StripItem label="Structure" value={data.workName || data.structureName} bold />
+        <StripItem label="Village" value={data.villageName} />
+        <StripItem
+          label="Administrative sanction"
+          value={
+            data.administrativeSanctionAt
+              ? `${data.sanctionNumber ?? ''} · ${dateText(data.administrativeSanctionAt)}`
+              : ''
+          }
+        />
+        <StripItem label="Project" value={data.projectName ?? ''} />
+        <StripItem label="Structure ID" value={data.spsCode} />
+        <span style={{ ...chipStyle, alignSelf: 'center' }}>
+          {statusLabels[data.status] ?? data.status}
+        </span>
+        <span style={{ ...chipStyle, alignSelf: 'center' }}>
+          {data.workStatus === 'completed' ? 'Completed' : 'Ongoing'}
+        </span>
       </div>
 
       <div style={tabRowStyle} role="tablist">

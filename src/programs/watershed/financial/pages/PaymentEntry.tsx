@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import FindStructure from '../../common/FindStructure'
+import PageHeader from '../../common/PageHeader'
 import { statusLabels } from '../../common/FindStructure'
 import type { StructureData } from '../../structures/components/structureTypes'
 import {
@@ -14,9 +15,6 @@ import {
   chipStyle,
   errorBoxStyle,
   greyBoxStyle,
-  headerGridStyle,
-  headerStyle,
-  headerTopStyle,
   noteStyle,
   okTextStyle,
   primaryButtonStyle,
@@ -230,6 +228,14 @@ function money(paiseValue: number) {
   })
 }
 
+function moneyWholePaise(paiseValue: number) {
+  return Math.round(paiseValue / 100).toLocaleString('en-IN')
+}
+
+function moneyWhole(value: string | null | undefined) {
+  return Math.round(paise(value) / 100).toLocaleString('en-IN')
+}
+
 function moneyText(value: string | null | undefined) {
   return money(paise(value))
 }
@@ -251,23 +257,13 @@ function nextKey() {
   return `p${counter}`
 }
 
-function Item({ label, value }: { label: string; value: string }) {
+function StripItem({ label, value, bold = false }: { label: string; value: string; bold?: boolean }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
       <span style={smallLabelStyle}>{label}</span>
-      <div
-        title={value}
-        style={{
-          ...greyBoxStyle,
-          textAlign: 'left',
-          padding: '7px 10px',
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-        }}
-      >
+      <span style={{ fontSize: bold ? '14px' : '13px', fontWeight: bold ? 700 : 400, color: '#173A32' }}>
         {value || '—'}
-      </div>
+      </span>
     </div>
   )
 }
@@ -299,11 +295,13 @@ function PaymentView({
   locationId,
   locationName,
   onChangeStructure,
+  onExit,
 }: {
   estimateId: string
   locationId: string
   locationName: string
   onChangeStructure: () => void
+  onExit: () => void
 }) {
   const [data, setData] = useState<StructureData | null>(null)
   const [error, setError] = useState('')
@@ -336,6 +334,8 @@ function PaymentView({
   const [picker, setPicker] = useState<'' | 'LABOUR' | 'SKILLED' | 'VENDOR'>('')
   // The one section (Labour / S-Labour / Vendor) shown under the buttons.
   const [section, setSection] = useState<'' | Kind>('')
+  // Add / Edit window: page 1 = Entry details, page 2 = Payment summary.
+  const [step, setStep] = useState<1 | 2>(1)
   const [order, setOrder] = useState<string[]>([])
   const [find, setFind] = useState('')
   const [billStep, setBillStep] = useState(false)
@@ -545,6 +545,7 @@ function PaymentView({
       setReceiptFor('')
       setPicker('')
       setOrder([])
+      setStep(1)
       const savedKinds = saved.body
         ? ((saved.body.lines as Array<{ kind: Kind }>).map((l) => l.kind))
         : []
@@ -569,6 +570,7 @@ function PaymentView({
   }
 
   function closeWindow() {
+    setStep(1)
     setOpen(false)
     setForm(null)
     setLines([])
@@ -938,7 +940,7 @@ function PaymentView({
         </p>
         <div>
           <button type="button" style={buttonStyle} onClick={onChangeStructure}>
-            ← Change structure
+            ← Back
           </button>
         </div>
       </div>
@@ -947,43 +949,105 @@ function PaymentView({
 
   if (!data) return <p role="status">Opening the structure…</p>
 
+  function leaveWindow() {
+    if (editable && !window.confirm('Close without saving?')) return
+    closeWindow()
+  }
+
+  const nextButton = (
+    <button
+      type="button"
+      style={{ ...barButtonStyle, opacity: form?.mbEntryId ? 1 : 0.5 }}
+      disabled={!form?.mbEntryId}
+      title={form?.mbEntryId ? '' : 'Select the Entry ID first'}
+      onClick={() => {
+        setProblem('')
+        setStep(2)
+      }}
+    >
+      Next: Payment summary →
+    </button>
+  )
+
+  const saveButton = locked ? (
+    isAdmin ? (
+      <button type="button" style={barButtonStyle} disabled={saving} onClick={() => void saveAccounts()}>
+        {saving ? 'Saving…' : 'Save account numbers'}
+      </button>
+    ) : null
+  ) : (
+    <button
+      type="button"
+      style={{ ...barButtonStyle, opacity: !editable || saving ? 0.5 : 1 }}
+      disabled={!editable || saving}
+      onClick={() => void save()}
+    >
+      {saving ? 'Saving…' : 'Save'}
+    </button>
+  )
+
+  // Back (shown by the header): page 2 -> page 1, page 1 -> Payment List.
+  // Right of Back: Next / Save on page 1, Save / Exit on page 2.
+  const windowButtons =
+    step === 1 ? (
+      <>
+        {nextButton}
+        {saveButton}
+      </>
+    ) : (
+      <>
+        {saveButton}
+        <button type="button" style={barButtonStyle} onClick={leaveWindow}>
+          Exit
+        </button>
+      </>
+    )
+
+  function windowBack() {
+    if (step === 2) {
+      closePicker()
+      setReceiptFor('')
+      setStep(1)
+    } else {
+      leaveWindow()
+    }
+  }
+
   const header = (
     <>
-      <h3 style={{ margin: 0, color: GREEN_DARK }}>
-        Payment Entry - {locationName}
-        {open ? (form?.id ? ' - Edit Payment' : ' - Add Payment') : ''}
-      </h3>
-    <div style={headerStyle}>
-      <div style={headerTopStyle}>
-        <strong style={{ fontSize: '18px' }}>{data.structureName}</strong>
-        <span style={chipStyle}>{statusLabels[data.status] ?? data.status}</span>
-        <span style={{ flexGrow: 1 }} />
-        <button
-          type="button"
-          style={buttonStyle}
-          onClick={() => {
-            if (open && !window.confirm('Leave this payment without saving?')) return
-            onChangeStructure()
-          }}
-        >
-          Change structure
-        </button>
-      </div>
-      <div style={headerGridStyle}>
-        <Item label="Name of work" value={data.workName} />
-        <Item label="Village" value={data.villageName} />
-        <Item
-          label="Administrative Sanction"
+      <PageHeader
+        trail={[
+          'Watershed',
+          'Financial Entry',
+          'Payment Entry',
+          data.structureName,
+          ...(open ? [form?.id ? 'Edit Payment' : 'Add Payment'] : []),
+          ...(open ? [step === 1 ? 'Entry details' : 'Payment summary'] : []),
+        ]}
+        title={
+          open
+            ? `${step === 1 ? 'Payment Entry' : 'Payment Summary'} - ${data.workName || data.structureName} (step ${step} of 2${locked ? ', Paid - locked' : ''})`
+            : 'Payment List'
+        }
+        locationName={locationName}
+        onBack={open ? windowBack : onChangeStructure}
+        right={open ? windowButtons : undefined}
+      />
+      <div style={stripStyle}>
+        <StripItem label="Structure" value={data.workName || data.structureName} bold />
+        <StripItem label="Village" value={data.villageName} />
+        <StripItem
+          label="Administrative sanction"
           value={
             data.administrativeSanctionAt
               ? `${data.sanctionNumber ?? ''} · ${dateText(String(data.administrativeSanctionAt).slice(0, 10))}`
               : ''
           }
         />
-        <Item label="Project" value={data.projectName ?? ''} />
-        <Item label="Structure ID" value={data.spsCode} />
+        <StripItem label="Project" value={data.projectName ?? ''} />
+        <StripItem label="Estimated amount" value={moneyWhole(estimateAmount)} bold />
+        <span style={{ ...chipStyle, alignSelf: 'center' }}>{statusLabels[data.status] ?? data.status}</span>
       </div>
-    </div>
     </>
   )
 
@@ -996,16 +1060,21 @@ function PaymentView({
     ]
     const words = find.trim().toLowerCase()
     const receiptLine = lines.find((line) => line.key === receiptFor)
+    const activeSection: Kind = section || 'LABOUR'
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         {header}
 
+        {problem && (
+          <p role="alert" style={errorBoxStyle}>
+            {problem}
+          </p>
+        )}
+
+        {step === 1 && (
         <div style={{ ...panel, background: '#FFFFFF' }}>
-          <strong style={{ color: GREEN_DARK }}>
-            {form.id ? 'Edit Payment' : 'Add Payment'}
-            {locked ? ' (Paid - locked)' : ''}
-          </strong>
+          {locked && <strong style={{ color: GREEN_DARK }}>Paid - locked</strong>}
 
           <div
             style={{
@@ -1184,49 +1253,76 @@ function PaymentView({
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-          {(['LABOUR', 'SKILLED', 'VENDOR'] as const).map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              style={primaryButtonStyle}
-              disabled={
-                !editable ||
-                !form.mbEntryId ||
-                (kind === 'LABOUR' && !form.inclLabour)
-              }
-              title={
-                !form.mbEntryId
-                  ? 'Select the Entry ID first'
-                  : kind === 'LABOUR' && !form.inclLabour
-                    ? 'Incl. Labour Payment is N'
-                    : ''
-              }
-              onClick={() => {
-                closePicker()
-                setReceiptFor('')
-                setSection(kind)
-                setPicker(kind)
-              }}
-            >
-              {kind === 'LABOUR' ? 'Add Labour' : kind === 'SKILLED' ? 'Add S-Labour' : 'Add Vendor'}
-            </button>
-          ))}
+        )}
+
+        {step === 2 && (
+          <>
+        <div style={tabRowStyle} role="tablist" aria-label="Add payment lines">
+          {sections.map(({ kind, title }) => {
+            const count = lines.filter((line) => line.kind === kind).length
+            const active = activeSection === kind
+            const canAdd =
+              editable && Boolean(form.mbEntryId) && !(kind === 'LABOUR' && !form.inclLabour)
+
+            return (
+              <button
+                key={kind}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                style={{ ...(active ? tabActiveStyle : tabStyle), opacity: canAdd ? 1 : 0.6 }}
+                title={
+                  !form.mbEntryId
+                    ? 'Select the Entry ID first'
+                    : kind === 'LABOUR' && !form.inclLabour
+                      ? 'Incl. Labour Payment is N'
+                      : ''
+                }
+                onClick={() => {
+                  if (picker === kind) return
+                  closePicker()
+                  setReceiptFor('')
+                  setSection(kind)
+                  if (canAdd) setPicker(kind)
+                }}
+              >
+                + Add {title} ({count})
+              </button>
+            )
+          })}
           <span style={{ flexGrow: 1 }} />
-          {[
-            ['T. Amount', sums.amount],
-            ['Misc. Ded.', sums.deduction],
-            ['Contrib. Amt', sums.contrib],
-            ['Maint. Fund', sums.maint],
-            ['Net Amount', sums.payable],
-          ].map(([label, value]) => (
-            <div key={String(label)}>
-              <span style={smallLabelStyle}>{label}</span>
-              <div style={{ ...greyBoxStyle, minWidth: '96px', marginTop: '3px', padding: '7px 10px' }}>
-                {money(Number(value))}
-              </div>
+          <button
+            type="button"
+            style={{ ...buttonStyle, marginBottom: '4px' }}
+            disabled={!editable}
+            onClick={() => deleteTicked(activeSection)}
+          >
+            Delete ticked
+          </button>
+        </div>
+
+        <div style={bandStyle}>
+          <div style={{ flex: 1, minWidth: '320px' }}>
+            <span style={smallLabelStyle}>Payment summary</span>
+            <div style={{ display: 'flex', gap: '6px', marginTop: '3px' }}>
+              {(
+                [
+                  ['T. Amount', sums.amount, 1.35],
+                  ['Misc. Ded.', sums.deduction, 1],
+                  ['Contrib. Amt', sums.contrib, 1],
+                  ['Maint. Fund', sums.maint, 1],
+                  ['Net Amount', sums.payable, 1.35],
+                ] as Array<[string, number, number]>
+              ).map(([label, value, grow]) => (
+                <div key={label} style={{ flex: grow, minWidth: 0 }}>
+                  <span style={smallLabelStyle}>{label}</span>
+                  <div style={{ ...greyBoxStyle, marginTop: '3px', padding: '8px 10px', textAlign: 'right' }}>
+                    {moneyWholePaise(Number(value))}
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
+          </div>
         </div>
 
         {section !== '' && picker !== '' && picker !== 'VENDOR' && (
@@ -1303,7 +1399,7 @@ function PaymentView({
             )}
             <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
               <button type="button" style={primaryButtonStyle} onClick={() => addPeople(picker)}>
-                Add selected ({order.length})
+                Add ticked to payment ({order.length})
               </button>
               <button type="button" style={buttonStyle} onClick={closePicker}>
                 Close
@@ -1426,7 +1522,7 @@ function PaymentView({
               ) : (
                 <>
                   <button type="button" style={primaryButtonStyle} onClick={addBills}>
-                    Add selected ({billOrder.length})
+                    Add ticked to payment ({billOrder.length})
                   </button>
                   <button type="button" style={buttonStyle} onClick={() => setBillStep(false)}>
                     Back
@@ -1498,7 +1594,7 @@ function PaymentView({
           </div>
         )}
 
-        {sections.filter(({ kind }) => kind === section).map(({ kind, title }) => {
+        {picker === '' && sections.filter(({ kind }) => kind === activeSection).map(({ kind }) => {
           const mine = lines.filter((line) => line.kind === kind)
           const blanks = Math.max(0, (kind === 'VENDOR' ? 5 : MIN_ROWS) - mine.length)
 
@@ -1506,16 +1602,8 @@ function PaymentView({
             <div key={kind}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
                 <strong style={{ color: GREEN_DARK }}>
-                  {title} ({mine.length})
+                  {kind === 'LABOUR' ? 'Labour Payment' : kind === 'SKILLED' ? 'S-Labour Payment' : 'Vendor Payment'} ({mine.length})
                 </strong>
-                <button
-                  type="button"
-                  style={buttonStyle}
-                  disabled={!editable}
-                  onClick={() => deleteTicked(kind)}
-                >
-                  Delete
-                </button>
               </div>
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
@@ -1661,38 +1749,15 @@ function PaymentView({
           )
         })}
 
-        {problem && (
-          <p role="alert" style={errorBoxStyle}>
-            {problem}
-          </p>
+          </>
         )}
 
         <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-          {locked ? (
-            isAdmin ? (
-              <button type="button" style={primaryButtonStyle} disabled={saving} onClick={() => void saveAccounts()}>
-                {saving ? 'Saving…' : 'Save account numbers'}
-              </button>
-            ) : (
-              <span style={{ color: MUTED }}>
-                This payment is Paid. Only the Program Admin can correct an account number.
-              </span>
-            )
-          ) : (
-            <button type="button" style={primaryButtonStyle} disabled={!editable || saving} onClick={() => void save()}>
-              {saving ? 'Saving…' : 'Save'}
-            </button>
+          {locked && !isAdmin && (
+            <span style={{ color: MUTED }}>
+              This payment is Paid. Only the Program Admin can correct an account number.
+            </span>
           )}
-          <button
-            type="button"
-            style={buttonStyle}
-            onClick={() => {
-              if (editable && !window.confirm('Close without saving?')) return
-              closeWindow()
-            }}
-          >
-            {editable ? 'Cancel' : 'Close'}
-          </button>
           {!canEdit && !locked && (
             <span style={{ color: MUTED }}>Only the Program Officer and Data Entry can add or change payments.</span>
           )}
@@ -1726,57 +1791,64 @@ function PaymentView({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
       {header}
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'end', gap: '10px', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          {(
-            [
-              ['T. Amount', totals?.tAmount],
-              ['Misc. Ded.', totals?.miscDed],
-              ['Contrib. Amt', totals?.contribAmount],
-              ['Maint. Fund', totals?.maintFund],
-              ['Net Amount', totals?.netAmount],
-              ['Sanctioned amount', estimateAmount],
-            ] as Array<[string, string | undefined]>
-          ).map(([label, value]) => (
-            <div key={label}>
-              <span style={smallLabelStyle}>{label}</span>
-              <div style={{ ...greyBoxStyle, minWidth: '100px', marginTop: '3px', padding: '7px 10px' }}>
-                {moneyText(value)}
+      <div style={bandStyle}>
+        <div style={{ flex: 1, minWidth: '320px' }}>
+          <span style={smallLabelStyle}>Payment summary</span>
+          <div style={{ display: 'flex', gap: '6px', marginTop: '3px' }}>
+            {(
+              [
+                ['T. Amount', totals?.tAmount, 1.35],
+                ['Misc. Ded.', totals?.miscDed, 1],
+                ['Contrib. Amt', totals?.contribAmount, 1],
+                ['Maint. Fund', totals?.maintFund, 1],
+                ['Net Amount', totals?.netAmount, 1.35],
+              ] as Array<[string, string | undefined, number]>
+            ).map(([label, value, grow]) => (
+              <div key={label} style={{ flex: grow, minWidth: 0 }}>
+                <span style={smallLabelStyle}>{label}</span>
+                <div style={{ ...greyBoxStyle, marginTop: '3px', padding: '8px 10px', textAlign: 'right' }}>
+                  {moneyWhole(value)}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
 
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-        <button type="button" style={primaryButtonStyle} disabled={!canEdit} onClick={() => void openWindow('')}>
-          Add
-        </button>
-        <button
-          type="button"
-          style={primaryButtonStyle}
-          disabled={!selected}
-          onClick={() => selected && void openWindow(selected.id)}
-        >
-          {canEdit && selected && !selected.paid ? 'Edit' : 'View'}
-        </button>
-        <button type="button" style={primaryButtonStyle} disabled={!selected} onClick={() => void withSaved(printLabourDemand)}>
-          Labour Demand
-        </button>
-        <button type="button" style={primaryButtonStyle} disabled={!selected} onClick={() => void withSaved(printVendorDemand)}>
-          Vendor Demand
-        </button>
-        <button type="button" style={primaryButtonStyle} disabled={!selected} onClick={() => void withSaved(downloadBankExcel)}>
-          Bank Payment List
-        </button>
-        {isAdmin && (
-          <button type="button" style={buttonStyle} disabled={!selected || selected.paid} onClick={() => void deleteSelected()}>
-            Delete
+        <div style={buttonGridStyle}>
+          <button type="button" style={listButton(!selected)} disabled={!selected} onClick={() => void withSaved(printLabourDemand)}>
+            Labour Demand
           </button>
-        )}
-        <button type="button" style={buttonStyle} onClick={onChangeStructure}>
-          Exit
-        </button>
+          <button type="button" style={listButton(!selected)} disabled={!selected} onClick={() => void withSaved(printVendorDemand)}>
+            Vendor Demand
+          </button>
+          <button type="button" style={listButton(!selected)} disabled={!selected} onClick={() => void withSaved(downloadBankExcel)}>
+            Bank Payment List
+          </button>
+          <button type="button" style={listButton(!canEdit, true)} disabled={!canEdit} onClick={() => void openWindow('')}>
+            Add
+          </button>
+          <button
+            type="button"
+            style={listButton(!selected, true)}
+            disabled={!selected}
+            onClick={() => selected && void openWindow(selected.id)}
+          >
+            {canEdit && selected && !selected.paid ? 'Edit' : 'View'}
+          </button>
+          <button type="button" style={listButton(false)} onClick={onExit}>
+            Exit
+          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              style={listButton(!selected || Boolean(selected?.paid))}
+              disabled={!selected || selected.paid}
+              onClick={() => void deleteSelected()}
+            >
+              Delete
+            </button>
+          )}
+        </div>
       </div>
 
       {message && (
@@ -1784,11 +1856,6 @@ function PaymentView({
           {message}
         </p>
       )}
-
-      <p style={noteStyle}>
-        Click a payment to select it, then Edit or print. A Paid payment is locked.
-        One Measurement Book entry makes one payment.
-      </p>
 
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -1809,7 +1876,20 @@ function PaymentView({
                 onClick={() => setSelectedId(row.id)}
                 onDoubleClick={() => void openWindow(row.id)}
               >
-                <td style={td}>{row.entryNo}</td>
+                <td style={td}>
+                  <button
+                    type="button"
+                    style={entryLinkStyle}
+                    title={canEdit ? 'Open this payment' : 'View this payment'}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      setSelectedId(row.id)
+                      void openWindow(row.id)
+                    }}
+                  >
+                    {row.entryNo}
+                  </button>
+                </td>
                 <td style={td}>{dateText(row.createdOn)}</td>
                 <td style={td}>{dateText(row.fromDate)}</td>
                 <td style={td}>{dateText(row.toDate)}</td>
@@ -1835,6 +1915,11 @@ function PaymentView({
           </tbody>
         </table>
       </div>
+
+      <span style={{ fontSize: '12px', color: MUTED }}>
+        Click a payment to select it, then Edit or print. A Paid payment is locked.
+        One Measurement Book entry makes one payment.
+      </span>
     </div>
   )
 }
@@ -1860,21 +1945,19 @@ export default function PaymentEntry({
         locationId={locationId}
         locationName={locationName}
         onChangeStructure={() => setEstimateId('')}
+        onExit={onClose}
       />
     )
   }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-      <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-        <button type="button" style={buttonStyle} onClick={onClose}>
-          ← Back
-        </button>
-        <h3 style={{ margin: 0, color: GREEN_DARK }}>
-          Payment Entry - {locationName}
-        </h3>
-      </div>
-      <p style={noteStyle}>Click an Estimate No. to open the structure.</p>
+      <PageHeader
+        trail={['Watershed', 'Financial Entry', 'Payment Entry']}
+        title="Payment Entry - select structure"
+        locationName={locationName}
+        onBack={onClose}
+      />
       <FindStructure
         locationId={locationId}
         locationName={locationName}
@@ -1884,4 +1967,97 @@ export default function PaymentEntry({
       />
     </div>
   )
+}
+
+const tabRowStyle: CSSProperties = {
+  display: 'flex',
+  gap: '4px',
+  borderBottom: '2px solid #226C50',
+}
+
+const tabStyle: CSSProperties = {
+  padding: '8px 18px',
+  background: '#FFFFFF',
+  color: '#173A32',
+  border: '1px solid #B8D3C2',
+  borderBottom: 'none',
+  borderRadius: '8px 8px 0 0',
+  fontFamily: 'inherit',
+  fontSize: '14px',
+  fontWeight: 600,
+  cursor: 'pointer',
+}
+
+const tabActiveStyle: CSSProperties = {
+  ...tabStyle,
+  background: '#226C50',
+  color: '#FFFFFF',
+  borderColor: '#226C50',
+}
+
+const barButtonStyle: CSSProperties = {
+  padding: '5px 14px',
+  background: '#FFFFFF',
+  color: '#173A32',
+  border: '1px solid #FFFFFF',
+  borderRadius: '6px',
+  fontFamily: 'inherit',
+  fontSize: '13px',
+  fontWeight: 600,
+  cursor: 'pointer',
+}
+
+const stripStyle: CSSProperties = {
+  display: 'flex',
+  gap: '24px',
+  flexWrap: 'wrap',
+  alignItems: 'flex-end',
+  padding: '8px 14px',
+  background: '#FFFFFF',
+  border: '1px solid #B8D3C2',
+  borderRadius: '8px',
+}
+
+const bandStyle: CSSProperties = {
+  display: 'flex',
+  gap: '18px',
+  alignItems: 'flex-end',
+  flexWrap: 'wrap',
+  padding: '8px 14px 10px',
+  background: '#FFFFFF',
+  border: '1px solid #B8D3C2',
+  borderRadius: '8px',
+}
+
+const buttonGridStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(3, 150px)',
+  gap: '6px',
+}
+
+function listButton(disabled: boolean, green = false): CSSProperties {
+  return {
+    padding: '8px 6px',
+    textAlign: 'center',
+    fontFamily: 'inherit',
+    fontSize: '13px',
+    fontWeight: 600,
+    borderRadius: '6px',
+    cursor: disabled ? 'not-allowed' : 'pointer',
+    opacity: disabled ? 0.5 : 1,
+    background: green ? '#226C50' : '#FFFFFF',
+    color: green ? '#FFFFFF' : '#173A32',
+    border: '1px solid #226C50',
+  }
+}
+
+const entryLinkStyle: CSSProperties = {
+  background: 'none',
+  border: 'none',
+  padding: 0,
+  color: '#226C50',
+  textDecoration: 'underline',
+  cursor: 'pointer',
+  fontFamily: 'inherit',
+  fontSize: 'inherit',
 }

@@ -2,10 +2,10 @@ import { useState } from 'react'
 import PurchaseEntry from './PurchaseEntry'
 import ContributionEntry from './ContributionEntry'
 import PaymentEntry from './PaymentEntry'
+import PageHeader from '../../common/PageHeader'
 import {
   GREEN_DARK,
   MUTED,
-  buttonStyle,
   cardGridStyle,
   cardStyle,
 } from '../../structures/components/structureStyles'
@@ -54,14 +54,12 @@ export default function FinancialEntryWorkspace({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-        <button type="button" style={buttonStyle} onClick={onClose}>
-          ← Back
-        </button>
-        <h3 style={{ margin: 0, color: GREEN_DARK }}>
-          Financial Entry - {locationName}
-        </h3>
-      </div>
+      <PageHeader
+        trail={['Watershed', 'Financial Entry']}
+        title="Financial Entry"
+        locationName={locationName}
+        onBack={onClose}
+      />
       <div style={cardGridStyle}>
         <button
           type="button"

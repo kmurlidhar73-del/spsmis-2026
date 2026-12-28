@@ -34,6 +34,8 @@ export type EarthenDamInputs = {
   labourCost: string
   communityContribution: string
   wageRate: string
+  skilledLabourCost: string
+  skilledWageRate: string
 
   // Catchment and peak discharge
   catchmentHa: string
@@ -116,6 +118,12 @@ export type EarthenDamInputs = {
 
   // Rock toe
   rockToeYes: string
+
+  // Information only (shown in Structure Entry, no effect on the cost)
+  submergenceHa: string
+  storageCum: string
+  wells: string
+  borewells: string
 }
 
 export const emptyEarthenDamInputs: EarthenDamInputs = {
@@ -131,6 +139,8 @@ export const emptyEarthenDamInputs: EarthenDamInputs = {
   labourCost: '',
   communityContribution: '',
   wageRate: '',
+  skilledLabourCost: '',
+  skilledWageRate: '',
   catchmentHa: '',
   dickensC: '',
   freeboard: '',
@@ -185,6 +195,10 @@ export const emptyEarthenDamInputs: EarthenDamInputs = {
   grassYes: '1',
   seedKg: '',
   rockToeYes: '0',
+  submergenceHa: '',
+  storageCum: '',
+  wells: '',
+  borewells: '',
 }
 
 // ---- What is still to fill in the Technical Details and Level Book --------

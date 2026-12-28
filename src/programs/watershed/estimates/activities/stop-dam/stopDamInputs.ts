@@ -36,16 +36,26 @@ export type StopDamInputs = {
   labourCost: string
   communityContribution: string
   wageRate: string
+  skilledLabourCost: string
+  skilledWageRate: string
 
   // Hydraulic design data
   catchmentHa: string
   dickensC: string
   nalaSlopePct: string
   submergenceHa: string
+  // Old estimates kept a typed Command area here; it is no longer shown
+  // (Irrigation Potential Created is calculated from the storage capacity).
   commandHa: string
   wells: string
   tubewells: string
   googleLink: string
+
+  // Levels (information only, shown in Structure Entry; no effect on the cost)
+  topBundLevel: string
+  freeBoard: string
+  maxFloodLevel: string
+  fullReservoirLevel: string
 
   // Design inputs: G is chosen (PCC 2.24 or RRM 2.54), K is typed.
   // 1 = stone masonry in cement mortar (RRM, 2.54), 0 = PCC (2.24)
@@ -180,6 +190,8 @@ export const emptyStopDamInputs: StopDamInputs = {
   labourCost: '',
   communityContribution: '',
   wageRate: '',
+  skilledLabourCost: '',
+  skilledWageRate: '',
   catchmentHa: '',
   dickensC: '',
   nalaSlopePct: '',
@@ -188,6 +200,10 @@ export const emptyStopDamInputs: StopDamInputs = {
   wells: '',
   tubewells: '',
   googleLink: '',
+  topBundLevel: '',
+  freeBoard: '',
+  maxFloodLevel: '',
+  fullReservoirLevel: '',
   gravityRrm: '1',
   kValue: '4.5',
   clearLength: '',

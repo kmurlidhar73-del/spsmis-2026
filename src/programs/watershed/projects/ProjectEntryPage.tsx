@@ -672,7 +672,7 @@ function ProjectForm({
                   {funder ? funder.name : 'Select Funder…'}
                 </button>
               </Field>
-              <Field label="Project Cost (total of Amount)">
+              <Field label="Project cost">
                 <input
                   readOnly
                   value={moneyText(fromUnits(projectCostUnits))}
@@ -723,7 +723,7 @@ function ProjectForm({
           </fieldset>
 
           <fieldset style={sectionStyle}>
-            <legend style={legendStyle}>Particulars (project totals)</legend>
+            <legend style={legendStyle}>Particulars</legend>
 
             <div style={{ overflowX: 'auto' }}>
               <table style={tableStyle}>
@@ -869,7 +869,7 @@ function ProjectForm({
                   {funder ? funder.name : 'Select Funder…'}
                 </button>
               </Field>
-              <Field label="Project Cost (total of Amount)">
+              <Field label="Project cost">
                 <input
                   readOnly
                   value={moneyText(fromUnits(projectCostUnits))}
@@ -920,7 +920,7 @@ function ProjectForm({
           </fieldset>
 
           <fieldset style={sectionStyle}>
-            <legend style={legendStyle}>Particulars (project totals)</legend>
+            <legend style={legendStyle}>Particulars</legend>
 
             <div style={{ overflowX: 'auto' }}>
               <table style={tableStyle}>

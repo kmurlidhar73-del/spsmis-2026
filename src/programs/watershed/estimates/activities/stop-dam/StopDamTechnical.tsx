@@ -182,7 +182,14 @@ export default function StopDamTechnical({ inputs, onChange }: Props) {
             label="Storage capacity = submergence area x 0.4 x H x 10000 (automatic)"
             value={storage === null ? '' : `${storage} cum`}
           />
-          {N('command', 'Command area (from the beneficiary list)', 'commandHa', 'ha')}
+          <ReadOnly
+            label="Irrigation Potential Created = storage capacity x 5 / 2000 (automatic)"
+            value={
+              storage === null
+                ? ''
+                : `${Math.round(((storage * 5) / 2000) * 100) / 100} ha`
+            }
+          />
           {N('wells', 'Number of wells in the command', 'wells')}
           {N('tubewells', 'Number of tubewells in the command', 'tubewells')}
           <TextField
@@ -206,6 +213,16 @@ export default function StopDamTechnical({ inputs, onChange }: Props) {
           <ReadOnly label="Peak discharge, Q = C x (A / 100)^0.75 (automatic)" value={designed(d.peakDischarge, hydraulicReady, 'cumec')} />
           <ReadOnly label="Discharge per meter, q = Q / L (automatic)" value={designed(d.perMeter, hydraulicReady, 'cumec / m')} />
           <ReadOnly label="Depth of flow over the wall, h (automatic)" value={designed(d.hydraulicDepth, hydraulicReady, 'm')} />
+        </div>
+      )}
+
+      {section(
+        'Levels (information only)',
+        <div style={gridStyle}>
+          {N('tbl', 'Top bund level', 'topBundLevel', 'm')}
+          {N('freeboard', 'Free board', 'freeBoard', 'm')}
+          {N('mfl', 'Maximum flood level', 'maxFloodLevel', 'm')}
+          {N('frl', 'Full reservoir level', 'fullReservoirLevel', 'm')}
         </div>
       )}
 

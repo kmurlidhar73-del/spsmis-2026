@@ -22,6 +22,8 @@ export const emptyCentralExitInputs: CentralExitInputs = {
   labourCost: '',
   communityContribution: '',
   wageRate: '',
+  skilledLabourCost: '',
+  skilledWageRate: '',
   estimatedAmount: '',
 }
 

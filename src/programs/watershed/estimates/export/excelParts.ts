@@ -232,12 +232,23 @@ function labourBasicRows(
   estimatedCost: number,
   rupeeFormat: string
 ): BasicRow[] {
-  const result = labourNumbers(data.labourCost, data.wageRate, estimatedCost)
+  const result = labourNumbers(
+    data.labourCost,
+    data.wageRate,
+    estimatedCost,
+    data.skilledLabourCost,
+    data.skilledWageRate
+  )
 
   return [
     {
       label: 'Labour cost (₹)',
       value: result.labour ?? '',
+      numFmt: rupeeFormat,
+    },
+    {
+      label: 'Skilled labour cost (₹)',
+      value: result.skilled ?? '',
       numFmt: rupeeFormat,
     },
     {
@@ -251,8 +262,17 @@ function labourBasicRows(
       numFmt: rupeeFormat,
     },
     {
+      label: 'Skilled wage rate (₹ per day)',
+      value: result.skilledWage ?? '',
+      numFmt: rupeeFormat,
+    },
+    {
       label: 'Employment to be generated (Person days)',
       value: result.personDays ?? '',
+    },
+    {
+      label: 'Skilled labour days',
+      value: result.skilledDays ?? '',
     },
   ]
 }

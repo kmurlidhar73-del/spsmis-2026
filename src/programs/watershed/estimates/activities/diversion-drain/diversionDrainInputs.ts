@@ -17,6 +17,8 @@ export type DiversionDrainInputs = {
   labourCost: string
   communityContribution: string
   wageRate: string
+  skilledLabourCost: string
+  skilledWageRate: string
 
   // Area to be treated (ha)
   areaHa: string
@@ -49,6 +51,8 @@ export const emptyDiversionDrainInputs: DiversionDrainInputs = {
   labourCost: '',
   communityContribution: '',
   wageRate: '',
+  skilledLabourCost: '',
+  skilledWageRate: '',
   areaHa: '',
   depth: '',
   topWidth: '',

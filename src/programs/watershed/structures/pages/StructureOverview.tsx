@@ -10,12 +10,31 @@ import {
 } from '../components/structureStyles'
 import {
   actualTotalLength,
+  bundTotalLength,
   countOf,
   num,
   plain,
+  boulderCount,
+  naalaSide,
+  naalaTotalLength,
   rupees,
+  simpleTypedKeys,
+  trenchTotals,
+  trenchTypedCount,
 } from '../components/structureTypes'
-import type { StructureData, TechnicalNumbers } from '../components/structureTypes'
+import type {
+  BundRow,
+  BoulderNumbers,
+  BoulderRow,
+  NaalaNumbers,
+  NaalaRow,
+  SimpleNumbers,
+  StructureData,
+  TechnicalNumbers,
+  TrenchNumbers,
+  TrenchRow,
+} from '../components/structureTypes'
+import { PAGES_CONFIG, typedKeysOf } from '../components/structurePages'
 import type { ParticipantRow } from '../../estimates/components/participants'
 import type { StructureTab } from './StructureView'
 
@@ -38,20 +57,94 @@ function percentOf(done: number | null, planned: number | null): number {
 export default function StructureOverview({
   data,
   actual,
+  bundRows = [],
+  simpleActual = null,
+  boulderActual = null,
+  boulderRows = [],
+  naalaActual = null,
+  naalaRows = [],
+  pagesActual = null,
+  trenchActual = null,
+  trenchRows = [],
   participants,
   onOpen,
   onViewEstimate,
 }: {
   data: StructureData
   actual: TechnicalNumbers
+  // Contour Bund only: the rows of page 2
+  bundRows?: BundRow[]
+  // Earthen / Stone Farm Bunding / Diversion Drain only
+  simpleActual?: SimpleNumbers | null
+  // Boulder Check only
+  boulderActual?: BoulderNumbers | null
+  boulderRows?: BoulderRow[]
+  // Naala Training only
+  naalaActual?: NaalaNumbers | null
+  naalaRows?: NaalaRow[]
+  // Earthen Dam / Farm Pond / Stop Dam / Gabion only
+  pagesActual?: Record<string, string> | null
+  // Contour Trench only
+  trenchActual?: TrenchNumbers | null
+  trenchRows?: TrenchRow[]
   participants: ParticipantRow[]
   onOpen: (tab: StructureTab) => void
   onViewEstimate: () => void
 }) {
-  const typed = Object.values(actual).filter((value) => value.trim() !== '').length
-  const typedTotal = Object.keys(actual).length
-  const length = actualTotalLength(participants)
-  const plannedLength = num(data.estimated.totalLength)
+  const trench = data.trench && trenchActual ? data.trench : null
+  const simple = data.simple && simpleActual ? data.simple : null
+  // Boxes the person has to type (Stone Farm Bunding has no outlets).
+  const simpleKeys: (keyof SimpleNumbers)[] = simple
+    ? simpleTypedKeys(simple.fields)
+    : []
+  const boulder = data.boulder && boulderActual ? data.boulder : null
+  const naala = data.naala && naalaActual ? data.naala : null
+  const pagesKeys =
+    data.pages && pagesActual && PAGES_CONFIG[data.structureCode]
+      ? typedKeysOf(PAGES_CONFIG[data.structureCode])
+      : null
+  const typed = pagesKeys && pagesActual
+    ? pagesKeys.filter((key) => (pagesActual[key] ?? '').trim() !== '').length
+    : naala && naalaActual
+    ? Object.values(naalaActual).filter((value) => value.trim() !== '').length
+    : boulder && boulderActual
+    ? Object.values(boulderActual).filter((value) => value.trim() !== '').length
+    : trench && trenchActual
+    ? trenchTypedCount(trenchActual)
+    : simple && simpleActual
+      ? simpleKeys.filter((key) => simpleActual[key].trim() !== '').length
+      : Object.values(actual).filter((value) => value.trim() !== '').length
+  const typedTotal = pagesKeys
+    ? pagesKeys.length
+    : naala && naalaActual
+    ? Object.keys(naalaActual).length
+    : boulder && boulderActual
+    ? Object.keys(boulderActual).length
+    : trench && trenchActual
+    ? Object.keys(trenchActual).length
+    : simple
+      ? simpleKeys.length
+      : Object.keys(actual).length
+  // Contour Trench: the length built comes from the trench rows.
+  const length =
+    naala
+      ? naalaTotalLength(naalaRows)
+      : boulder
+      ? boulderCount(boulderRows)
+      : trench && trenchActual
+      ? trenchTotals(trenchRows, trenchActual.areaHa).totalLength
+      : data.hasLength
+        ? actualTotalLength(participants)
+        : bundTotalLength(bundRows)
+  const plannedLength = naala
+    ? (num(naala.estimated.leftLength) ?? 0) + (num(naala.estimated.rightLength) ?? 0)
+    : boulder
+    ? num(boulder.estimated.numberOfChecks)
+    : trench
+    ? num(trench.estimated.totalLength)
+    : data.simple
+      ? num(data.simple.estimated.totalLength)
+      : num(data.estimated.totalLength)
   const lengthPct = percentOf(length, plannedLength)
   const peoplePct = percentOf(participants.length, data.estimatedParticipants.length)
 
@@ -125,20 +218,55 @@ export default function StructureOverview({
         </button>
       </div>
 
-      {data.hasTechnical && (
+      {naala && (['L', 'R'] as const).map((side) => {
+        const built = naalaSide(naalaRows, side).length
+        const planned = num(
+          side === 'L' ? naala.estimated.leftLength : naala.estimated.rightLength
+        )
+        const name = side === 'L' ? 'Left' : 'Right'
+
+        return (
+          <div key={side} style={cardStyle}>
+            <span style={smallLabelStyle}>{name} side length</span>
+            <p style={bigNumberStyle}>
+              {built === null ? '—' : plain(built, 3)} m
+              <span style={{ fontSize: '14px', fontWeight: 400 }}>
+                {' '}
+                of {planned === null ? '—' : plain(planned, 3)} m
+              </span>
+            </p>
+            <Bar percent={percentOf(built, planned)} />
+            <p style={{ margin: '8px 0 0', fontSize: '13px' }}>
+              {percentOf(built, planned)}% of the estimated {name} length (from the
+              Treatment rows).
+            </p>
+          </div>
+        )
+      })}
+
+      {data.hasTechnical && !pagesKeys && (
       <div style={cardStyle}>
-        <span style={smallLabelStyle}>Length built</span>
+        <span style={smallLabelStyle}>{boulder ? 'Boulder checks built' : 'Length built'}</span>
         <p style={bigNumberStyle}>
-          {length === null ? '—' : plain(length, 3)} m
+          {length === null ? '—' : plain(length, 3)}{boulder ? '' : ' m'}
           <span style={{ fontSize: '14px', fontWeight: 400 }}>
             {' '}
-            of {plannedLength === null ? '—' : plain(plannedLength, 3)} m
+            of {plannedLength === null ? '—' : plain(plannedLength, 3)}{boulder ? '' : ' m'}
           </span>
         </p>
         <Bar percent={lengthPct} />
         <p style={{ margin: '8px 0 0', fontSize: '13px' }}>
-          {lengthPct}% of the estimated length (sum of the Actual
-          participants’ lengths).
+          {lengthPct}% of the estimated {boulder ? 'number' : 'length'} (
+          {boulder
+            ? 'counted from the Boulder check rows'
+            : naala
+            ? 'Left + Right, from the Treatment rows'
+            : trench
+            ? 'worked out from the Trench rows'
+            : data.hasLength
+              ? 'sum of the Actual participants’ lengths'
+              : 'sum of the Bund rows'}
+          ).
         </p>
       </div>
       )}

@@ -22,6 +22,8 @@ export const emptyUndergroundDykeInputs: UndergroundDykeInputs = {
   labourCost: '',
   communityContribution: '',
   wageRate: '',
+  skilledLabourCost: '',
+  skilledWageRate: '',
   estimatedAmount: '',
 }
 

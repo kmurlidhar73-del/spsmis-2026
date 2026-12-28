@@ -17,6 +17,8 @@ export type ContourTrenchInputs = {
   labourCost: string
   communityContribution: string
   wageRate: string
+  skilledLabourCost: string
+  skilledWageRate: string
 
   // Area (ha)
   areaHa: string
@@ -49,6 +51,8 @@ export const emptyContourTrenchInputs: ContourTrenchInputs = {
   labourCost: '',
   communityContribution: '',
   wageRate: '',
+  skilledLabourCost: '',
+  skilledWageRate: '',
   areaHa: '',
   netAreaHa: '',
   slopePct: '',

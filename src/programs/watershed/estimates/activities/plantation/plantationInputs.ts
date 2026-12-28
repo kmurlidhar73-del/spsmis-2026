@@ -22,6 +22,8 @@ export const emptyPlantationInputs: PlantationInputs = {
   labourCost: '',
   communityContribution: '',
   wageRate: '',
+  skilledLabourCost: '',
+  skilledWageRate: '',
   estimatedAmount: '',
 }
 

@@ -17,6 +17,8 @@ export type NaalaTrainingInputs = {
   labourCost: string
   communityContribution: string
   wageRate: string
+  skilledLabourCost: string
+  skilledWageRate: string
 
   // Hydraulic design data (information only, not used in the quantities)
   catchmentHa: string
@@ -60,6 +62,8 @@ export const emptyNaalaTrainingInputs: NaalaTrainingInputs = {
   labourCost: '',
   communityContribution: '',
   wageRate: '',
+  skilledLabourCost: '',
+  skilledWageRate: '',
   catchmentHa: '',
   nalaSlopePct: '',
   googleLink: '',

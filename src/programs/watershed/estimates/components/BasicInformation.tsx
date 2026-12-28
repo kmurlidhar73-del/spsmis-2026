@@ -51,14 +51,15 @@ function formatDate(value: string | null) {
   return value ? new Date(value).toLocaleDateString('en-IN') : ''
 }
 
-// Technical and Administrative Sanction share ONE number; each has a date.
+// Technical and Administrative Sanction share ONE number; the date is not
+// shown here (it stays in the sanction letters).
 function sanctionText(
   date: string | null,
   sanction: { sanctionNumber: string }
 ) {
   if (!date || !sanction.sanctionNumber) return 'Not given yet'
 
-  return `${sanction.sanctionNumber} · ${formatDate(date)}`
+  return sanction.sanctionNumber
 }
 
 // ---- 1. Types and helpers -------------------------------------------
@@ -322,7 +323,9 @@ export default function BasicInformation<T extends CommonInputs>({
   const labourResult = labourNumbers(
     inputs.labourCost,
     inputs.wageRate,
-    estimated
+    estimated,
+    inputs.skilledLabourCost,
+    inputs.skilledWageRate
   )
 
   if (
@@ -331,6 +334,20 @@ export default function BasicInformation<T extends CommonInputs>({
     labourResult.labour > estimated
   ) {
     problems.push('Labour cost cannot be more than the Estimated cost.')
+  }
+
+  if (
+    labourResult.skilled !== null &&
+    estimated !== null &&
+    (labourResult.labour ?? 0) + labourResult.skilled > estimated
+  ) {
+    problems.push(
+      'Labour cost and Skilled labour cost together cannot be more than the Estimated cost.'
+    )
+  }
+
+  if (labourResult.skilledWage !== null && labourResult.skilledWage <= 0) {
+    problems.push('Skilled wage rate must be more than 0.')
   }
 
   const community = toNumber(inputs.communityContribution)
@@ -431,7 +448,7 @@ export default function BasicInformation<T extends CommonInputs>({
 
           <SelectField
             id={`${idPrefix}-khasra`}
-            label="Survey / Khasra number"
+            label="Khasra No."
             value={inputs.landRecordId}
             onChange={(value) => set('landRecordId', value)}
             placeholder={
@@ -449,7 +466,7 @@ export default function BasicInformation<T extends CommonInputs>({
             }
           />
           <ReadOnly
-            label="Farmer / Landowner"
+            label="Landowner"
             value={landRecord?.landOwner ?? ''}
           />
 
@@ -494,42 +511,35 @@ export default function BasicInformation<T extends CommonInputs>({
             label="Estimated cost"
             value={estimatedCostLine(sanction)}
           />
+          {/* Group 1: Estimated cost = Co-fund + Community contribution
+              + Project share. */}
           {fundingShown(sanction) && (
             <>
               <ReadOnly
-                label="Co-funder (Project)"
+                label="Co-funder"
                 value={coFunderLine(sanction)}
               />
               <ReadOnly label="Co-fund" value={coFundLine(sanction)} />
-              <ReadOnly
-                label="Project share (Estimated cost − Community contribution − Co-fund)"
-                value={projectCostLine(sanction)}
-              />
             </>
           )}
-          <NumberField
-            id={`${idPrefix}-labour`}
-            label="Labour cost"
-            unit="₹"
-            value={inputs.labourCost}
-            onChange={(value) => set('labourCost', value)}
-          />
-          <ReadOnly
-            label="Material cost (Estimated cost − Labour cost)"
-            value={
-              labourResult.material === null
-                ? estimated === null
-                  ? 'Calculated after the estimate is saved'
-                  : ''
-                : `₹ ${rupeeText(labourResult.material)}`
-            }
-          />
           <NumberField
             id={`${idPrefix}-community`}
             label="Community contribution"
             unit="₹"
             value={inputs.communityContribution}
             onChange={(value) => set('communityContribution', value)}
+          />
+          {fundingShown(sanction) && (
+            <ReadOnly label="Project share" value={projectCostLine(sanction)} />
+          )}
+          {/* Group 2: Estimated cost = Labour cost + Skilled labour cost
+              + Material cost. */}
+          <NumberField
+            id={`${idPrefix}-labour`}
+            label="Labour cost"
+            unit="₹"
+            value={inputs.labourCost}
+            onChange={(value) => set('labourCost', value)}
           />
           <NumberField
             id={`${idPrefix}-wage`}
@@ -539,24 +549,52 @@ export default function BasicInformation<T extends CommonInputs>({
             onChange={(value) => set('wageRate', value)}
           />
           <ReadOnly
-            label="Person days (Labour cost ÷ Wage rate)"
+            label="Person days"
             value={personDaysText(labourResult.personDays)}
+          />
+          <NumberField
+            id={`${idPrefix}-skilled`}
+            label="Skilled labour cost"
+            unit="₹"
+            value={inputs.skilledLabourCost}
+            onChange={(value) => set('skilledLabourCost', value)}
+          />
+          <NumberField
+            id={`${idPrefix}-skilled-wage`}
+            label="Skilled wage rate"
+            unit="₹ per day"
+            value={inputs.skilledWageRate}
+            onChange={(value) => set('skilledWageRate', value)}
+          />
+          <ReadOnly
+            label="Skilled labour days"
+            value={personDaysText(labourResult.skilledDays)}
+          />
+          <ReadOnly
+            label="Material cost"
+            value={
+              labourResult.material === null
+                ? estimated === null
+                  ? 'Calculated after the estimate is saved'
+                  : ''
+                : `₹ ${rupeeText(labourResult.material)}`
+            }
           />
           <ReadOnly
             label="Estimate No."
             value={sanction.estimateCode || 'Given when first saved'}
           />
           <ReadOnly
-            label="Technical Sanction No. and date"
+            label="TS Number"
             value={sanctionText(sanction.technicalSanctionAt, sanction)}
           />
           <ReadOnly
-            label="Administrative Sanction No. and date"
+            label="AS Number"
             value={sanctionText(sanction.administrativeSanctionAt, sanction)}
           />
           {sanction.competentApprovalAt && (
             <ReadOnly
-              label="Approved by Competent Authority, date"
+              label="Approval date"
               value={formatDate(sanction.competentApprovalAt)}
             />
           )}

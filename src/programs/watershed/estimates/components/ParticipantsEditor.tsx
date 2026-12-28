@@ -110,9 +110,10 @@ export default function ParticipantsEditor({
       {loading && <p role="status">Loading Land Records and Participants…</p>}
 
       <div style={scrollStyle}>
+        <style>{GRID_CSS}</style>
         <div style={tableMinStyle}>
           {rows.length > 0 && (
-            <div style={{ ...gridStyle, ...headRowStyle }}>
+            <div className="pe-grid pe-head" style={{ ...gridStyle, ...headRowStyle }}>
               <span>No.</span>
               <span>Land Record</span>
               <span>Participant</span>
@@ -145,7 +146,7 @@ export default function ParticipantsEditor({
 
             return (
               <div key={index} style={rowBoxStyle}>
-                <div style={gridStyle}>
+                <div className="pe-grid" style={gridStyle}>
                   <strong>{index + 1}</strong>
 
                   <button
@@ -336,12 +337,20 @@ const hintTextStyle: CSSProperties = {
 }
 
 const rowBoxStyle: CSSProperties = {
-  margin: '0 0 8px',
-  padding: '8px 10px',
-  background: '#F7FAF8',
-  border: '1px solid #D5DCD8',
-  borderRadius: '8px',
+  margin: 0,
+  padding: 0,
+  background: '#FFFFFF',
 }
+
+// Clear lines around every cell, so the list reads as one grid.
+const GRID_CSS = `
+.pe-grid{gap:0 !important;align-items:stretch !important;padding:0 !important;
+  border-left:1px solid #9DB5A8;border-top:1px solid #9DB5A8}
+.pe-grid>*{border-right:1px solid #9DB5A8;border-bottom:1px solid #9DB5A8;
+  padding:6px 8px;box-sizing:border-box;min-width:0;display:flex;align-items:center}
+.pe-grid>input,.pe-grid>select,.pe-grid>button{display:block;width:100%;height:100%;
+  border-radius:0;border-top:0;border-left:0}
+.pe-head{background:#1F6B4E;color:#FFFFFF}`
 
 
 
@@ -451,7 +460,7 @@ const noLengthColumns =
   '34px minmax(220px, 1.6fr) minmax(180px, 1.2fr) 110px 120px 120px 80px'
 
 const headRowStyle: CSSProperties = {
-  padding: '0 10px 6px',
+  padding: 0,
   fontSize: '13px',
   fontWeight: 700,
 }

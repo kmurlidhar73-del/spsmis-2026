@@ -1,4 +1,5 @@
 const express = require('express')
+const PAGES = require('./structure-pages-config.cjs')
 
 // Structure Entry (Watershed): the construction record kept after an
 // estimate is sanctioned. Contour Bund (202) is the first structure.
@@ -9,19 +10,36 @@ const express = require('express')
 // are read, every time, from the latest SANCTIONED revision. Only the
 // ACTUAL numbers and the actual participants are saved here.
 //
-// Tables: structure_contour_bund, structure_participants (migration 041).
+// Tables: structure_contour_bund, structure_participants (migration 041),
+// structure_contour_trench and structure_contour_trench_rows (migration 054),
+// structure_contour_bund_rows (migration 055), structure_earthen_farm_bunding and
+// structure_stone_farm_bunding (migration 056), structure_earthen_dam,
+// structure_farm_pond, structure_stop_dam and structure_gabion (migration 059).
 module.exports = function (pool) {
   const router = express.Router()
+
+  // The Estimated numbers of Earthen Dam, Farm Pond, Stop Dam and Gabion are
+  // worked out on the screen from the sanctioned estimate (the same
+  // calculation as the estimate), so the whole estimate is sent along.
+  const estimatesApi = require('../estimates/estimates.cjs')(pool)
 
   const maxId = 9223372036854775807n
 
   // Basic Details, Participants, Overview and Comparison work for EVERY
   // structure (they use the common estimate fields). Technical Details
   // exist only for the structures listed here.
-  const TECHNICAL = ['202']
+  // 202 Contour Bund and 201 Contour Trench (each has its own Actual table).
+  const PAGE_CODES = Object.keys(PAGES)
+  const TECHNICAL = ['202', '201', '203', '211', '210', '204', '209', ...PAGE_CODES]
+  const BOULDER = '204'
+  const NAALA = '209'
+  const BUND = '202'
+  const TRENCH = '201'
 
   // Structures whose participants have a Length (the others have none).
-  const LENGTH = ['201', '202', '203', '210', '211']
+  // Contour Trench (201) and Contour Bund (202) are not here: their length
+  // comes from the rows of their Technical Details (page 2).
+  const LENGTH = ['203', '210', '211']
 
   // The construction starts once the estimate is administratively
   // sanctioned (or approved by the Competent Authority).
@@ -325,6 +343,20 @@ module.exports = function (pool) {
   async function isStarted(db, root) {
     const found = await db.query(
       `SELECT EXISTS (SELECT 1 FROM public.structure_contour_bund WHERE estimate_id = $1)
+           OR EXISTS (SELECT 1 FROM public.structure_contour_bund_rows WHERE estimate_id = $1)
+           OR EXISTS (SELECT 1 FROM public.structure_earthen_farm_bunding WHERE estimate_id = $1)
+           OR EXISTS (SELECT 1 FROM public.structure_stone_farm_bunding WHERE estimate_id = $1)
+           OR EXISTS (SELECT 1 FROM public.structure_diversion_drain WHERE estimate_id = $1)
+           OR EXISTS (SELECT 1 FROM public.structure_boulder_check WHERE estimate_id = $1)
+           OR EXISTS (SELECT 1 FROM public.structure_boulder_check_rows WHERE estimate_id = $1)
+           OR EXISTS (SELECT 1 FROM public.structure_earthen_dam WHERE estimate_id = $1)
+           OR EXISTS (SELECT 1 FROM public.structure_farm_pond WHERE estimate_id = $1)
+           OR EXISTS (SELECT 1 FROM public.structure_stop_dam WHERE estimate_id = $1)
+           OR EXISTS (SELECT 1 FROM public.structure_gabion WHERE estimate_id = $1)
+           OR EXISTS (SELECT 1 FROM public.structure_naala_training WHERE estimate_id = $1)
+           OR EXISTS (SELECT 1 FROM public.structure_naala_training_rows WHERE estimate_id = $1)
+           OR EXISTS (SELECT 1 FROM public.structure_contour_trench WHERE estimate_id = $1)
+           OR EXISTS (SELECT 1 FROM public.structure_contour_trench_rows WHERE estimate_id = $1)
            OR EXISTS (SELECT 1 FROM public.structure_participants WHERE estimate_id = $1)
            OR EXISTS (SELECT 1 FROM public.structure_labour WHERE estimate_id = $1)
            OR EXISTS (SELECT 1 FROM public.structure_payments WHERE estimate_id = $1)
@@ -338,6 +370,16 @@ module.exports = function (pool) {
     return found.rows[0].started
   }
 
+  async function workCompletedDateOf(root) {
+    const row = await pool.query(
+      `SELECT work_completed_date::text AS "date"
+       FROM public.structure_measurement_book WHERE estimate_id = $1`,
+      [root]
+    )
+
+    return row.rows[0]?.date ?? null
+  }
+
   async function workStatusOf(root) {
     const row = await pool.query(
       `SELECT work_completed FROM public.structure_measurement_book
@@ -346,6 +388,401 @@ module.exports = function (pool) {
     )
 
     return row.rows[0]?.work_completed ? 'completed' : 'ongoing'
+  }
+
+  // Contour Trench (201): the Estimated numbers come from the sanctioned
+  // estimate (its own table; an estimate saved before migration 023 still
+  // keeps them in the JSON column), the Actual numbers and the trench rows
+  // are what was saved here. Number of trenches, Total length, Average
+  // length and Trenches per ha are calculated on the screen from the rows.
+  async function loadTrench(cur, root) {
+    const own = await pool.query(
+      `SELECT trim_scale(area_ha)::text AS "areaHa",
+              trim_scale(net_area_ha)::text AS "netAreaHa",
+              trim_scale(slope_pct)::text AS "slopePct",
+              trim_scale(top_width_m)::text AS "topWidth",
+              trim_scale(bottom_width_m)::text AS "bottomWidth",
+              trim_scale(depth_m)::text AS "depth",
+              trim_scale(avg_length_m)::text AS "avgLength",
+              trim_scale(trenches_per_ha)::text AS "trenchesPerHa"
+       FROM public.estimate_contour_trench WHERE estimate_id = $1`,
+      [cur.id]
+    )
+
+    const old = cur.inputs && typeof cur.inputs === 'object' ? cur.inputs : {}
+    const estimated = {}
+
+    for (const key of [
+      'areaHa',
+      'netAreaHa',
+      'slopePct',
+      'topWidth',
+      'bottomWidth',
+      'depth',
+      'avgLength',
+      'trenchesPerHa',
+    ]) {
+      const value = own.rows[0] ? own.rows[0][key] : old[key]
+      estimated[key] = value === undefined || value === null ? '' : String(value)
+    }
+
+    // Same sums as the estimate: trenches per ha x Net area (x Average length).
+    const per = Number(estimated.trenchesPerHa)
+    const net = Number(estimated.netAreaHa)
+    const average = Number(estimated.avgLength)
+    const round2 = (value) => String(Math.round(value * 100) / 100)
+    const filled = (key) => estimated[key] !== ''
+
+    estimated.totalTrenches =
+      filled('trenchesPerHa') && filled('netAreaHa') && Number.isFinite(per * net)
+        ? round2(per * net)
+        : ''
+    estimated.totalLength =
+      filled('trenchesPerHa') &&
+      filled('netAreaHa') &&
+      filled('avgLength') &&
+      Number.isFinite(per * net * average)
+        ? round2(per * net * average)
+        : ''
+
+    const act = await pool.query(
+      `SELECT trim_scale(area_ha)::text AS "areaHa",
+              trim_scale(net_area_ha)::text AS "netAreaHa",
+              trim_scale(slope_pct)::text AS "slopePct",
+              trim_scale(top_width_m)::text AS "topWidth",
+              trim_scale(bottom_width_m)::text AS "bottomWidth",
+              trim_scale(depth_m)::text AS "depth"
+       FROM public.structure_contour_trench WHERE estimate_id = $1`,
+      [root]
+    )
+
+    const actual = {}
+    for (const [key] of TRENCH_NUMBERS) actual[key] = act.rows[0]?.[key] ?? ''
+
+    const rows = await pool.query(
+      `SELECT trench_count::text AS "trenchCount",
+              trim_scale(avg_length_m)::text AS "avgLength",
+              trim_scale(latitude)::text AS latitude,
+              trim_scale(longitude)::text AS longitude,
+              remark
+       FROM public.structure_contour_trench_rows
+       WHERE estimate_id = $1 ORDER BY row_no`,
+      [root]
+    )
+
+    return {
+      estimated,
+      actual,
+      rows: rows.rows.map((row) => ({
+        trenchCount: row.trenchCount ?? '',
+        avgLength: row.avgLength ?? '',
+        latitude: row.latitude ?? '',
+        longitude: row.longitude ?? '',
+        remark: row.remark ?? '',
+      })),
+    }
+  }
+
+  // Earthen Dam (101), Farm Pond (103), Stop Dam (105) and Gabion (205):
+  // pages of numbers. Actual = what is saved in the structure's own table
+  // (text for the Google Earth link). The Estimated numbers are worked out
+  // on the screen from the whole sanctioned estimate sent along.
+  async function loadPages(cur, root) {
+    const config = PAGES[cur.structure_code]
+
+    if (!config) return null
+
+    const selected = config.fields
+      .map(([key, column, , , kind]) =>
+        kind === 't'
+          ? `${column} AS "${key}"`
+          : `trim_scale(${column})::text AS "${key}"`
+      )
+      .join(', ')
+    const act = await pool.query(
+      `SELECT ${selected} FROM public.${config.table} WHERE estimate_id = $1`,
+      [root]
+    )
+    const actual = {}
+
+    for (const [key] of config.fields) actual[key] = act.rows[0]?.[key] ?? ''
+
+    return { actual, estimate: await estimatesApi.loadOne(cur.id) }
+  }
+
+  // Earthen Farm Bunding (203) and Stone Farm Bunding (211): one simple page
+  // of Technical Details. Estimated from the sanctioned estimate, Actual
+  // from the structure's own table. Base width and Total length (the sum of
+  // the Participants' lengths) are calculated on the screen.
+  // [key, label, maximum, whole number?]
+  const FIELD_INFO = {
+    areaHa: ['Gross area (ha)', 1000000, false],
+    topWidth: ['Top width (m)', 100, false],
+    bottomWidth: ['Bottom width (m)', 100, false],
+    depth: ['Depth (m)', 100, false],
+    height: ['Height (m)', 100, false],
+    usSlope: ['Upstream (US) side slope', 100, false],
+    dsSlope: ['Downstream (DS) side slope', 100, false],
+    averageSlopePct: ['Average slope of field (%)', 100, false],
+    outletNumber: ['Number of outlets', 100000, true],
+  }
+
+  // fields: the boxes on the page in order. 'totalLength' and 'baseWidth'
+  // are calculated on the screen. typed: [key, column in the Actual table,
+  // column in the estimate table or null].
+  const SIMPLE = {
+    203: {
+      estimateTable: 'estimate_farm_bunding',
+      actualTable: 'structure_earthen_farm_bunding',
+      fields: [
+        'areaHa', 'totalLength', 'topWidth', 'height', 'usSlope', 'dsSlope',
+        'baseWidth', 'averageSlopePct', 'outletNumber',
+      ],
+      columns: {
+        areaHa: ['area_ha', 'area_ha'],
+        topWidth: ['top_width_m', 'top_width_m'],
+        height: ['height_m', 'height_m'],
+        usSlope: ['us_slope', 'us_slope'],
+        dsSlope: ['ds_slope', 'ds_slope'],
+        averageSlopePct: ['average_slope_pct', null],
+        outletNumber: ['outlet_number', 'outlet_number'],
+        totalLength: [null, 'total_length_m'],
+      },
+    },
+    211: {
+      estimateTable: 'estimate_stone_farm_bunding',
+      actualTable: 'structure_stone_farm_bunding',
+      fields: [
+        'areaHa', 'totalLength', 'topWidth', 'height', 'usSlope', 'dsSlope',
+        'baseWidth', 'averageSlopePct',
+      ],
+      columns: {
+        areaHa: ['area_ha', 'area_ha'],
+        topWidth: ['top_width_m', 'top_width_m'],
+        height: ['height_m', 'height_m'],
+        usSlope: ['us_slope', 'us_slope'],
+        dsSlope: ['ds_slope', 'ds_slope'],
+        averageSlopePct: ['average_slope_pct', null],
+        totalLength: [null, 'total_length_m'],
+      },
+    },
+    210: {
+      estimateTable: 'estimate_diversion_drain',
+      actualTable: 'structure_diversion_drain',
+      fields: [
+        'areaHa', 'totalLength', 'depth', 'topWidth', 'bottomWidth',
+        'averageSlopePct',
+      ],
+      columns: {
+        areaHa: ['area_ha', 'area_ha'],
+        depth: ['depth_m', 'depth_m'],
+        topWidth: ['top_width_m', 'top_width_m'],
+        bottomWidth: ['bottom_width_m', 'bottom_width_m'],
+        averageSlopePct: ['average_slope_pct', null],
+        totalLength: [null, 'total_length_m'],
+      },
+    },
+  }
+
+  // The typed boxes of a structure: [key, actual column, estimate column].
+  function simpleTyped(config) {
+    return config.fields
+      .filter((key) => config.columns[key] && config.columns[key][0])
+      .map((key) => [key, config.columns[key][0], config.columns[key][1]])
+  }
+
+  async function loadSimple(cur, root) {
+    const config = SIMPLE[cur.structure_code]
+
+    if (!config) return null
+
+    const estimateKeys = Object.keys(config.columns).filter(
+      (key) => config.columns[key][1]
+    )
+
+    const own = await pool.query(
+      `SELECT ${estimateKeys
+        .map((key) =>
+          key === 'outletNumber'
+            ? `outlet_number::text AS "${key}"`
+            : `trim_scale(${config.columns[key][1]})::text AS "${key}"`
+        )
+        .join(', ')}
+       FROM public.${config.estimateTable} WHERE estimate_id = $1`,
+      [cur.id]
+    )
+
+    const old = cur.inputs && typeof cur.inputs === 'object' ? cur.inputs : {}
+    const estimated = {}
+
+    for (const key of estimateKeys) {
+      const value = own.rows[0] ? own.rows[0][key] : old[key]
+      estimated[key] = value === undefined || value === null ? '' : String(value)
+    }
+
+    const typed = simpleTyped(config)
+    const act = await pool.query(
+      `SELECT ${typed
+        .map(([key, column]) =>
+          key === 'outletNumber'
+            ? `outlet_number::text AS "${key}"`
+            : `trim_scale(${column})::text AS "${key}"`
+        )
+        .join(', ')}
+       FROM public.${config.actualTable} WHERE estimate_id = $1`,
+      [root]
+    )
+
+    const actual = {}
+    for (const [key] of typed) actual[key] = act.rows[0]?.[key] ?? ''
+
+    return { fields: config.fields, estimated, actual }
+  }
+
+  // Boulder Check (204): page 1 numbers and page 2 rows. The estimate's
+  // length of one check is the chainage span of its Measurement Sheet and
+  // its height is the highest reading.
+  async function loadBoulder(cur, root) {
+    const own = await pool.query(
+      `SELECT trim_scale(area_ha)::text AS "areaHa",
+              trim_scale(top_width_m)::text AS "topWidth",
+              trim_scale(us_slope)::text AS "usSlope",
+              trim_scale(ds_slope)::text AS "dsSlope",
+              number_of_checks::text AS "numberOfChecks"
+       FROM public.estimate_boulder_check WHERE estimate_id = $1`,
+      [cur.id]
+    )
+    const read = await pool.query(
+      `SELECT trim_scale(ROUND(MAX(chainage_m) - MIN(chainage_m), 2))::text AS "length",
+              trim_scale(MAX(height_m))::text AS "height"
+       FROM public.estimate_boulder_check_readings
+       WHERE estimate_id = $1 AND chainage_m IS NOT NULL`,
+      [cur.id]
+    )
+    const old = cur.inputs && typeof cur.inputs === 'object' ? cur.inputs : {}
+    const estimated = {}
+
+    for (const key of ['areaHa', 'topWidth', 'usSlope', 'dsSlope', 'numberOfChecks']) {
+      const value = own.rows[0] ? own.rows[0][key] : old[key]
+      estimated[key] = value === undefined || value === null ? '' : String(value)
+    }
+
+    estimated.length = read.rows[0]?.length ?? ''
+    estimated.height = read.rows[0]?.height ?? ''
+
+    const act = await pool.query(
+      `SELECT trim_scale(area_ha)::text AS "areaHa",
+              trim_scale(average_slope_pct)::text AS "averageSlopePct",
+              trim_scale(top_width_m)::text AS "topWidth",
+              trim_scale(us_slope)::text AS "usSlope",
+              trim_scale(ds_slope)::text AS "dsSlope"
+       FROM public.structure_boulder_check WHERE estimate_id = $1`,
+      [root]
+    )
+    const actual = {}
+    for (const key of BOULDER_KEYS.map(([k]) => k)) {
+      actual[key] = act.rows[0]?.[key] ?? ''
+    }
+
+    const rows = await pool.query(
+      `SELECT trim_scale(length_m)::text AS length,
+              trim_scale(height_m)::text AS height,
+              trim_scale(latitude)::text AS latitude,
+              trim_scale(longitude)::text AS longitude,
+              remark
+       FROM public.structure_boulder_check_rows
+       WHERE estimate_id = $1 ORDER BY row_no`,
+      [root]
+    )
+
+    return {
+      estimated,
+      actual,
+      rows: rows.rows.map((row) => ({
+        length: row.length ?? '',
+        height: row.height ?? '',
+        latitude: row.latitude ?? '',
+        longitude: row.longitude ?? '',
+        remark: row.remark ?? '',
+      })),
+    }
+  }
+
+  // [key, column, label, maximum]
+  const BOULDER_KEYS = [
+    ['areaHa', 'area_ha', 'Gross area (ha)', 1000000],
+    ['averageSlopePct', 'average_slope_pct', 'Average slope of field (%)', 100],
+    ['topWidth', 'top_width_m', 'Top width (m)', 100],
+    ['usSlope', 'us_slope', 'Upstream (US) side slope', 100],
+    ['dsSlope', 'ds_slope', 'Downstream (DS) side slope', 100],
+  ]
+
+  // Naala Training (209): page 1 numbers and page 2 rows. The Estimated
+  // left and right side numbers come from the estimate's own table.
+  const NAALA_KEYS = [
+    ['catchmentHa', 'catchment_ha', 'Catchment area (ha)', 1000000],
+    ['nalaSlopePct', 'nala_slope_pct', 'Slope of the nala bed (%)', 100],
+  ]
+
+  async function loadNaala(cur, root) {
+    const own = await pool.query(
+      `SELECT trim_scale(catchment_ha)::text AS "catchmentHa",
+              trim_scale(nala_slope_pct)::text AS "nalaSlopePct",
+              trim_scale(left_length_m)::text AS "leftLength",
+              trim_scale(left_width_m)::text AS "leftWidth",
+              trim_scale(left_depth_m)::text AS "leftDepth",
+              trim_scale(right_length_m)::text AS "rightLength",
+              trim_scale(right_width_m)::text AS "rightWidth",
+              trim_scale(right_depth_m)::text AS "rightDepth"
+       FROM public.estimate_naala_training WHERE estimate_id = $1`,
+      [cur.id]
+    )
+    const old = cur.inputs && typeof cur.inputs === 'object' ? cur.inputs : {}
+    const estimated = {}
+
+    for (const key of [
+      'catchmentHa', 'nalaSlopePct', 'leftLength', 'leftWidth', 'leftDepth',
+      'rightLength', 'rightWidth', 'rightDepth',
+    ]) {
+      const value = own.rows[0] ? own.rows[0][key] : old[key]
+      estimated[key] = value === undefined || value === null ? '' : String(value)
+    }
+
+    const act = await pool.query(
+      `SELECT trim_scale(catchment_ha)::text AS "catchmentHa",
+              trim_scale(nala_slope_pct)::text AS "nalaSlopePct"
+       FROM public.structure_naala_training WHERE estimate_id = $1`,
+      [root]
+    )
+    const actual = {}
+    for (const [key] of NAALA_KEYS) actual[key] = act.rows[0]?.[key] ?? ''
+
+    const rows = await pool.query(
+      `SELECT side,
+              trim_scale(length_m)::text AS length,
+              trim_scale(width_m)::text AS width,
+              trim_scale(depth_m)::text AS depth,
+              trim_scale(latitude)::text AS latitude,
+              trim_scale(longitude)::text AS longitude,
+              remark
+       FROM public.structure_naala_training_rows
+       WHERE estimate_id = $1 ORDER BY row_no`,
+      [root]
+    )
+
+    return {
+      estimated,
+      actual,
+      rows: rows.rows.map((row) => ({
+        side: row.side,
+        length: row.length ?? '',
+        width: row.width ?? '',
+        depth: row.depth ?? '',
+        latitude: row.latitude ?? '',
+        longitude: row.longitude ?? '',
+        remark: row.remark ?? '',
+      })),
+    }
   }
 
   async function loadStructure(id) {
@@ -374,6 +811,8 @@ module.exports = function (pool) {
               e.grand_total::text AS "grandTotal",
               trim_scale(e.labour_cost)::text AS "labourCost",
               trim_scale(e.wage_rate)::text AS "wageRate",
+              trim_scale(e.skilled_labour_cost)::text AS "skilledLabourCost",
+              trim_scale(e.skilled_wage_rate)::text AS "skilledWageRate",
               trim_scale(e.community_contribution)::text AS "communityContribution",
               trim_scale(e.co_fund_amount)::text AS "coFundAmount",
               (SELECT cp.name FROM public.watershed_projects cp
@@ -388,9 +827,10 @@ module.exports = function (pool) {
     )
 
     const hasTechnical = TECHNICAL.includes(cur.structure_code)
+    const isBund = cur.structure_code === BUND
 
     // Estimated technical numbers: the sanctioned estimate's own table.
-    const est = hasTechnical
+    const est = isBund
       ? await pool.query(
       `SELECT trim_scale(area_ha)::text AS "areaHa",
               trim_scale(total_length_m)::text AS "totalLength",
@@ -427,7 +867,7 @@ module.exports = function (pool) {
       [cur.id]
     )
 
-    const act = hasTechnical
+    const act = isBund
       ? await pool.query(
       `SELECT ${ACTUAL_KEYS.map(
         ([key, column]) =>
@@ -442,6 +882,19 @@ module.exports = function (pool) {
 
     const actual = {}
     for (const [key] of ACTUAL_KEYS) actual[key] = act.rows[0]?.[key] ?? ''
+
+    // Contour Bund (202): the rows of page 2 (Actual total length = their sum).
+    const bundRows = isBund
+      ? await pool.query(
+          `SELECT trim_scale(length_m)::text AS length,
+                  trim_scale(latitude)::text AS latitude,
+                  trim_scale(longitude)::text AS longitude,
+                  remark
+           FROM public.structure_contour_bund_rows
+           WHERE estimate_id = $1 ORDER BY row_no`,
+          [root]
+        )
+      : { rows: [] }
 
     const people = await pool.query(
       `SELECT land_record_id::text AS "landRecordId",
@@ -469,13 +922,73 @@ module.exports = function (pool) {
       [root]
     )
 
+    // ACTUAL money of the structure, worked out from Financial Entry:
+    // Labour / Skilled labour / Material = amounts of the saved payments
+    // (before deductions), Community contribution = the contribution
+    // entries, Co-fund = the co-funded part of the payments.
+    const paid = await pool.query(
+      `SELECT
+         COALESCE(SUM(l.amount) FILTER (WHERE l.kind = 'LABOUR'), 0)::text AS "labour",
+         COALESCE(SUM(l.amount) FILTER (WHERE l.kind = 'SKILLED'), 0)::text AS "skilled",
+         COALESCE(SUM(l.amount) FILTER (WHERE l.kind = 'VENDOR'), 0)::text AS "material",
+         COALESCE(SUM(l.work_days) FILTER (WHERE l.kind = 'LABOUR'), 0)::text AS "labourDays",
+         COALESCE(SUM(l.work_days) FILTER (WHERE l.kind = 'SKILLED'), 0)::text AS "skilledDays"
+       FROM public.structure_payments p
+       JOIN public.structure_payment_lines l ON l.payment_id = p.id
+       WHERE p.estimate_id = $1`,
+      [root]
+    )
+
+    const coFund = await pool.query(
+      `SELECT COALESCE(SUM(
+                CASE p.co_funded
+                  WHEN 'FULL' THEN p.t_amount
+                  WHEN 'PARTIAL' THEN p.co_fund_amount
+                  ELSE 0 END), 0)::text AS "coFund"
+       FROM public.structure_payments p
+       WHERE p.estimate_id = $1`,
+      [root]
+    )
+
+    const contributed = await pool.query(
+      `SELECT COALESCE(SUM(contribution_amount), 0)::text AS "community"
+       FROM public.structure_contributions WHERE estimate_id = $1`,
+      [root]
+    )
+
     return {
       rootId: root,
       labour: labour.rows,
       ...head.rows[0],
+      paid: {
+        labour: paid.rows[0].labour,
+        skilled: paid.rows[0].skilled,
+        material: paid.rows[0].material,
+        labourDays: paid.rows[0].labourDays,
+        skilledDays: paid.rows[0].skilledDays,
+        coFund: coFund.rows[0].coFund,
+        community: contributed.rows[0].community,
+      },
       canRemove: !(await isStarted(pool, root)),
       workStatus: (await workStatusOf(root)),
+      workCompletedDate: await workCompletedDateOf(root),
       hasTechnical,
+      simple: await loadSimple(cur, root),
+      pages: PAGE_CODES.includes(cur.structure_code)
+        ? await loadPages(cur, root)
+        : null,
+      naala: cur.structure_code === NAALA ? await loadNaala(cur, root) : null,
+      boulder: cur.structure_code === BOULDER ? await loadBoulder(cur, root) : null,
+      bundRows: bundRows.rows.map((row) => ({
+        length: row.length ?? '',
+        latitude: row.latitude ?? '',
+        longitude: row.longitude ?? '',
+        remark: row.remark ?? '',
+      })),
+      trench:
+        cur.structure_code === TRENCH
+          ? await loadTrench(cur, root)
+          : null,
       hasLength: LENGTH.includes(cur.structure_code),
       estimated,
       estimatedParticipants: estimatedParticipants.rows.map((row) => ({
@@ -542,7 +1055,7 @@ module.exports = function (pool) {
 
   // [key, label, maximum, whole number only?]  (minimum is always 0)
   const ACTUAL_NUMBERS = [
-    ['areaHa', 'Area treated (ha)', 1000000],
+    ['areaHa', 'Gross area (ha)', 1000000],
     ['topWidth', 'Top width (m)', 100],
     ['usSlope', 'Upstream slope', 100],
     ['dsSlope', 'Downstream slope', 100],
@@ -607,7 +1120,7 @@ module.exports = function (pool) {
       await inTransaction(async (client) => {
         const cur = await currentEstimate(client, req.params.id)
 
-        if (!TECHNICAL.includes(cur.structure_code)) {
+        if (cur.structure_code !== BUND) {
           throw httpError(
             400,
             'Technical Details are not ready for this structure yet.'
@@ -636,6 +1149,927 @@ module.exports = function (pool) {
             filter.village_id,
             filter.structure_code,
             ...ACTUAL_KEYS.map(([key]) => parsed.values[key]),
+            req.user?.id ?? null,
+          ]
+        )
+      })
+
+      res.json(await loadStructure(req.params.id))
+    } catch (error) {
+      handleError(error, res)
+    }
+  })
+
+  // ----- Contour Trench (201): page 1, the typed measurements ----------
+
+  // [key, label, maximum]  (minimum is always 0)
+  const TRENCH_NUMBERS = [
+    ['areaHa', 'Gross area (ha)', 1000000],
+    ['netAreaHa', 'Net area (ha)', 1000000],
+    ['slopePct', 'Average slope of field (%)', 100],
+    ['topWidth', 'Top width (m)', 100],
+    ['bottomWidth', 'Bottom width (m)', 100],
+    ['depth', 'Depth (m)', 100],
+  ]
+
+  const TRENCH_COLUMNS = {
+    areaHa: 'area_ha',
+    netAreaHa: 'net_area_ha',
+    slopePct: 'slope_pct',
+    topWidth: 'top_width_m',
+    bottomWidth: 'bottom_width_m',
+    depth: 'depth_m',
+  }
+
+  function readTrenchNumbers(body) {
+    const values = {}
+
+    for (const [key, label, maximum] of TRENCH_NUMBERS) {
+      const raw = body?.[key]
+      const value = raw === undefined || raw === null ? '' : String(raw).trim()
+
+      if (value === '') {
+        values[key] = null
+        continue
+      }
+
+      if (!/^\d+(\.\d{1,4})?$/.test(value)) {
+        return {
+          error: `${label} must be a number, zero or more (up to 4 decimals).`,
+        }
+      }
+
+      if (Number(value) > maximum) {
+        return { error: `${label} cannot be more than ${maximum}.` }
+      }
+
+      values[key] = value
+    }
+
+    if (
+      values.areaHa !== null &&
+      values.netAreaHa !== null &&
+      Number(values.netAreaHa) > Number(values.areaHa)
+    ) {
+      return { error: 'Net area cannot be more than the Gross area.' }
+    }
+
+    if (
+      values.topWidth !== null &&
+      values.bottomWidth !== null &&
+      Number(values.topWidth) < Number(values.bottomWidth)
+    ) {
+      return { error: 'Top width cannot be smaller than the bottom width.' }
+    }
+
+    return { values }
+  }
+
+  router.put('/:id/trench', async (req, res) => {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid Estimate.' })
+    }
+
+    const parsed = readTrenchNumbers(req.body)
+
+    if (parsed.error) return res.status(400).json({ message: parsed.error })
+
+    try {
+      await inTransaction(async (client) => {
+        const cur = await currentEstimate(client, req.params.id)
+
+        if (cur.structure_code !== TRENCH) {
+          throw httpError(400, 'This is not a Contour Trench.')
+        }
+
+        const root = rootOf(cur)
+        const filter = await filterColumns(client, root)
+        const keys = TRENCH_NUMBERS.map(([key]) => key)
+        const columns = keys.map((key) => TRENCH_COLUMNS[key])
+
+        await client.query(
+          `INSERT INTO public.structure_contour_trench
+             (estimate_id, location_sps_code, village_census_code, village_id,
+              structure_code, ${columns.join(', ')}, updated_by, updated_at)
+           VALUES ($1, $2, $3, $4, $5, ${keys
+             .map((_, i) => `$${i + 6}`)
+             .join(', ')}, $${keys.length + 6}, NOW())
+           ON CONFLICT (estimate_id) DO UPDATE SET
+             ${columns.map((c) => `${c} = EXCLUDED.${c}`).join(', ')},
+             updated_by = EXCLUDED.updated_by,
+             updated_at = NOW()`,
+          [
+            root,
+            filter.location_sps_code,
+            filter.village_census_code,
+            filter.village_id,
+            filter.structure_code,
+            ...keys.map((key) => parsed.values[key]),
+            req.user?.id ?? null,
+          ]
+        )
+      })
+
+      res.json(await loadStructure(req.params.id))
+    } catch (error) {
+      handleError(error, res)
+    }
+  })
+
+  // ----- Contour Trench (201): page 2, the trench rows ------------------
+
+  const MAX_TRENCH_ROWS = 500
+
+  function readTrenchRows(raw) {
+    if (raw === undefined || raw === null) return { rows: [] }
+
+    if (!Array.isArray(raw)) return { error: 'The trench rows are not valid.' }
+
+    if (raw.length > MAX_TRENCH_ROWS) {
+      return { error: `There can be at most ${MAX_TRENCH_ROWS} trench rows.` }
+    }
+
+    const rows = []
+
+    for (const [index, item] of raw.entries()) {
+      const text = (value) =>
+        value === undefined || value === null ? '' : String(value).trim()
+
+      const count = text(item?.trenchCount)
+      const average = text(item?.avgLength)
+      const remark = text(item?.remark)
+      const latitude = parseCoordinate(item?.latitude, 'Latitude', 90)
+      const longitude = parseCoordinate(item?.longitude, 'Longitude', 180)
+      const place = `Row ${index + 1}: `
+
+      // A row with nothing typed is left out.
+      if (
+        count === '' &&
+        average === '' &&
+        remark === '' &&
+        latitude.value === null &&
+        longitude.value === null &&
+        !latitude.error &&
+        !longitude.error
+      ) {
+        continue
+      }
+
+      if (latitude.error) return { error: place + latitude.error }
+      if (longitude.error) return { error: place + longitude.error }
+
+      if (count === '' || average === '') {
+        return {
+          error: `${place}No. of trenches and Avg length are both needed.`,
+        }
+      }
+
+      if (!/^\d+$/.test(count) || Number(count) > 100000) {
+        return {
+          error: `${place}No. of trenches must be a whole number up to 100000.`,
+        }
+      }
+
+      if (!/^\d+(\.\d{1,4})?$/.test(average) || Number(average) > 100000) {
+        return {
+          error: `${place}Avg length must be a number up to 100000 (up to 4 decimals).`,
+        }
+      }
+
+      if (remark.length > 500) {
+        return { error: `${place}Remark can have at most 500 characters.` }
+      }
+
+      rows.push({
+        trenchCount: count,
+        avgLength: average,
+        latitude: latitude.value,
+        longitude: longitude.value,
+        remark: remark === '' ? null : remark,
+      })
+    }
+
+    return { rows }
+  }
+
+  router.put('/:id/trench-rows', async (req, res) => {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid Estimate.' })
+    }
+
+    const parsed = readTrenchRows(req.body?.rows)
+
+    if (parsed.error) return res.status(400).json({ message: parsed.error })
+
+    try {
+      await inTransaction(async (client) => {
+        const cur = await currentEstimate(client, req.params.id)
+
+        if (cur.structure_code !== TRENCH) {
+          throw httpError(400, 'This is not a Contour Trench.')
+        }
+
+        const root = rootOf(cur)
+        const filter = await filterColumns(client, root)
+
+        await client.query(
+          'DELETE FROM public.structure_contour_trench_rows WHERE estimate_id = $1',
+          [root]
+        )
+
+        for (const [index, row] of parsed.rows.entries()) {
+          await client.query(
+            `INSERT INTO public.structure_contour_trench_rows
+               (estimate_id, location_sps_code, village_census_code, village_id,
+                structure_code, row_no, trench_count, avg_length_m,
+                latitude, longitude, remark)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+            [
+              root,
+              filter.location_sps_code,
+              filter.village_census_code,
+              filter.village_id,
+              filter.structure_code,
+              index + 1,
+              row.trenchCount,
+              row.avgLength,
+              row.latitude,
+              row.longitude,
+              row.remark,
+            ]
+          )
+        }
+      })
+
+      res.json(await loadStructure(req.params.id))
+    } catch (error) {
+      handleError(error, res)
+    }
+  })
+
+  // ----- Contour Bund (202): page 2, the bund rows ---------------------
+  // (Page 1, the typed numbers, is saved by PUT /:id/technical above.)
+
+  function readBundRows(raw) {
+    if (raw === undefined || raw === null) return { rows: [] }
+
+    if (!Array.isArray(raw)) return { error: 'The bund rows are not valid.' }
+
+    if (raw.length > MAX_TRENCH_ROWS) {
+      return { error: `There can be at most ${MAX_TRENCH_ROWS} bund rows.` }
+    }
+
+    const rows = []
+
+    for (const [index, item] of raw.entries()) {
+      const text = (value) =>
+        value === undefined || value === null ? '' : String(value).trim()
+
+      const length = text(item?.length)
+      const remark = text(item?.remark)
+      const latitude = parseCoordinate(item?.latitude, 'Latitude', 90)
+      const longitude = parseCoordinate(item?.longitude, 'Longitude', 180)
+      const place = `Row ${index + 1}: `
+
+      // A row with nothing typed is left out.
+      if (
+        length === '' &&
+        remark === '' &&
+        latitude.value === null &&
+        longitude.value === null &&
+        !latitude.error &&
+        !longitude.error
+      ) {
+        continue
+      }
+
+      if (latitude.error) return { error: place + latitude.error }
+      if (longitude.error) return { error: place + longitude.error }
+
+      if (length === '') return { error: `${place}Length is needed.` }
+
+      if (!/^\d+(\.\d{1,4})?$/.test(length) || Number(length) > 10000000) {
+        return {
+          error: `${place}Length must be a number up to 10000000 (up to 4 decimals).`,
+        }
+      }
+
+      if (remark.length > 500) {
+        return { error: `${place}Remark can have at most 500 characters.` }
+      }
+
+      rows.push({
+        length,
+        latitude: latitude.value,
+        longitude: longitude.value,
+        remark: remark === '' ? null : remark,
+      })
+    }
+
+    return { rows }
+  }
+
+  router.put('/:id/bund-rows', async (req, res) => {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid Estimate.' })
+    }
+
+    const parsed = readBundRows(req.body?.rows)
+
+    if (parsed.error) return res.status(400).json({ message: parsed.error })
+
+    try {
+      await inTransaction(async (client) => {
+        const cur = await currentEstimate(client, req.params.id)
+
+        if (cur.structure_code !== BUND) {
+          throw httpError(400, 'This is not a Contour Bund.')
+        }
+
+        const root = rootOf(cur)
+        const filter = await filterColumns(client, root)
+
+        await client.query(
+          'DELETE FROM public.structure_contour_bund_rows WHERE estimate_id = $1',
+          [root]
+        )
+
+        for (const [index, row] of parsed.rows.entries()) {
+          await client.query(
+            `INSERT INTO public.structure_contour_bund_rows
+               (estimate_id, location_sps_code, village_census_code, village_id,
+                structure_code, row_no, length_m, latitude, longitude, remark)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+            [
+              root,
+              filter.location_sps_code,
+              filter.village_census_code,
+              filter.village_id,
+              filter.structure_code,
+              index + 1,
+              row.length,
+              row.latitude,
+              row.longitude,
+              row.remark,
+            ]
+          )
+        }
+      })
+
+      res.json(await loadStructure(req.params.id))
+    } catch (error) {
+      handleError(error, res)
+    }
+  })
+
+  // ----- Boulder Check (204) -------------------------------------------
+
+  router.put('/:id/boulder', async (req, res) => {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid Estimate.' })
+    }
+
+    const values = {}
+
+    for (const [key, , label, maximum] of BOULDER_KEYS) {
+      const raw = req.body?.[key]
+      const value = raw === undefined || raw === null ? '' : String(raw).trim()
+
+      if (value === '') {
+        values[key] = null
+        continue
+      }
+
+      if (!/^\d+(\.\d{1,4})?$/.test(value)) {
+        return res.status(400).json({
+          message: `${label} must be a number, zero or more (up to 4 decimals).`,
+        })
+      }
+
+      if (Number(value) > maximum) {
+        return res.status(400).json({ message: `${label} cannot be more than ${maximum}.` })
+      }
+
+      values[key] = value
+    }
+
+    try {
+      await inTransaction(async (client) => {
+        const cur = await currentEstimate(client, req.params.id)
+
+        if (cur.structure_code !== BOULDER) {
+          throw httpError(400, 'This is not a Boulder Check.')
+        }
+
+        const root = rootOf(cur)
+        const filter = await filterColumns(client, root)
+        const columns = BOULDER_KEYS.map(([, column]) => column)
+
+        await client.query(
+          `INSERT INTO public.structure_boulder_check
+             (estimate_id, location_sps_code, village_census_code, village_id,
+              structure_code, ${columns.join(', ')}, updated_by, updated_at)
+           VALUES ($1, $2, $3, $4, $5, ${columns
+             .map((_, i) => `$${i + 6}`)
+             .join(', ')}, $${columns.length + 6}, NOW())
+           ON CONFLICT (estimate_id) DO UPDATE SET
+             ${columns.map((c) => `${c} = EXCLUDED.${c}`).join(', ')},
+             updated_by = EXCLUDED.updated_by,
+             updated_at = NOW()`,
+          [
+            root,
+            filter.location_sps_code,
+            filter.village_census_code,
+            filter.village_id,
+            filter.structure_code,
+            ...BOULDER_KEYS.map(([key]) => values[key]),
+            req.user?.id ?? null,
+          ]
+        )
+      })
+
+      res.json(await loadStructure(req.params.id))
+    } catch (error) {
+      handleError(error, res)
+    }
+  })
+
+  function readBoulderRows(raw) {
+    if (raw === undefined || raw === null) return { rows: [] }
+
+    if (!Array.isArray(raw)) return { error: 'The boulder check rows are not valid.' }
+
+    if (raw.length > MAX_TRENCH_ROWS) {
+      return { error: `There can be at most ${MAX_TRENCH_ROWS} boulder checks.` }
+    }
+
+    const rows = []
+    const text = (value) =>
+      value === undefined || value === null ? '' : String(value).trim()
+
+    for (const [index, item] of raw.entries()) {
+      const length = text(item?.length)
+      const height = text(item?.height)
+      const remark = text(item?.remark)
+      const latitude = parseCoordinate(item?.latitude, 'Latitude', 90)
+      const longitude = parseCoordinate(item?.longitude, 'Longitude', 180)
+      const place = `Row ${index + 1}: `
+
+      if (
+        length === '' && height === '' && remark === '' &&
+        latitude.value === null && longitude.value === null &&
+        !latitude.error && !longitude.error
+      ) {
+        continue
+      }
+
+      if (latitude.error) return { error: place + latitude.error }
+      if (longitude.error) return { error: place + longitude.error }
+      if (length === '') return { error: `${place}Length is needed.` }
+      if (height === '') return { error: `${place}Height is needed.` }
+
+      if (!/^\d+(\.\d{1,4})?$/.test(length) || Number(length) > 100000) {
+        return { error: `${place}Length must be a number up to 100000 (up to 4 decimals).` }
+      }
+
+      if (!/^\d+(\.\d{1,4})?$/.test(height) || Number(height) > 100) {
+        return { error: `${place}Height must be a number up to 100 (up to 4 decimals).` }
+      }
+
+      if (remark.length > 500) {
+        return { error: `${place}Remark can have at most 500 characters.` }
+      }
+
+      rows.push({
+        length,
+        height,
+        latitude: latitude.value,
+        longitude: longitude.value,
+        remark: remark === '' ? null : remark,
+      })
+    }
+
+    return { rows }
+  }
+
+  router.put('/:id/boulder-rows', async (req, res) => {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid Estimate.' })
+    }
+
+    const parsed = readBoulderRows(req.body?.rows)
+
+    if (parsed.error) return res.status(400).json({ message: parsed.error })
+
+    try {
+      await inTransaction(async (client) => {
+        const cur = await currentEstimate(client, req.params.id)
+
+        if (cur.structure_code !== BOULDER) {
+          throw httpError(400, 'This is not a Boulder Check.')
+        }
+
+        const root = rootOf(cur)
+        const filter = await filterColumns(client, root)
+
+        await client.query(
+          'DELETE FROM public.structure_boulder_check_rows WHERE estimate_id = $1',
+          [root]
+        )
+
+        for (const [index, row] of parsed.rows.entries()) {
+          await client.query(
+            `INSERT INTO public.structure_boulder_check_rows
+               (estimate_id, location_sps_code, village_census_code, village_id,
+                structure_code, row_no, length_m, height_m, latitude, longitude, remark)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+            [
+              root,
+              filter.location_sps_code,
+              filter.village_census_code,
+              filter.village_id,
+              filter.structure_code,
+              index + 1,
+              row.length,
+              row.height,
+              row.latitude,
+              row.longitude,
+              row.remark,
+            ]
+          )
+        }
+      })
+
+      res.json(await loadStructure(req.params.id))
+    } catch (error) {
+      handleError(error, res)
+    }
+  })
+
+  // ----- Naala Training (209) --------------------------------------------
+
+  router.put('/:id/naala', async (req, res) => {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid Estimate.' })
+    }
+
+    const values = {}
+
+    for (const [key, , label, maximum] of NAALA_KEYS) {
+      const raw = req.body?.[key]
+      const value = raw === undefined || raw === null ? '' : String(raw).trim()
+
+      if (value === '') {
+        values[key] = null
+        continue
+      }
+
+      if (!/^\d+(\.\d{1,4})?$/.test(value)) {
+        return res.status(400).json({
+          message: `${label} must be a number, zero or more (up to 4 decimals).`,
+        })
+      }
+
+      if (Number(value) > maximum) {
+        return res.status(400).json({ message: `${label} cannot be more than ${maximum}.` })
+      }
+
+      values[key] = value
+    }
+
+    try {
+      await inTransaction(async (client) => {
+        const cur = await currentEstimate(client, req.params.id)
+
+        if (cur.structure_code !== NAALA) {
+          throw httpError(400, 'This is not a Naala Training.')
+        }
+
+        const root = rootOf(cur)
+        const filter = await filterColumns(client, root)
+        const columns = NAALA_KEYS.map(([, column]) => column)
+
+        await client.query(
+          `INSERT INTO public.structure_naala_training
+             (estimate_id, location_sps_code, village_census_code, village_id,
+              structure_code, ${columns.join(', ')}, updated_by, updated_at)
+           VALUES ($1, $2, $3, $4, $5, ${columns
+             .map((_, i) => `$${i + 6}`)
+             .join(', ')}, $${columns.length + 6}, NOW())
+           ON CONFLICT (estimate_id) DO UPDATE SET
+             ${columns.map((c) => `${c} = EXCLUDED.${c}`).join(', ')},
+             updated_by = EXCLUDED.updated_by,
+             updated_at = NOW()`,
+          [
+            root,
+            filter.location_sps_code,
+            filter.village_census_code,
+            filter.village_id,
+            filter.structure_code,
+            ...NAALA_KEYS.map(([key]) => values[key]),
+            req.user?.id ?? null,
+          ]
+        )
+      })
+
+      res.json(await loadStructure(req.params.id))
+    } catch (error) {
+      handleError(error, res)
+    }
+  })
+
+  // Earthen Dam, Farm Pond, Stop Dam and Gabion: all pages are saved
+  // together (one row in the structure's own table).
+  router.put('/:id/pages', async (req, res) => {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid Estimate.' })
+    }
+
+    try {
+      await inTransaction(async (client) => {
+        const cur = await currentEstimate(client, req.params.id)
+        const config = PAGES[cur.structure_code]
+
+        if (!config) {
+          throw httpError(400, 'Technical Details are not ready for this structure.')
+        }
+
+        const values = {}
+
+        for (const [key, , label, maximum, kind] of config.fields) {
+          const raw = req.body?.[key]
+          const value = raw === undefined || raw === null ? '' : String(raw).trim()
+
+          if (value === '') {
+            values[key] = null
+            continue
+          }
+
+          if (kind === 't') {
+            if (value.length > maximum) {
+              throw httpError(400, `${label} cannot be longer than ${maximum} characters.`)
+            }
+
+            values[key] = value
+            continue
+          }
+
+          const pattern = kind === 'i' ? /^\d+$/ : /^\d+(\.\d{1,4})?$/
+
+          if (!pattern.test(value)) {
+            throw httpError(
+              400,
+              kind === 'i'
+                ? `${label} must be a whole number.`
+                : `${label} must be a number, zero or more (up to 4 decimals).`
+            )
+          }
+
+          if (Number(value) > maximum) {
+            throw httpError(400, `${label} cannot be more than ${maximum}.`)
+          }
+
+          values[key] = value
+        }
+
+        const root = rootOf(cur)
+        const filter = await filterColumns(client, root)
+        const columns = config.fields.map(([, column]) => column)
+
+        await client.query(
+          `INSERT INTO public.${config.table}
+             (estimate_id, location_sps_code, village_census_code, village_id,
+              structure_code, ${columns.join(', ')}, updated_by, updated_at)
+           VALUES ($1, $2, $3, $4, $5, ${columns
+             .map((_, i) => `$${i + 6}`)
+             .join(', ')}, $${columns.length + 6}, NOW())
+           ON CONFLICT (estimate_id) DO UPDATE SET
+             ${columns.map((c) => `${c} = EXCLUDED.${c}`).join(', ')},
+             updated_by = EXCLUDED.updated_by,
+             updated_at = NOW()`,
+          [
+            root,
+            filter.location_sps_code,
+            filter.village_census_code,
+            filter.village_id,
+            filter.structure_code,
+            ...config.fields.map(([key]) => values[key]),
+            req.user?.id ?? null,
+          ]
+        )
+      })
+
+      res.json(await loadStructure(req.params.id))
+    } catch (error) {
+      handleError(error, res)
+    }
+  })
+
+  function readNaalaRows(raw) {
+    if (raw === undefined || raw === null) return { rows: [] }
+
+    if (!Array.isArray(raw)) return { error: 'The treatment rows are not valid.' }
+
+    if (raw.length > MAX_TRENCH_ROWS) {
+      return { error: `There can be at most ${MAX_TRENCH_ROWS} treatment rows.` }
+    }
+
+    const rows = []
+    const text = (value) =>
+      value === undefined || value === null ? '' : String(value).trim()
+
+    for (const [index, item] of raw.entries()) {
+      const side = text(item?.side)
+      const length = text(item?.length)
+      const width = text(item?.width)
+      const depth = text(item?.depth)
+      const remark = text(item?.remark)
+      const latitude = parseCoordinate(item?.latitude, 'Latitude', 90)
+      const longitude = parseCoordinate(item?.longitude, 'Longitude', 180)
+      const place = `Row ${index + 1}: `
+
+      // A row with nothing typed is left out (the Side alone is not typing).
+      if (
+        length === '' && width === '' && depth === '' && remark === '' &&
+        latitude.value === null && longitude.value === null &&
+        !latitude.error && !longitude.error
+      ) {
+        continue
+      }
+
+      if (latitude.error) return { error: place + latitude.error }
+      if (longitude.error) return { error: place + longitude.error }
+      if (side !== 'L' && side !== 'R') {
+        return { error: `${place}Choose Left or Right.` }
+      }
+
+      const checks = [
+        ['Length', length, 100000],
+        ['Width', width, 1000],
+        ['Depth', depth, 100],
+      ]
+
+      for (const [label, value, maximum] of checks) {
+        if (value === '') return { error: `${place}${label} is needed.` }
+
+        if (!/^\d+(\.\d{1,4})?$/.test(value) || Number(value) > maximum) {
+          return {
+            error: `${place}${label} must be a number up to ${maximum} (up to 4 decimals).`,
+          }
+        }
+      }
+
+      if (remark.length > 500) {
+        return { error: `${place}Remark can have at most 500 characters.` }
+      }
+
+      rows.push({
+        side,
+        length,
+        width,
+        depth,
+        latitude: latitude.value,
+        longitude: longitude.value,
+        remark: remark === '' ? null : remark,
+      })
+    }
+
+    return { rows }
+  }
+
+  router.put('/:id/naala-rows', async (req, res) => {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid Estimate.' })
+    }
+
+    const parsed = readNaalaRows(req.body?.rows)
+
+    if (parsed.error) return res.status(400).json({ message: parsed.error })
+
+    try {
+      await inTransaction(async (client) => {
+        const cur = await currentEstimate(client, req.params.id)
+
+        if (cur.structure_code !== NAALA) {
+          throw httpError(400, 'This is not a Naala Training.')
+        }
+
+        const root = rootOf(cur)
+        const filter = await filterColumns(client, root)
+
+        await client.query(
+          'DELETE FROM public.structure_naala_training_rows WHERE estimate_id = $1',
+          [root]
+        )
+
+        for (const [index, row] of parsed.rows.entries()) {
+          await client.query(
+            `INSERT INTO public.structure_naala_training_rows
+               (estimate_id, location_sps_code, village_census_code, village_id,
+                structure_code, row_no, side, length_m, width_m, depth_m,
+                latitude, longitude, remark)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+            [
+              root,
+              filter.location_sps_code,
+              filter.village_census_code,
+              filter.village_id,
+              filter.structure_code,
+              index + 1,
+              row.side,
+              row.length,
+              row.width,
+              row.depth,
+              row.latitude,
+              row.longitude,
+              row.remark,
+            ]
+          )
+        }
+      })
+
+      res.json(await loadStructure(req.params.id))
+    } catch (error) {
+      handleError(error, res)
+    }
+  })
+
+  // ----- Earthen Farm Bunding (203) / Stone Farm Bunding (211) / Diversion Drain (210)
+
+  function readSimpleNumbers(config, body) {
+    const values = {}
+
+    for (const [key] of simpleTyped(config)) {
+      const [label, maximum, whole] = FIELD_INFO[key]
+      const raw = body?.[key]
+      const value = raw === undefined || raw === null ? '' : String(raw).trim()
+
+      if (value === '') {
+        values[key] = null
+        continue
+      }
+
+      const pattern = whole ? /^\d+$/ : /^\d+(\.\d{1,4})?$/
+
+      if (!pattern.test(value)) {
+        return {
+          error: whole
+            ? `${label} must be a whole number.`
+            : `${label} must be a number, zero or more (up to 4 decimals).`,
+        }
+      }
+
+      if (Number(value) > maximum) {
+        return { error: `${label} cannot be more than ${maximum}.` }
+      }
+
+      values[key] = value
+    }
+
+    return { values }
+  }
+
+  router.put('/:id/simple', async (req, res) => {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid Estimate.' })
+    }
+
+    try {
+      await inTransaction(async (client) => {
+        const cur = await currentEstimate(client, req.params.id)
+        const config = SIMPLE[cur.structure_code]
+
+        if (!config) {
+          throw httpError(400, 'Technical Details are not ready for this structure yet.')
+        }
+
+        const parsed = readSimpleNumbers(config, req.body)
+
+        if (parsed.error) throw httpError(400, parsed.error)
+
+        const root = rootOf(cur)
+        const filter = await filterColumns(client, root)
+        const list = simpleTyped(config)
+        const columns = list.map(([, column]) => column)
+
+        await client.query(
+          `INSERT INTO public.${config.actualTable}
+             (estimate_id, location_sps_code, village_census_code, village_id,
+              structure_code, ${columns.join(', ')}, updated_by, updated_at)
+           VALUES ($1, $2, $3, $4, $5, ${list
+             .map((_, i) => `$${i + 6}`)
+             .join(', ')}, $${list.length + 6}, NOW())
+           ON CONFLICT (estimate_id) DO UPDATE SET
+             ${columns.map((c) => `${c} = EXCLUDED.${c}`).join(', ')},
+             updated_by = EXCLUDED.updated_by,
+             updated_at = NOW()`,
+          [
+            root,
+            filter.location_sps_code,
+            filter.village_census_code,
+            filter.village_id,
+            filter.structure_code,
+            ...list.map(([key]) => parsed.values[key]),
             req.user?.id ?? null,
           ]
         )

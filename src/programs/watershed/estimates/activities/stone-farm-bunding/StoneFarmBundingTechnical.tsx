@@ -72,7 +72,7 @@ export default function StoneFarmBundingTechnical({ inputs, onChange }: Props) {
         <div style={gridStyle}>
           <NumberField
             id="sfb-area"
-            label="Total Area for treatment"
+            label="Gross area"
             unit="ha"
             value={inputs.areaHa}
             onChange={(value) => set('areaHa', value)}

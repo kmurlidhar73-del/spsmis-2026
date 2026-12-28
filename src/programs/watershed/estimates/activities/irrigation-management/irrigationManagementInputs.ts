@@ -22,6 +22,8 @@ export const emptyIrrigationManagementInputs: IrrigationManagementInputs = {
   labourCost: '',
   communityContribution: '',
   wageRate: '',
+  skilledLabourCost: '',
+  skilledWageRate: '',
   estimatedAmount: '',
 }
 

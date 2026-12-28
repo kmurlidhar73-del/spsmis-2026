@@ -16,6 +16,8 @@ export type CommonInputs = {
   // are calculated from them and are not saved.
   labourCost: string
   wageRate: string
+  skilledLabourCost: string
+  skilledWageRate: string
   // Community contribution (typed, optional). Project share is calculated:
   // Estimated cost - Community contribution - Co-fund.
   communityContribution: string

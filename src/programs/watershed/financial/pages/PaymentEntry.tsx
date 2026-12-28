@@ -1237,7 +1237,7 @@ function PaymentView({
                 ))}
               </select>
             </Field>
-            <Field label="Partial amount (co-funder)" width="170px">
+            <Field label="Partial amount" width="170px">
               <input
                 inputMode="decimal"
                 style={form.coFunded === 'PARTIAL' && editable ? fieldInput : fieldGrey}

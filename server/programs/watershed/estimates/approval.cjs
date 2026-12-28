@@ -388,6 +388,8 @@ module.exports = function (pool) {
            trim_scale(e.labour_cost)::text AS "labourCost",
            trim_scale(e.community_contribution)::text AS "communityContribution",
            trim_scale(e.wage_rate)::text AS "wageRate",
+           trim_scale(e.skilled_labour_cost)::text AS "skilledLabourCost",
+           trim_scale(e.skilled_wage_rate)::text AS "skilledWageRate",
            e.co_fund_amount::text AS "coFundAmount",
            (SELECT cp.name FROM public.watershed_projects cp
              WHERE cp.id = e.co_project_id) AS "coProjectName",

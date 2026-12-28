@@ -156,6 +156,28 @@ export default function EarthenDamTechnical({ inputs, onChange }: Props) {
         </div>
       </fieldset>
 
+      {/* ---------------- Storage and benefit (information only) ---------------- */}
+      <fieldset style={sectionStyle}>
+        <legend style={legendStyle}>Storage and Benefit (information only)</legend>
+        <div style={gridStyle}>
+          {N('submergence', 'Area of submergence', 'submergenceHa', 'ha')}
+          {N('storage', 'Storage capacity', 'storageCum', 'cum')}
+          <ReadOnly
+            label="Irrigation Potential Created = storage capacity / 2000 (automatic)"
+            value={
+              toNumber(inputs.storageCum) === null
+                ? ''
+                : `${Number(((toNumber(inputs.storageCum) ?? 0) / 2000).toFixed(2))} ha`
+            }
+          />
+          {N('wells', 'Number of wells', 'wells')}
+          {N('borewells', 'Number of borewells', 'borewells')}
+        </div>
+        <p style={{ ...hintStyle, margin: '10px 0 0', color: '#64756D' }}>
+          These numbers are for the record. They change no quantity and no cost.
+        </p>
+      </fieldset>
+
       {/* ---------------- Dam levels ---------------- */}
       <fieldset style={sectionStyle}>
         <legend style={legendStyle}>Dam Levels</legend>

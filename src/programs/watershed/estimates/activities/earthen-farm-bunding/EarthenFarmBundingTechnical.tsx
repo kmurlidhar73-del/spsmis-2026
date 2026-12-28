@@ -78,7 +78,7 @@ export default function EarthenFarmBundingTechnical({ inputs, onChange }: Props)
         <div style={gridStyle}>
           <NumberField
             id="fb-area"
-            label="Area for treatment"
+            label="Gross area"
             unit="ha"
             value={inputs.areaHa}
             onChange={(value) => set('areaHa', value)}

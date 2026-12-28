@@ -17,6 +17,8 @@ export type ContourBundInputs = {
   labourCost: string
   communityContribution: string
   wageRate: string
+  skilledLabourCost: string
+  skilledWageRate: string
 
   // Area and contour bund
   areaHa: string
@@ -61,6 +63,8 @@ export const emptyContourBundInputs: ContourBundInputs = {
   labourCost: '',
   communityContribution: '',
   wageRate: '',
+  skilledLabourCost: '',
+  skilledWageRate: '',
   areaHa: '',
   topWidth: '',
   usSlope: '',

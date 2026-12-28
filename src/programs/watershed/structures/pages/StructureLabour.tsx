@@ -3,7 +3,6 @@ import {
   GREEN,
   GREEN_DARK,
   GREEN_SOFT,
-  GREY_LINE,
   MUTED,
   buttonStyle,
   cardStyle,
@@ -35,9 +34,11 @@ type LocationOption = { id: string; name: string; spsCode: string }
 
 const MIN_ROWS = 10
 
+const GRID_LINE = '#9DB5A8'
+
 const cell = {
   padding: '8px 10px',
-  borderBottom: `1px solid ${GREY_LINE}`,
+  border: `1px solid ${GRID_LINE}`,
   fontSize: '14px',
   textAlign: 'left' as const,
   verticalAlign: 'middle' as const,
@@ -47,8 +48,8 @@ const head = {
   ...cell,
   position: 'sticky' as const,
   top: 0,
-  background: GREEN_SOFT,
-  color: MUTED,
+  background: GREEN,
+  color: '#FFFFFF',
   fontSize: '12px',
   fontWeight: 700,
   textTransform: 'uppercase' as const,
@@ -548,9 +549,11 @@ export default function StructureLabour({
               ))}
               {Array.from({ length: blanks }).map((_, index) => (
                 <tr key={`blank-${index}`}>
-                  <td style={{ ...cell, height: '37px' }} colSpan={7}>
-                    &nbsp;
-                  </td>
+                  {Array.from({ length: 7 }).map((_, column) => (
+                    <td key={column} style={{ ...cell, height: '37px' }}>
+                      &nbsp;
+                    </td>
+                  ))}
                 </tr>
               ))}
             </tbody>

@@ -20,13 +20,96 @@ import {
   estimatedValue,
   plain,
   technicalRows,
+  boulderActualValue,
+  naalaActualValue,
+  naalaEstimatedValue,
+  naalaRows,
+  boulderEstimatedValue,
+  boulderRows,
+  emptySimple,
+  simpleActualValue,
+  simpleEstimatedValue,
+  simpleRows,
+  trenchActualValue,
+  trenchEstimatedValue,
+  trenchTechnicalRows,
 } from '../components/structureTypes'
+import { PAGES_CONFIG, pagesComparisonRows } from '../components/structurePages'
 import type { StructureData } from '../components/structureTypes'
 
 // Comparison: numbers only, Estimated beside Actual, no Difference column.
 // It always uses the SAVED Actual values. Printable as a PDF.
 
 type Section = { title: string; rows: [string, string, string][] }
+
+// Contour Trench: the saved Actual numbers and rows (page 1 and page 2).
+function trenchRowsOf(data: StructureData): [string, string, string][] {
+  const trench = data.trench
+
+  if (!trench) return []
+
+  return trenchTechnicalRows.map((row): [string, string, string] => [
+    row.unit ? `${row.label} (${row.unit})` : row.label,
+    trenchEstimatedValue(trench, row.key),
+    trenchActualValue(trench.actual, trench.rows, row.key),
+  ])
+}
+
+// Boulder Check: the saved Actual numbers.
+function boulderRowsOf(data: StructureData): [string, string, string][] {
+  const boulder = data.boulder
+
+  if (!boulder) return []
+
+  return boulderRows.map((row): [string, string, string] => [
+    row.unit ? `${row.label} (${row.unit})` : row.label,
+    boulderEstimatedValue(boulder, row.key),
+    boulderActualValue(boulder.actual, boulder.rows, row.key),
+  ])
+}
+
+// Naala Training: the saved Actual numbers (Left and Right side totals).
+function naalaRowsOf(data: StructureData): [string, string, string][] {
+  const naala = data.naala
+
+  if (!naala) return []
+
+  return naalaRows
+    .filter((row) => row.kind !== 'heading' && row.key !== '')
+    .map((row): [string, string, string] => {
+      const key = row.key as Exclude<typeof row.key, ''>
+      const side = key.startsWith('left') ? 'Left' : key.startsWith('right') ? 'Right' : ''
+      const label = row.unit ? `${row.label} (${row.unit})` : row.label
+
+      return [
+        side ? `${side}: ${label}` : label,
+        naalaEstimatedValue(naala, key),
+        naalaActualValue(naala.actual, naala.rows, key),
+      ]
+    })
+}
+
+// Earthen Dam, Farm Pond, Stop Dam, Gabion: the saved Actual numbers.
+function pagesRowsOf(data: StructureData): [string, string, string][] {
+  const config = PAGES_CONFIG[data.structureCode]
+
+  if (!data.pages || !config) return []
+
+  return pagesComparisonRows(config, data.pages.estimate, data.pages.actual)
+}
+
+// Earthen / Stone Farm Bunding: the saved Actual numbers.
+function simpleRowsOf(data: StructureData): [string, string, string][] {
+  const simple = data.simple
+
+  if (!simple) return []
+
+  return simpleRows(simple.fields).map((row): [string, string, string] => [
+    row.unit ? `${row.label} (${row.unit})` : row.label,
+    simpleEstimatedValue(simple, row.key),
+    simpleActualValue(emptySimple(simple), data.participants, row.key),
+  ])
+}
 
 function sectionsOf(data: StructureData): Section[] {
   const people = data.participants
@@ -45,11 +128,21 @@ function sectionsOf(data: StructureData): Section[] {
       : [
     {
       title: 'Technical Details',
-      rows: technicalRows.map((row): [string, string, string] => [
-        row.unit ? `${row.label} (${row.unit})` : row.label,
-        estimatedValue(data, row.key),
-        actualValue(data.actual, people, row.key),
-      ]),
+      rows: data.trench
+        ? trenchRowsOf(data)
+        : data.pages
+        ? pagesRowsOf(data)
+        : data.naala
+        ? naalaRowsOf(data)
+        : data.boulder
+          ? boulderRowsOf(data)
+          : data.simple
+          ? simpleRowsOf(data)
+          : technicalRows.map((row): [string, string, string] => [
+            row.unit ? `${row.label} (${row.unit})` : row.label,
+            estimatedValue(data, row.key),
+            actualValue(data.actual, data.bundRows, row.key),
+          ]),
     },
         ]),
     {

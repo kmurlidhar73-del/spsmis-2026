@@ -22,6 +22,8 @@ export const emptyRenovationInputs: RenovationInputs = {
   labourCost: '',
   communityContribution: '',
   wageRate: '',
+  skilledLabourCost: '',
+  skilledWageRate: '',
   estimatedAmount: '',
 }
 

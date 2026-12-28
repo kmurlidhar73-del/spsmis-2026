@@ -10,6 +10,12 @@ import StructureOverview from './StructureOverview'
 import StructureLabour from './StructureLabour'
 import StructureParticipants from './StructureParticipants'
 import StructureTechnical from '../activities/contour-bund/ContourBundTechnical'
+import ContourTrenchTechnical from '../activities/contour-trench/ContourTrenchTechnical'
+import FarmBundingTechnical from '../activities/farm-bunding/FarmBundingTechnical'
+import BoulderCheckTechnical from '../activities/boulder-check/BoulderCheckTechnical'
+import NaalaTrainingTechnical from '../activities/naala-training/NaalaTrainingTechnical'
+import PagesTechnical from '../components/PagesTechnical'
+import { PAGES_CONFIG } from '../components/structurePages'
 import {
   buttonStyle,
   chipStyle,
@@ -20,11 +26,19 @@ import {
   tabRowStyle,
   tabStyle,
 } from '../components/structureStyles'
-import { dateText } from '../components/structureTypes'
+import { dateText, emptySimple } from '../components/structureTypes'
 import type {
+  BundRow,
   LabourMember,
+  BoulderNumbers,
+  BoulderRow,
+  NaalaNumbers,
+  NaalaRow,
+  SimpleNumbers,
   StructureData,
   TechnicalNumbers,
+  TrenchNumbers,
+  TrenchRow,
 } from '../components/structureTypes'
 
 // One open structure: the header (always shown) and its tabs.
@@ -123,7 +137,27 @@ export default function StructureView({
   const [participants, setParticipants] = useState<ParticipantRow[]>([])
   const [labour, setLabour] = useState<LabourMember[]>([])
   const [labourMessage, setLabourMessage] = useState<Message>(null)
-  const [saving, setSaving] = useState<'technical' | 'participants' | 'labour' | ''>('')
+  const [trenchNumbers, setTrenchNumbers] = useState<TrenchNumbers | null>(null)
+  const [trenchRows, setTrenchRows] = useState<TrenchRow[]>([])
+  const [simpleNumbers, setSimpleNumbers] = useState<SimpleNumbers | null>(null)
+  const [simpleMessage, setSimpleMessage] = useState<Message>(null)
+  const [boulderNumbers, setBoulderNumbers] = useState<BoulderNumbers | null>(null)
+  const [boulderRows, setBoulderRows] = useState<BoulderRow[]>([])
+  const [boulderNumbersMessage, setBoulderNumbersMessage] = useState<Message>(null)
+  const [boulderRowsMessage, setBoulderRowsMessage] = useState<Message>(null)
+  const [naalaNumbers, setNaalaNumbers] = useState<NaalaNumbers | null>(null)
+  const [naalaRows, setNaalaRows] = useState<NaalaRow[]>([])
+  const [naalaNumbersMessage, setNaalaNumbersMessage] = useState<Message>(null)
+  const [naalaRowsMessage, setNaalaRowsMessage] = useState<Message>(null)
+  const [pagesActual, setPagesActual] = useState<Record<string, string> | null>(null)
+  const [pagesMessage, setPagesMessage] = useState<Message>(null)
+  const [bundRows, setBundRows] = useState<BundRow[]>([])
+  const [bundRowsMessage, setBundRowsMessage] = useState<Message>(null)
+  const [trenchNumbersMessage, setTrenchNumbersMessage] = useState<Message>(null)
+  const [trenchRowsMessage, setTrenchRowsMessage] = useState<Message>(null)
+  const [saving, setSaving] = useState<
+    'technical' | 'participants' | 'labour' | 'trench-numbers' | 'trench-rows' | 'bund-rows' | 'simple' | 'boulder-numbers' | 'boulder-rows' | 'naala-numbers' | 'naala-rows' | 'pages' | ''
+  >('')
   const [techMessage, setTechMessage] = useState<Message>(null)
   const [peopleMessage, setPeopleMessage] = useState<Message>(null)
   const [showEstimate, setShowEstimate] = useState(false)
@@ -138,6 +172,15 @@ export default function StructureView({
   const apply = useCallback((next: StructureData) => {
     setData(next)
     setActual(next.actual)
+    setTrenchNumbers(next.trench?.actual ?? null)
+    setTrenchRows(next.trench?.rows ?? [])
+    setBundRows(next.bundRows)
+    setSimpleNumbers(next.simple ? emptySimple(next.simple) : null)
+    setBoulderNumbers(next.boulder?.actual ?? null)
+    setBoulderRows(next.boulder?.rows ?? [])
+    setNaalaNumbers(next.naala?.actual ?? null)
+    setNaalaRows(next.naala?.rows ?? [])
+    setPagesActual(next.pages?.actual ?? null)
     setParticipants(next.participants)
     setLabour(next.labour)
   }, [])
@@ -178,6 +221,37 @@ export default function StructureView({
     data !== null &&
     actual !== null &&
     JSON.stringify(actual) !== JSON.stringify(data.actual)
+  const simpleDirty =
+    data?.simple != null &&
+    simpleNumbers !== null &&
+    JSON.stringify(simpleNumbers) !== JSON.stringify(emptySimple(data.simple))
+  const boulderNumbersDirty =
+    data?.boulder != null &&
+    boulderNumbers !== null &&
+    JSON.stringify(boulderNumbers) !== JSON.stringify(data.boulder.actual)
+  const boulderRowsDirty =
+    data?.boulder != null &&
+    JSON.stringify(boulderRows) !== JSON.stringify(data.boulder.rows)
+  const naalaNumbersDirty =
+    data?.naala != null &&
+    naalaNumbers !== null &&
+    JSON.stringify(naalaNumbers) !== JSON.stringify(data.naala.actual)
+  const naalaRowsDirty =
+    data?.naala != null &&
+    JSON.stringify(naalaRows) !== JSON.stringify(data.naala.rows)
+  const pagesDirty =
+    data?.pages != null &&
+    pagesActual !== null &&
+    JSON.stringify(pagesActual) !== JSON.stringify(data.pages.actual)
+  const bundRowsDirty =
+    data !== null && JSON.stringify(bundRows) !== JSON.stringify(data.bundRows)
+  const trenchNumbersDirty =
+    data?.trench != null &&
+    trenchNumbers !== null &&
+    JSON.stringify(trenchNumbers) !== JSON.stringify(data.trench.actual)
+  const trenchRowsDirty =
+    data?.trench != null &&
+    JSON.stringify(trenchRows) !== JSON.stringify(data.trench.rows)
   const peopleDirty =
     data !== null &&
     JSON.stringify(participants) !== JSON.stringify(data.participants)
@@ -187,7 +261,19 @@ export default function StructureView({
     JSON.stringify(labour.map((item) => item.memberId)) !==
       JSON.stringify(data.labour.map((item) => item.memberId))
 
-  const dirtyNow = techDirty || peopleDirty || labourDirty
+  const dirtyNow =
+    techDirty ||
+    simpleDirty ||
+    boulderNumbersDirty ||
+    boulderRowsDirty ||
+    naalaNumbersDirty ||
+    naalaRowsDirty ||
+    pagesDirty ||
+    bundRowsDirty ||
+    trenchNumbersDirty ||
+    trenchRowsDirty ||
+    peopleDirty ||
+    labourDirty
 
   useEffect(() => {
     onDirtyChange?.(dirtyNow)
@@ -242,9 +328,216 @@ export default function StructureView({
     }
   }
 
+  // Earthen Farm Bunding / Stone Farm Bunding: the one page of numbers.
+  async function saveSimple() {
+    if (!data || !simpleNumbers) return
+
+    setSaving('simple')
+    setSimpleMessage(null)
+
+    try {
+      const response = await fetch(
+        `/api/watershed/structure-entry/${encodeURIComponent(data.estimateId)}/simple`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(simpleNumbers),
+        }
+      )
+      const body = (await readJson(response)) as StructureData
+
+      setData(body)
+      setSimpleNumbers(body.simple ? emptySimple(body.simple) : null)
+      setSimpleMessage({ ok: true, text: 'Saved.' })
+    } catch (saveError) {
+      setSimpleMessage({
+        ok: false,
+        text: saveError instanceof Error ? saveError.message : 'Could not save.',
+      })
+    } finally {
+      setSaving('')
+    }
+  }
+
+  // Contour Bund: page 2 (the bund rows). Page 1 uses save('technical').
+  async function saveBundRows() {
+    if (!data) return
+
+    setSaving('bund-rows')
+    setBundRowsMessage(null)
+
+    try {
+      const response = await fetch(
+        `/api/watershed/structure-entry/${encodeURIComponent(data.estimateId)}/bund-rows`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rows: bundRows }),
+        }
+      )
+      const body = (await readJson(response)) as StructureData
+
+      // Keep what the person typed on page 1.
+      setData(body)
+      setBundRows(body.bundRows)
+      setBundRowsMessage({ ok: true, text: 'Saved.' })
+    } catch (saveError) {
+      setBundRowsMessage({
+        ok: false,
+        text: saveError instanceof Error ? saveError.message : 'Could not save.',
+      })
+    } finally {
+      setSaving('')
+    }
+  }
+
+  // Boulder Check: page 1 (numbers) and page 2 (rows) are saved separately.
+  async function saveBoulder(kind: 'numbers' | 'rows') {
+    if (!data) return
+
+    const setMessage = kind === 'numbers' ? setBoulderNumbersMessage : setBoulderRowsMessage
+
+    setSaving(kind === 'numbers' ? 'boulder-numbers' : 'boulder-rows')
+    setMessage(null)
+
+    try {
+      const response = await fetch(
+        `/api/watershed/structure-entry/${encodeURIComponent(data.estimateId)}/${kind === 'numbers' ? 'boulder' : 'boulder-rows'}`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(kind === 'numbers' ? boulderNumbers : { rows: boulderRows }),
+        }
+      )
+      const body = (await readJson(response)) as StructureData
+
+      // Keep what the person typed on the other page.
+      setData(body)
+
+      if (kind === 'numbers') setBoulderNumbers(body.boulder?.actual ?? null)
+      else setBoulderRows(body.boulder?.rows ?? [])
+
+      setMessage({ ok: true, text: 'Saved.' })
+    } catch (saveError) {
+      setMessage({
+        ok: false,
+        text: saveError instanceof Error ? saveError.message : 'Could not save.',
+      })
+    } finally {
+      setSaving('')
+    }
+  }
+
+  // Earthen Dam, Farm Pond, Stop Dam, Gabion: all pages are saved together.
+  async function savePages() {
+    if (!data) return
+
+    setSaving('pages')
+    setPagesMessage(null)
+
+    try {
+      const response = await fetch(
+        `/api/watershed/structure-entry/${encodeURIComponent(data.estimateId)}/pages`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(pagesActual),
+        }
+      )
+      const body = (await readJson(response)) as StructureData
+
+      setData(body)
+      setPagesActual(body.pages?.actual ?? null)
+      setPagesMessage({ ok: true, text: 'Saved.' })
+    } catch (saveError) {
+      setPagesMessage({
+        ok: false,
+        text: saveError instanceof Error ? saveError.message : 'Could not save.',
+      })
+    } finally {
+      setSaving('')
+    }
+  }
+
+  // Naala Training: page 1 (numbers) and page 2 (rows) are saved separately.
+  async function saveNaala(kind: 'numbers' | 'rows') {
+    if (!data) return
+
+    const setMessage = kind === 'numbers' ? setNaalaNumbersMessage : setNaalaRowsMessage
+
+    setSaving(kind === 'numbers' ? 'naala-numbers' : 'naala-rows')
+    setMessage(null)
+
+    try {
+      const response = await fetch(
+        `/api/watershed/structure-entry/${encodeURIComponent(data.estimateId)}/${kind === 'numbers' ? 'naala' : 'naala-rows'}`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(kind === 'numbers' ? naalaNumbers : { rows: naalaRows }),
+        }
+      )
+      const body = (await readJson(response)) as StructureData
+
+      setData(body)
+
+      if (kind === 'numbers') setNaalaNumbers(body.naala?.actual ?? null)
+      else setNaalaRows(body.naala?.rows ?? [])
+
+      setMessage({ ok: true, text: 'Saved.' })
+    } catch (saveError) {
+      setMessage({
+        ok: false,
+        text: saveError instanceof Error ? saveError.message : 'Could not save.',
+      })
+    } finally {
+      setSaving('')
+    }
+  }
+
+  // Contour Trench: page 1 (typed measurements) and page 2 (trench rows)
+  // are saved separately.
+  async function saveTrench(kind: 'numbers' | 'rows') {
+    if (!data || !trenchNumbers) return
+
+    const setMessage = kind === 'numbers' ? setTrenchNumbersMessage : setTrenchRowsMessage
+
+    setSaving(kind === 'numbers' ? 'trench-numbers' : 'trench-rows')
+    setMessage(null)
+
+    try {
+      const response = await fetch(
+        `/api/watershed/structure-entry/${encodeURIComponent(data.estimateId)}/${
+          kind === 'numbers' ? 'trench' : 'trench-rows'
+        }`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(kind === 'numbers' ? trenchNumbers : { rows: trenchRows }),
+        }
+      )
+      const body = (await readJson(response)) as StructureData
+
+      // Keep what the person typed on the other page.
+      setData(body)
+
+      if (kind === 'numbers') setTrenchNumbers(body.trench?.actual ?? null)
+      else setTrenchRows(body.trench?.rows ?? [])
+
+      setMessage({ ok: true, text: 'Saved.' })
+    } catch (saveError) {
+      setMessage({
+        ok: false,
+        text: saveError instanceof Error ? saveError.message : 'Could not save.',
+      })
+    } finally {
+      setSaving('')
+    }
+  }
+
   function leave() {
     if (
-      (techDirty || peopleDirty || labourDirty) &&
+      dirtyNow &&
       !window.confirm(
         'There are unsaved changes. Change the structure without saving them?'
       )
@@ -294,6 +587,11 @@ export default function StructureView({
   }
 
   if (!data || !actual) return <p role="status">Opening the structure…</p>
+  if (data.trench && !trenchNumbers) return <p role="status">Opening the structure…</p>
+  if (data.simple && !simpleNumbers) return <p role="status">Opening the structure…</p>
+  if (data.boulder && !boulderNumbers) return <p role="status">Opening the structure…</p>
+  if (data.naala && !naalaNumbers) return <p role="status">Opening the structure…</p>
+  if (data.pages && !pagesActual) return <p role="status">Opening the structure…</p>
 
   // View Estimate opens the estimate read only. The structure screen stays
   // alive behind it (only hidden), so an open Measurement Book, its task rows
@@ -353,7 +651,9 @@ export default function StructureView({
           {statusLabels[data.status] ?? data.status}
         </span>
         <span style={{ ...chipStyle, alignSelf: 'center' }}>
-          {data.workStatus === 'completed' ? 'Completed' : 'Ongoing'}
+          {data.workStatus === 'completed'
+            ? `Completed${data.workCompletedDate ? ` on ${dateText(data.workCompletedDate)}` : ''}`
+            : 'Ongoing'}
         </span>
       </div>
 
@@ -362,7 +662,7 @@ export default function StructureView({
           .filter((item) => item.id !== 'technical' || data.hasTechnical)
           .map((item) => {
           const unsaved =
-            (item.id === 'technical' && techDirty) ||
+            (item.id === 'technical' && (techDirty || simpleDirty || boulderNumbersDirty || boulderRowsDirty || naalaNumbersDirty || naalaRowsDirty || pagesDirty || bundRowsDirty || trenchNumbersDirty || trenchRowsDirty)) ||
             (item.id === 'participants' && peopleDirty) ||
             (item.id === 'labour' && labourDirty)
 
@@ -386,6 +686,15 @@ export default function StructureView({
         <StructureOverview
           data={data}
           actual={actual}
+          bundRows={bundRows}
+          simpleActual={simpleNumbers}
+          boulderActual={boulderNumbers}
+          boulderRows={boulderRows}
+          naalaActual={naalaNumbers}
+          naalaRows={naalaRows}
+          pagesActual={pagesActual}
+          trenchActual={trenchNumbers}
+          trenchRows={trenchRows}
           participants={participants}
           onOpen={setTab}
           onViewEstimate={() => setShowEstimate(true)}
@@ -394,21 +703,151 @@ export default function StructureView({
 
       {tab === 'basic' && <StructureBasicDetails data={data} />}
 
-      {tab === 'technical' && (
+      {tab === 'technical' && data.trench && trenchNumbers && (
+        <ContourTrenchTechnical
+          data={data}
+          numbers={trenchNumbers}
+          rows={trenchRows}
+          canEdit={canEdit}
+          numbersDirty={trenchNumbersDirty}
+          rowsDirty={trenchRowsDirty}
+          saving={
+            saving === 'trench-numbers' ? 'numbers' : saving === 'trench-rows' ? 'rows' : ''
+          }
+          numbersMessage={trenchNumbersMessage}
+          rowsMessage={trenchRowsMessage}
+          onNumbersChange={(next) => {
+            setTrenchNumbersMessage(null)
+            setTrenchNumbers(next)
+          }}
+          onRowsChange={(next) => {
+            setTrenchRowsMessage(null)
+            setTrenchRows(next)
+          }}
+          onSaveNumbers={() => void saveTrench('numbers')}
+          onSaveRows={() => void saveTrench('rows')}
+          onResetNumbers={() => setTrenchNumbers(data.trench?.actual ?? null)}
+          onResetRows={() => setTrenchRows(data.trench?.rows ?? [])}
+        />
+      )}
+
+      {tab === 'technical' && data.simple && simpleNumbers && (
+        <FarmBundingTechnical
+          data={data}
+          numbers={simpleNumbers}
+          participants={participants}
+          canEdit={canEdit}
+          dirty={simpleDirty}
+          saving={saving === 'simple'}
+          message={simpleMessage}
+          onChange={(next) => {
+            setSimpleMessage(null)
+            setSimpleNumbers(next)
+          }}
+          onSave={() => void saveSimple()}
+          onReset={() => setSimpleNumbers(data.simple ? emptySimple(data.simple) : null)}
+        />
+      )}
+
+      {tab === 'technical' && data.boulder && boulderNumbers && (
+        <BoulderCheckTechnical
+          data={data}
+          actual={boulderNumbers}
+          rows={boulderRows}
+          canEdit={canEdit}
+          numbersDirty={boulderNumbersDirty}
+          rowsDirty={boulderRowsDirty}
+          saving={
+            saving === 'boulder-numbers' ? 'numbers' : saving === 'boulder-rows' ? 'rows' : ''
+          }
+          numbersMessage={boulderNumbersMessage}
+          rowsMessage={boulderRowsMessage}
+          onNumbersChange={(next) => {
+            setBoulderNumbersMessage(null)
+            setBoulderNumbers(next)
+          }}
+          onRowsChange={(next) => {
+            setBoulderRowsMessage(null)
+            setBoulderRows(next)
+          }}
+          onSaveNumbers={() => void saveBoulder('numbers')}
+          onSaveRows={() => void saveBoulder('rows')}
+          onResetNumbers={() => setBoulderNumbers(data.boulder?.actual ?? null)}
+          onResetRows={() => setBoulderRows(data.boulder?.rows ?? [])}
+        />
+      )}
+
+      {tab === 'technical' && data.naala && naalaNumbers && (
+        <NaalaTrainingTechnical
+          data={data}
+          actual={naalaNumbers}
+          rows={naalaRows}
+          canEdit={canEdit}
+          numbersDirty={naalaNumbersDirty}
+          rowsDirty={naalaRowsDirty}
+          saving={
+            saving === 'naala-numbers' ? 'numbers' : saving === 'naala-rows' ? 'rows' : ''
+          }
+          numbersMessage={naalaNumbersMessage}
+          rowsMessage={naalaRowsMessage}
+          onNumbersChange={(next) => {
+            setNaalaNumbersMessage(null)
+            setNaalaNumbers(next)
+          }}
+          onRowsChange={(next) => {
+            setNaalaRowsMessage(null)
+            setNaalaRows(next)
+          }}
+          onSaveNumbers={() => void saveNaala('numbers')}
+          onSaveRows={() => void saveNaala('rows')}
+          onResetNumbers={() => setNaalaNumbers(data.naala?.actual ?? null)}
+          onResetRows={() => setNaalaRows(data.naala?.rows ?? [])}
+        />
+      )}
+
+      {tab === 'technical' && data.pages && pagesActual && PAGES_CONFIG[data.structureCode] && (
+        <PagesTechnical
+          data={data}
+          config={PAGES_CONFIG[data.structureCode]}
+          actual={pagesActual}
+          canEdit={canEdit}
+          dirty={pagesDirty}
+          saving={saving === 'pages'}
+          message={pagesMessage}
+          onChange={(next) => {
+            setPagesMessage(null)
+            setPagesActual(next)
+          }}
+          onSave={() => void savePages()}
+          onReset={() => setPagesActual(data.pages?.actual ?? null)}
+        />
+      )}
+
+      {tab === 'technical' && !data.trench && !data.simple && !data.boulder && !data.naala && !data.pages && (
         <StructureTechnical
           data={data}
           actual={actual}
-          participants={participants}
+          rows={bundRows}
           canEdit={canEdit}
-          dirty={techDirty}
-          saving={saving === 'technical'}
-          message={techMessage}
-          onChange={(next) => {
+          numbersDirty={techDirty}
+          rowsDirty={bundRowsDirty}
+          saving={
+            saving === 'technical' ? 'numbers' : saving === 'bund-rows' ? 'rows' : ''
+          }
+          numbersMessage={techMessage}
+          rowsMessage={bundRowsMessage}
+          onNumbersChange={(next) => {
             setTechMessage(null)
             setActual(next)
           }}
-          onSave={() => void save('technical')}
-          onReset={() => setActual(data.actual)}
+          onRowsChange={(next) => {
+            setBundRowsMessage(null)
+            setBundRows(next)
+          }}
+          onSaveNumbers={() => void save('technical')}
+          onSaveRows={() => void saveBundRows()}
+          onResetNumbers={() => setActual(data.actual)}
+          onResetRows={() => setBundRows(data.bundRows)}
         />
       )}
 
@@ -468,7 +907,7 @@ export default function StructureView({
       {tab === 'comparison' && (
         <StructureComparison
           data={data}
-          hasUnsaved={techDirty || peopleDirty}
+          hasUnsaved={techDirty || simpleDirty || boulderNumbersDirty || boulderRowsDirty || naalaNumbersDirty || naalaRowsDirty || pagesDirty || bundRowsDirty || trenchNumbersDirty || trenchRowsDirty || peopleDirty}
           onViewEstimate={() => setShowEstimate(true)}
         />
       )}

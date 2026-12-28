@@ -128,9 +128,9 @@ export function fundingRows(sanction: SanctionInfo): [string, string][] {
   if (!fundingShown(sanction)) return [community]
 
   return [
-    ['Project share (₹)', projectCostLine(sanction)],
-    community,
-    ['Co-funder (Project)', coFunderLine(sanction)],
+    ['Co-funder', coFunderLine(sanction)],
     ['Co-fund amount (₹)', coFundLine(sanction)],
+    community,
+    ['Project share (₹)', projectCostLine(sanction)],
   ]
 }

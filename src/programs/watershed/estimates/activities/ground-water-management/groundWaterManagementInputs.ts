@@ -22,6 +22,8 @@ export const emptyGroundWaterManagementInputs: GroundWaterManagementInputs = {
   labourCost: '',
   communityContribution: '',
   wageRate: '',
+  skilledLabourCost: '',
+  skilledWageRate: '',
   estimatedAmount: '',
 }
 

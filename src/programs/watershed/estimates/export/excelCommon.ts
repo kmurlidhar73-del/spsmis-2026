@@ -106,6 +106,8 @@ export type ExportData = {
   // out from them in the Basic Detail sheet.
   labourCost: string
   wageRate: string
+  skilledLabourCost: string
+  skilledWageRate: string
   sorCode: string
   sorAppliedDate: string
   tasks: SorTaskLite[]
@@ -189,6 +191,8 @@ type InputsForExport = {
   sorId: string
   labourCost: string
   wageRate: string
+  skilledLabourCost: string
+  skilledWageRate: string
   participants: ParticipantRow[]
 }
 
@@ -274,6 +278,8 @@ export async function loadExportData(
     funding: sanction.funding,
     labourCost: inputs.labourCost,
     wageRate: inputs.wageRate,
+    skilledLabourCost: inputs.skilledLabourCost,
+    skilledWageRate: inputs.skilledWageRate,
     sorCode: sor?.spsCode ?? '',
     sorAppliedDate: sor?.appliedDate ?? '',
     tasks,

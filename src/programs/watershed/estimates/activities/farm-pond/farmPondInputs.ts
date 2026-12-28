@@ -18,6 +18,8 @@ export type FarmPondInputs = {
   labourCost: string
   communityContribution: string
   wageRate: string
+  skilledLabourCost: string
+  skilledWageRate: string
 
   // Basic Detail (weir design)
   catchmentHa: string
@@ -67,6 +69,22 @@ export type FarmPondInputs = {
   leadKm: string
   transportPct: string
   transportTaskId: string
+
+  // Information only (shown in Structure Entry, no effect on the cost):
+  // storage and benefit, and the details of the bund around the pond.
+  submergenceHa: string
+  storageCum: string
+  wells: string
+  borewells: string
+  bundTopWidth: string
+  bundHeight: string
+  bundUsSlope: string
+  bundDsSlope: string
+  freeBoard: string
+  maxFloodLevel: string
+  fullReservoirLevel: string
+  coreWallWidth: string
+  cutoffDepth: string
 }
 
 export const emptyFarmPondInputs: FarmPondInputs = {
@@ -82,6 +100,8 @@ export const emptyFarmPondInputs: FarmPondInputs = {
   labourCost: '',
   communityContribution: '',
   wageRate: '',
+  skilledLabourCost: '',
+  skilledWageRate: '',
   catchmentHa: '',
   dickensC: '',
   flowHeight: '',
@@ -114,6 +134,19 @@ export const emptyFarmPondInputs: FarmPondInputs = {
   leadKm: '',
   transportPct: '',
   transportTaskId: '',
+  submergenceHa: '',
+  storageCum: '',
+  wells: '',
+  borewells: '',
+  bundTopWidth: '',
+  bundHeight: '',
+  bundUsSlope: '',
+  bundDsSlope: '',
+  freeBoard: '',
+  maxFloodLevel: '',
+  fullReservoirLevel: '',
+  coreWallWidth: '',
+  cutoffDepth: '',
 }
 
 // ---- What is still to fill in the Technical Details sub-tab ---------------

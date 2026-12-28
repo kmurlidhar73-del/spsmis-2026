@@ -63,7 +63,7 @@ module.exports = function createEstimateRouter(pool) {
   // ---- Input Sheet numbers of a Farm Bunding -------------------------
   // [key, label, maximum, whole number only?]  (minimum is always 0)
   const FARM_BUNDING_NUMBERS = [
-    ['areaHa', 'Area for treatment (ha)', 1000000],
+    ['areaHa', 'Gross area (ha)', 1000000],
     ['topWidth', 'Top width of bund (m)', 100],
     ['usSlope', 'Upstream slope', 100],
     ['dsSlope', 'Downstream slope', 100],
@@ -90,7 +90,7 @@ module.exports = function createEstimateRouter(pool) {
 
   // ---- Input Sheet numbers of a Diversion Drain ----------------------
   const DIVERSION_DRAIN_NUMBERS = [
-    ['areaHa', 'Area for treatment (ha)', 1000000],
+    ['areaHa', 'Gross area (ha)', 1000000],
     ['depth', 'Depth of diversion drain (m)', 100],
     ['topWidth', 'Top width of diversion drain (m)', 100],
     ['bottomWidth', 'Bottom width of diversion drain (m)', 100],
@@ -103,7 +103,7 @@ module.exports = function createEstimateRouter(pool) {
 
   // ---- Input Sheet numbers of a Stone Farm Bunding -------------------
   const STONE_FARM_BUNDING_NUMBERS = [
-    ['areaHa', 'Area for treatment (ha)', 1000000],
+    ['areaHa', 'Gross area (ha)', 1000000],
     ['topWidth', 'Top width of bund (m)', 100],
     ['usSlope', 'Upstream slope', 100],
     ['dsSlope', 'Downstream slope', 100],
@@ -113,8 +113,8 @@ module.exports = function createEstimateRouter(pool) {
 
   // ---- Input Sheet numbers of a Contour Trench -----------------------
   const CONTOUR_TRENCH_NUMBERS = [
-    ['areaHa', 'Total area for treatment (ha)', 1000000],
-    ['netAreaHa', 'Net treatable area (ha)', 1000000],
+    ['areaHa', 'Gross area (ha)', 1000000],
+    ['netAreaHa', 'Net area (ha)', 1000000],
     ['slopePct', 'Average slope (%)', 100],
     ['topWidth', 'Top width of trench (m)', 100],
     ['bottomWidth', 'Bottom width of trench (m)', 100],
@@ -129,7 +129,7 @@ module.exports = function createEstimateRouter(pool) {
   // ---- Input Sheet numbers of a Boulder Check ------------------------
   // (the Measurement Sheet readings are checked separately, below)
   const BOULDER_CHECK_NUMBERS = [
-    ['areaHa', 'Area for treatment (ha)', 1000000],
+    ['areaHa', 'Gross area (ha)', 1000000],
     ['topWidth', 'Top width of Boulder Check (m)', 100],
     ['usSlope', 'Upstream slope', 100],
     ['dsSlope', 'Downstream slope', 100],
@@ -222,6 +222,20 @@ module.exports = function createEstimateRouter(pool) {
     ['pitchThickness', 'Thickness of stone pitching (m)', 100],
     ['leadKm', 'Stone transportation lead (km)', 1000],
     ['transportPct', 'Stone transportation required (%)', 100],
+    // Information only (migration 059): shown in Structure Entry.
+    ['submergenceHa', 'Submergence area (ha)', 1000000],
+    ['storageCum', 'Storage capacity (cum)', 1000000000],
+    ['wells', 'Number of wells', 100000, true],
+    ['borewells', 'Number of borewells', 100000, true],
+    ['bundTopWidth', 'Top width of bund (m)', 1000],
+    ['bundHeight', 'Height of bund (m)', 100],
+    ['bundUsSlope', 'Upstream (US) side slope of bund', 100],
+    ['bundDsSlope', 'Downstream (DS) side slope of bund', 100],
+    ['freeBoard', 'Free board (m)', 100],
+    ['maxFloodLevel', 'Maximum flood level (m)', 100000],
+    ['fullReservoirLevel', 'Full reservoir level (m)', 100000],
+    ['coreWallWidth', 'Core wall width (m)', 1000],
+    ['cutoffDepth', 'Depth of cut-off trench (m)', 100],
   ]
 
   // ---- Input Sheet numbers of an Earthen Dam --------------------------
@@ -278,6 +292,11 @@ module.exports = function createEstimateRouter(pool) {
     ['grassYes', 'Grass turfing provided (1 = Yes, 0 = No)', 1, true],
     ['seedKg', 'Quantity of grass seed (kg)', 1000000],
     ['rockToeYes', 'Rock toe provided (1 = Yes, 0 = No)', 1, true],
+    // Information only (migration 059): shown in Structure Entry.
+    ['submergenceHa', 'Submergence area (ha)', 1000000],
+    ['storageCum', 'Storage capacity (cum)', 1000000000],
+    ['wells', 'Number of wells', 100000, true],
+    ['borewells', 'Number of borewells', 100000, true],
   ]
 
   // ---- Input Sheet numbers of a Stop Dam ------------------------------
@@ -368,6 +387,11 @@ module.exports = function createEstimateRouter(pool) {
     ['excKm', 'Stop Dam: exc km', 1000000],
     ['excPct', 'Stop Dam: exc pct', 100],
     ['waterCum', 'Stop Dam: water cum', 1000000],
+    // Information only (migration 059): shown in Structure Entry.
+    ['topBundLevel', 'Top bund level (m)', 100000],
+    ['freeBoard', 'Free board (m)', 100],
+    ['maxFloodLevel', 'Maximum flood level (m)', 100000],
+    ['fullReservoirLevel', 'Full reservoir level (m)', 100000],
   ]
 
   // ===== Section 3: ESTIMATE_TYPES ====================================
@@ -497,6 +521,10 @@ module.exports = function createEstimateRouter(pool) {
         ['grassYes', 'grass_yes'],
         ['seedKg', 'seed_kg'],
         ['rockToeYes', 'rock_toe_yes'],
+        ['submergenceHa', 'submergence_ha'],
+        ['storageCum', 'storage_cum'],
+        ['wells', 'wells'],
+        ['borewells', 'borewells'],
       ],
       check(inputs) {
         const sum = (...keys) =>
@@ -633,6 +661,10 @@ module.exports = function createEstimateRouter(pool) {
         ['excPct', 'exc_pct'],
         ['excTaskId', 'exc_task_id'],
         ['waterCum', 'water_cum'],
+        ['topBundLevel', 'top_bund_level_m'],
+        ['freeBoard', 'free_board_m'],
+        ['maxFloodLevel', 'max_flood_level_m'],
+        ['fullReservoirLevel', 'full_reservoir_level_m'],
       ],
       check(inputs) {
         const sum = (...keys) =>
@@ -699,6 +731,19 @@ module.exports = function createEstimateRouter(pool) {
         ['leadKm', 'lead_km'],
         ['transportPct', 'transport_pct'],
         ['transportTaskId', 'transport_task_id'],
+        ['submergenceHa', 'submergence_ha'],
+        ['storageCum', 'storage_cum'],
+        ['wells', 'wells'],
+        ['borewells', 'borewells'],
+        ['bundTopWidth', 'bund_top_width_m'],
+        ['bundHeight', 'bund_height_m'],
+        ['bundUsSlope', 'us_slope'],
+        ['bundDsSlope', 'ds_slope'],
+        ['freeBoard', 'free_board_m'],
+        ['maxFloodLevel', 'max_flood_level_m'],
+        ['fullReservoirLevel', 'full_reservoir_level_m'],
+        ['coreWallWidth', 'core_wall_width_m'],
+        ['cutoffDepth', 'cutoff_depth_m'],
       ],
       check(inputs) {
         const soil =
@@ -752,7 +797,7 @@ module.exports = function createEstimateRouter(pool) {
           inputs.netAreaHa !== '' &&
           Number(inputs.netAreaHa) > Number(inputs.areaHa)
         ) {
-          return 'Net treatable area cannot be more than the total area for treatment.'
+          return 'Net area cannot be more than the Gross area.'
         }
 
         return null
@@ -1365,6 +1410,20 @@ module.exports = function createEstimateRouter(pool) {
     })
     if (wageRate.error) return { error: wageRate.error }
 
+    const skilledLabourCost = parseAmount(
+      body?.skilledLabourCost,
+      'Skilled labour cost',
+      { allowZero: true }
+    )
+    if (skilledLabourCost.error) return { error: skilledLabourCost.error }
+
+    const skilledWageRate = parseAmount(
+      body?.skilledWageRate,
+      'Skilled wage rate',
+      { allowZero: false }
+    )
+    if (skilledWageRate.error) return { error: skilledWageRate.error }
+
     const communityContribution = parseAmount(
       body?.communityContribution,
       'Community contribution',
@@ -1405,6 +1464,8 @@ module.exports = function createEstimateRouter(pool) {
       longitude: longitude.value,
       labourCost: labourCost.value,
       wageRate: wageRate.value,
+      skilledLabourCost: skilledLabourCost.value,
+      skilledWageRate: skilledWageRate.value,
       communityContribution: communityContribution.value,
       // Everything of the Input Sheet that has no column of its own.
       inputs: {
@@ -1857,6 +1918,8 @@ module.exports = function createEstimateRouter(pool) {
     trim_scale(e.labour_cost)::text AS "labourCost",
     trim_scale(e.community_contribution)::text AS "communityContribution",
     trim_scale(e.wage_rate)::text AS "wageRate",
+    trim_scale(e.skilled_labour_cost)::text AS "skilledLabourCost",
+    trim_scale(e.skilled_wage_rate)::text AS "skilledWageRate",
     e.inputs,
     e.grand_total::text AS "grandTotal",
     e.remark,
@@ -1898,6 +1961,8 @@ module.exports = function createEstimateRouter(pool) {
       labourCost: rest.labourCost ?? '',
       communityContribution: rest.communityContribution ?? '',
       wageRate: rest.wageRate ?? '',
+      skilledLabourCost: rest.skilledLabourCost ?? '',
+      skilledWageRate: rest.skilledWageRate ?? '',
       landRecordId: rest.landRecordId ?? '',
       funderId: rest.funderId ?? '',
       projectId: rest.projectId ?? '',
@@ -2223,6 +2288,17 @@ module.exports = function createEstimateRouter(pool) {
     }
 
     if (
+      total.value !== null &&
+      Number(values.labourCost ?? 0) + Number(values.skilledLabourCost ?? 0) >
+        total.value
+    ) {
+      return res.status(400).json({
+        message:
+          'Labour cost and Skilled labour cost together cannot be more than the Estimated cost.',
+      })
+    }
+
+    if (
       values.communityContribution !== null &&
       total.value !== null &&
       Number(values.communityContribution) >= total.value
@@ -2337,11 +2413,12 @@ module.exports = function createEstimateRouter(pool) {
               land_record_id, funder_id, project_name, work_name,
               latitude, longitude, inputs, grand_total, project_id,
               created_by, updated_by, labour_cost, wage_rate,
-              revision_of, revision_no, community_contribution)
+              revision_of, revision_no, community_contribution,
+              skilled_labour_cost, skilled_wage_rate)
            VALUES ($1, $2, $3, $4, $5,
                    (SELECT census_code FROM public.villages WHERE id = $5),
                    $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15,
-                   $16, $17, $18, $19, $20)
+                   $16, $17, $18, $19, $20, $21, $22)
            RETURNING id::text AS id`,
           [
             structureCode,
@@ -2364,6 +2441,8 @@ module.exports = function createEstimateRouter(pool) {
             rootId,
             revisionNo,
             values.communityContribution,
+            values.skilledLabourCost,
+            values.skilledWageRate,
           ]
         )
 
@@ -2460,6 +2539,18 @@ module.exports = function createEstimateRouter(pool) {
       }
 
       if (
+        total.value !== null &&
+        Number(values.labourCost ?? 0) +
+          Number(values.skilledLabourCost ?? 0) >
+          total.value
+      ) {
+        return res.status(400).json({
+          message:
+            'Labour cost and Skilled labour cost together cannot be more than the Estimated cost.',
+        })
+      }
+
+      if (
         values.communityContribution !== null &&
         total.value !== null &&
         Number(values.communityContribution) >= total.value
@@ -2517,6 +2608,8 @@ module.exports = function createEstimateRouter(pool) {
                labour_cost = $14,
                wage_rate = $15,
                community_contribution = $16,
+               skilled_labour_cost = $17,
+               skilled_wage_rate = $18,
                updated_at = NOW()
            WHERE id = $12 AND status IN ('draft', 'submitted')`,
           [
@@ -2536,6 +2629,8 @@ module.exports = function createEstimateRouter(pool) {
             values.labourCost,
             values.wageRate,
             values.communityContribution,
+            values.skilledLabourCost,
+            values.skilledWageRate,
           ]
         )
 
@@ -2566,6 +2661,10 @@ module.exports = function createEstimateRouter(pool) {
       handleError(error, res)
     }
   })
+
+  // Used by Structure Entry (it shows the Estimated numbers of the
+  // sanctioned estimate, worked out by the same calculation).
+  router.loadOne = loadOne
 
   return router
 }

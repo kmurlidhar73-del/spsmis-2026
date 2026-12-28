@@ -56,7 +56,7 @@ function percent(value: number): string {
 
 // Input Sheet values the quantities cannot be worked out without.
 const requiredInputs: [keyof ContourTrenchInputs, string][] = [
-  ['netAreaHa', 'Net treatable area'],
+  ['netAreaHa', 'Net area'],
   ['trenchesPerHa', 'Number of trenches per ha'],
   ['avgLength', 'Average length of trench'],
   ['topWidth', 'Top width of contour trench'],

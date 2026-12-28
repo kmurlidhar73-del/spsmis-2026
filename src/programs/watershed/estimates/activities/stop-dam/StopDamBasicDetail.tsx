@@ -175,7 +175,10 @@ export default function StopDamBasicDetail({
     ['Slope of nala in %', numberText(inputs.nalaSlopePct)],
     ['Area of submergence in ha', numberText(inputs.submergenceHa)],
     ['Storage capacity in cum (submergence area x 0.4 x H x 10000)', storage],
-    ['Command area in ha', numberText(inputs.commandHa)],
+    [
+      'Irrigation Potential Created in ha (storage capacity x 5 / 2000)',
+      storage === '' ? '' : numberText(String(Math.round(((Number(storage) * 5) / 2000) * 100) / 100)),
+    ],
     ['Number of wells in the command', numberText(inputs.wells)],
     ['Number of tubewells in the command', numberText(inputs.tubewells)],
     ['Peak discharge (Q) in cumec', show(hydraulicReady, d.peakDischarge)],

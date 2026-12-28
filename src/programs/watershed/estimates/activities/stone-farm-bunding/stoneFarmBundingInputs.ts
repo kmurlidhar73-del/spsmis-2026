@@ -17,6 +17,8 @@ export type StoneFarmBundingInputs = {
   labourCost: string
   communityContribution: string
   wageRate: string
+  skilledLabourCost: string
+  skilledWageRate: string
 
   // Area to be treated (ha)
   areaHa: string
@@ -42,6 +44,8 @@ export const emptyStoneFarmBundingInputs: StoneFarmBundingInputs = {
   labourCost: '',
   communityContribution: '',
   wageRate: '',
+  skilledLabourCost: '',
+  skilledWageRate: '',
   areaHa: '',
   topWidth: '',
   usSlope: '',

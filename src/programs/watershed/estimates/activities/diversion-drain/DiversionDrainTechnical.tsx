@@ -89,7 +89,7 @@ export default function DiversionDrainTechnical({ inputs, onChange }: Props) {
         <div style={gridStyle}>
           <NumberField
             id="dd-area"
-            label="Area for treatment"
+            label="Gross area"
             unit="ha"
             value={inputs.areaHa}
             onChange={(value) => set('areaHa', value)}

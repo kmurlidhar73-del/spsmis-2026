@@ -17,6 +17,8 @@ export type FarmBundingInputs = {
   labourCost: string
   communityContribution: string
   wageRate: string
+  skilledLabourCost: string
+  skilledWageRate: string
 
   // Area and earthen bund
   areaHa: string
@@ -60,6 +62,8 @@ export const emptyFarmBundingInputs: FarmBundingInputs = {
   labourCost: '',
   communityContribution: '',
   wageRate: '',
+  skilledLabourCost: '',
+  skilledWageRate: '',
   areaHa: '',
   topWidth: '',
   usSlope: '',

@@ -18,6 +18,8 @@ export type GabionInputs = {
   labourCost: string
   communityContribution: string
   wageRate: string
+  skilledLabourCost: string
+  skilledWageRate: string
 
   // Hydraulic design data
   catchmentHa: string
@@ -70,6 +72,8 @@ export const emptyGabionInputs: GabionInputs = {
   labourCost: '',
   communityContribution: '',
   wageRate: '',
+  skilledLabourCost: '',
+  skilledWageRate: '',
   catchmentHa: '',
   dickensC: '',
   nalaSlopePct: '',

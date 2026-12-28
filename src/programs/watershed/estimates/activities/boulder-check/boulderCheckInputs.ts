@@ -27,6 +27,8 @@ export type BoulderCheckInputs = {
   labourCost: string
   communityContribution: string
   wageRate: string
+  skilledLabourCost: string
+  skilledWageRate: string
 
   // Measurement Sheet (cross section of the nala), one row per reading
   readings: ReadingRow[]
@@ -66,6 +68,8 @@ export const emptyBoulderCheckInputs: BoulderCheckInputs = {
   labourCost: '',
   communityContribution: '',
   wageRate: '',
+  skilledLabourCost: '',
+  skilledWageRate: '',
   readings: [],
   topWidth: '',
   usSlope: '',

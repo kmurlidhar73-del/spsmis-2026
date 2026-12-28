@@ -22,6 +22,8 @@ export const emptyOtherStructureInputs: OtherStructureInputs = {
   labourCost: '',
   communityContribution: '',
   wageRate: '',
+  skilledLabourCost: '',
+  skilledWageRate: '',
   estimatedAmount: '',
 }
 

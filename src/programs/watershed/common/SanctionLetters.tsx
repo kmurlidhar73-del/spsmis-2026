@@ -34,6 +34,8 @@ type LetterData = {
   labourCost: string | null
   communityContribution: string | null
   wageRate: string | null
+  skilledLabourCost?: string | null
+  skilledWageRate?: string | null
   coFundAmount: string | null
   coProjectName: string | null
   coFunderName: string | null
@@ -89,10 +91,20 @@ function labourNumbers(letter: LetterData) {
   const labour = letter.labourCost === null ? NaN : Number(letter.labourCost)
   const wage = letter.wageRate === null ? NaN : Number(letter.wageRate)
 
+  const skilled = letter.skilledLabourCost ? Number(letter.skilledLabourCost) : 0
+  const skilledWage = letter.skilledWageRate ? Number(letter.skilledWageRate) : NaN
+
   return {
     labour: Number.isFinite(labour) ? labour : null,
+    skilled: skilled > 0 ? skilled : null,
+    skilledDays:
+      skilled > 0 && Number.isFinite(skilledWage) && skilledWage > 0
+        ? Math.round(skilled / skilledWage)
+        : null,
     material:
-      Number.isFinite(total) && Number.isFinite(labour) ? total - labour : null,
+      Number.isFinite(total) && Number.isFinite(labour)
+        ? total - labour - skilled
+        : null,
     personDays:
       Number.isFinite(labour) && Number.isFinite(wage) && wage > 0
         ? Math.round(labour / wage)
@@ -152,11 +164,17 @@ function rowsOf(letter: LetterData, type: LetterType): [string, string][] {
     [isTs ? 'Amount (Rs)' : 'Project Share (Rs)', rupees(amount)],
     ['Estimated Cost (Rs)', rupees(total)],
     ['Labour Cost (Rs)', rupees(figures.labour)],
+    ...(figures.skilled === null
+      ? []
+      : ([['Skilled Labour Cost (Rs)', rupees(figures.skilled)]] as [string, string][])),
     ['Material Cost (Rs)', rupees(figures.material)],
     [
       'Employment to be generated (Person Days)',
       figures.personDays === null ? '' : String(figures.personDays),
     ],
+    ...(figures.skilledDays === null
+      ? []
+      : ([['Skilled Labour Days', String(figures.skilledDays)]] as [string, string][])),
     ['Water Storage Capacity (Cum)', 'NA'],
     ['Irrigation Potential (Ha)', 'NA'],
     [

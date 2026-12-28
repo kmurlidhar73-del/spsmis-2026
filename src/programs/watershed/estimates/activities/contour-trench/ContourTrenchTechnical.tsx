@@ -64,7 +64,7 @@ export default function ContourTrenchTechnical({ inputs, onChange }: Props) {
 
   if (areaHa !== null && netAreaHa !== null && netAreaHa > areaHa) {
     problems.push(
-      'Net treatable area cannot be more than the total area for treatment.'
+      'Net area cannot be more than the Gross area.'
     )
   }
 
@@ -98,14 +98,14 @@ export default function ContourTrenchTechnical({ inputs, onChange }: Props) {
         <div style={gridStyle}>
           <NumberField
             id="ct-area"
-            label="Total area for treatment"
+            label="Gross area"
             unit="ha"
             value={inputs.areaHa}
             onChange={(value) => set('areaHa', value)}
           />
           <NumberField
             id="ct-net-area"
-            label="Net treatable area"
+            label="Net area"
             unit="ha"
             value={inputs.netAreaHa}
             onChange={(value) => set('netAreaHa', value)}
@@ -119,7 +119,7 @@ export default function ContourTrenchTechnical({ inputs, onChange }: Props) {
           />
         </div>
         <p style={{ ...hintStyle, margin: '10px 0 0' }}>
-          Net treatable area excludes the area where a trench is not possible
+          Net area excludes the area where a trench is not possible
           (excess slope, stony area, dense vegetation etc.).
         </p>
       </fieldset>

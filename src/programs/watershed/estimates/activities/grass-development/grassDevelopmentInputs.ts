@@ -22,6 +22,8 @@ export const emptyGrassDevelopmentInputs: GrassDevelopmentInputs = {
   labourCost: '',
   communityContribution: '',
   wageRate: '',
+  skilledLabourCost: '',
+  skilledWageRate: '',
   estimatedAmount: '',
 }
 

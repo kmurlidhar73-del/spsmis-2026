@@ -211,9 +211,9 @@ export default function StructureView({
 
   const setTab = onTabChange ?? setOwnTab
   const wantedTab = shownTab ?? ownTab
-  // Technical Details exists only for some structures.
-  const tab: StructureTab =
-    wantedTab === 'technical' && data && !data.hasTechnical ? 'overview' : wantedTab
+  // Technical Details is not built yet for every structure: those show an
+  // "under construction" message (see the technical tab below).
+  const tab: StructureTab = wantedTab
 
   const canEdit = roleCode === 'PROGRAM_OFFICER' || roleCode === 'DATA_ENTRY'
 
@@ -659,7 +659,6 @@ export default function StructureView({
 
       <div style={tabRowStyle} role="tablist">
         {tabs
-          .filter((item) => item.id !== 'technical' || data.hasTechnical)
           .map((item) => {
           const unsaved =
             (item.id === 'technical' && (techDirty || simpleDirty || boulderNumbersDirty || boulderRowsDirty || naalaNumbersDirty || naalaRowsDirty || pagesDirty || bundRowsDirty || trenchNumbersDirty || trenchRowsDirty)) ||
@@ -823,7 +822,26 @@ export default function StructureView({
         />
       )}
 
-      {tab === 'technical' && !data.trench && !data.simple && !data.boulder && !data.naala && !data.pages && (
+      {tab === 'technical' && !data.hasTechnical && (
+        <div
+          style={{
+            padding: '28px 24px',
+            background: '#FFF8E6',
+            border: '1px solid #E8D08A',
+            borderRadius: '10px',
+            color: '#6B5200',
+            fontSize: '16px',
+          }}
+        >
+          <strong>Technical Details for {data.structureName} is under construction.</strong>
+          <div style={{ marginTop: '6px' }}>
+            This structure has no technical measurements yet. The other tabs
+            work as usual.
+          </div>
+        </div>
+      )}
+
+      {tab === 'technical' && data.hasTechnical && !data.trench && !data.simple && !data.boulder && !data.naala && !data.pages && (
         <StructureTechnical
           data={data}
           actual={actual}

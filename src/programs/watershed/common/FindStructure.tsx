@@ -1,5 +1,6 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
+import { tabActiveStyle, tabStyle } from '../structures/components/structureStyles'
 
 // Common "Find Structure" window. Every form that works on an existing
 // structure (Reports, Estimate, later Measurement Book and Financial Entry)
@@ -228,7 +229,6 @@ export default function FindStructure({
   const [structureCode, setStructureCode] = useState('')
   const [filters, setFilters] = useState<StandardFilters>(emptyStandardFilters)
   const [ticked, setTicked] = useState<Set<string>>(new Set())
-  const radioName = useId()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -361,20 +361,21 @@ export default function FindStructure({
 
   return (
     <section style={boxStyle}>
-            <div style={radioRowStyle} role="radiogroup" aria-label="Structure category">
+      <div style={tabRowStyle2} role="tablist" aria-label="Structure category">
         {categories.map((category) => (
-          <label key={category.id} style={radioLabelStyle}>
-            <input
-              type="radio"
-              name={radioName}
-              checked={categoryId === category.id}
-              onChange={() => {
-                setCategoryId(category.id)
-                setStructureCode('')
-              }}
-            />
+          <button
+            key={category.id}
+            type="button"
+            role="tab"
+            aria-selected={categoryId === category.id}
+            style={categoryId === category.id ? tabActiveStyle : tabStyle}
+            onClick={() => {
+              setCategoryId(category.id)
+              setStructureCode('')
+            }}
+          >
             {category.name}
-          </label>
+          </button>
         ))}
       </div>
 
@@ -577,26 +578,11 @@ const boxStyle: CSSProperties = {
   borderRadius: '10px',
 }
 
-const radioRowStyle: CSSProperties = {
+const tabRowStyle2: CSSProperties = {
   display: 'flex',
-  flexWrap: 'nowrap',
-  justifyContent: 'space-between',
-  gap: '12px',
+  flexWrap: 'wrap',
+  gap: '8px',
   margin: '0 0 12px',
-  padding: '8px 12px',
-  background: '#EEF5F0',
-  borderRadius: '8px',
-}
-
-const radioLabelStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: '5px',
-  fontSize: '13px',
-  fontWeight: 600,
-  color: '#173A32',
-  whiteSpace: 'nowrap',
-  cursor: 'pointer',
 }
 
 

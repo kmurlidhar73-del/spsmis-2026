@@ -56,6 +56,10 @@ const writeRules = [
     who: ['PROGRAM_OFFICER', 'DATA_ENTRY'],
   },
 
+  // Weather Entry masters (Well Master, Rain Gauge Master): admins only
+  // (the default rule). The route itself narrows this to the Watershed
+  // Program Admin and the Super Admin.
+
   // Structure Entry: only Program Admin ADDS a structure for construction
   {
     test: /^\/watershed\/structure-entry\/add$/,

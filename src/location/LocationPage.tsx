@@ -10,6 +10,7 @@ import ReportsPage from '../programs/watershed/reports/ReportsPage'
 import StructureEntryWorkspace from '../programs/watershed/structures/pages/StructureEntryWorkspace'
 import EstimatesWorkspace from '../programs/watershed/estimates/pages/EstimatesWorkspace'
 import FinancialEntryWorkspace from '../programs/watershed/financial/pages/FinancialEntryWorkspace'
+import WeatherWorkspace from '../programs/watershed/weather/WeatherWorkspace'
 
 type Location = {
   id: string
@@ -47,6 +48,7 @@ export default function LocationPage() {
   const [showReports, setShowReports] = useState(false)
   const [showStructureEntry, setShowStructureEntry] = useState(false)
   const [showFinancialEntry, setShowFinancialEntry] = useState(false)
+  const [showWeatherEntry, setShowWeatherEntry] = useState(false)
   // Estimate chosen in Reports for its PDF; Return goes back to Reports.
   const [printEstimateId, setPrintEstimateId] = useState('')
   const [locationPrograms, setLocationPrograms] = useState<
@@ -141,6 +143,7 @@ export default function LocationPage() {
     tab === 'programs' &&
     openProgram === 'WS' &&
     (showFinancialEntry ||
+      showWeatherEntry ||
       showStructureEntry ||
       showEstimation ||
       showReports ||
@@ -152,7 +155,7 @@ export default function LocationPage() {
   const focusPage =
     tab === 'programs' &&
     openProgram === 'WS' &&
-    (showFinancialEntry || showStructureEntry)
+    (showFinancialEntry || showWeatherEntry || showStructureEntry)
 
   return (
     <main
@@ -287,6 +290,7 @@ export default function LocationPage() {
                   setShowEstimation(false)
             setShowStructureEntry(false)
             setShowFinancialEntry(false)
+                  setShowWeatherEntry(false)
                   setShowGeneralEntry(false)
                   setOpenProgram('')
                   setMessage('')
@@ -385,6 +389,7 @@ export default function LocationPage() {
                     setShowEstimation(false)
             setShowStructureEntry(false)
                     setShowFinancialEntry(false)
+                    setShowWeatherEntry(false)
                     setShowGeneralEntry(false)
                     setShowReports(false)
                     setPrintEstimateId('')
@@ -404,7 +409,14 @@ export default function LocationPage() {
                 </div>
                 )}
 
-                {showFinancialEntry ? (
+                {showWeatherEntry ? (
+                  <WeatherWorkspace
+                    key={selectedLocation.id}
+                    locationId={selectedLocation.id}
+                    locationName={selectedLocation.name}
+                    onClose={() => setShowWeatherEntry(false)}
+                  />
+                ) : showFinancialEntry ? (
                   <FinancialEntryWorkspace
                     key={selectedLocation.id}
                     locationId={selectedLocation.id}
@@ -491,6 +503,9 @@ export default function LocationPage() {
                           } else if (name === 'Financial Entry') {
                             setMessage('')
                             setShowFinancialEntry(true)
+                          } else if (name === 'Weather Entry') {
+                            setMessage('')
+                            setShowWeatherEntry(true)
                           } else if (name === 'Reports') {
                             setMessage('')
                             setShowReports(true)

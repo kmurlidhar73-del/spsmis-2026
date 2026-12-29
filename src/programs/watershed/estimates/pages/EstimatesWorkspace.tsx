@@ -119,6 +119,9 @@ import type { VegetablesInputs } from '../activities/vegetables/vegetablesInputs
 import UndergroundDykeInputSheet from '../activities/underground-dyke/UndergroundDykeInputSheet'
 import { emptyUndergroundDykeInputs } from '../activities/underground-dyke/undergroundDykeInputs'
 import type { UndergroundDykeInputs } from '../activities/underground-dyke/undergroundDykeInputs'
+import DohaInputSheet from '../activities/doha/DohaInputSheet'
+import { emptyDohaInputs } from '../activities/doha/dohaInputs'
+import type { DohaInputs } from '../activities/doha/dohaInputs'
 import CentralExitInputSheet from '../activities/central-exit/CentralExitInputSheet'
 import { emptyCentralExitInputs } from '../activities/central-exit/centralExitInputs'
 import type { CentralExitInputs } from '../activities/central-exit/centralExitInputs'
@@ -194,6 +197,7 @@ type AllInputs = FarmBundingInputs &
   VegetablesInputs &
   UndergroundDykeInputs &
   CentralExitInputs &
+  DohaInputs &
   GroundWaterManagementInputs &
   IrrigationManagementInputs &
   {
@@ -218,6 +222,7 @@ const emptyInputs: AllInputs = {
   ...emptyVegetablesInputs,
   ...emptyUndergroundDykeInputs,
   ...emptyCentralExitInputs,
+  ...emptyDohaInputs,
   ...emptyGroundWaterManagementInputs,
   ...emptyIrrigationManagementInputs,
   participants: [],
@@ -244,6 +249,7 @@ const GRASS_DEVELOPMENT_CODE = '207'
 const VEGETABLES_CODE = '208'
 const UNDERGROUND_DYKE_CODE = '102'
 const CENTRAL_EXIT_CODE = '104'
+const DOHA_CODE = '212'
 const GROUND_WATER_CODE = '401'
 const IRRIGATION_MGMT_CODE = '402'
 const RENOVATION_CODE = '701'
@@ -254,6 +260,7 @@ const SIMPLE_CODES = new Set([
   VEGETABLES_CODE,
   UNDERGROUND_DYKE_CODE,
   CENTRAL_EXIT_CODE,
+  DOHA_CODE,
   GROUND_WATER_CODE,
   IRRIGATION_MGMT_CODE,
   RENOVATION_CODE,
@@ -277,6 +284,7 @@ const SIMPLE_SHEETS = {
   [VEGETABLES_CODE]: VegetablesInputSheet,
   [UNDERGROUND_DYKE_CODE]: UndergroundDykeInputSheet,
   [CENTRAL_EXIT_CODE]: CentralExitInputSheet,
+  [DOHA_CODE]: DohaInputSheet,
   [GROUND_WATER_CODE]: GroundWaterManagementInputSheet,
   [IRRIGATION_MGMT_CODE]: IrrigationManagementInputSheet,
   [RENOVATION_CODE]: RenovationInputSheet,
@@ -354,6 +362,7 @@ const estimateReady = new Set([
   VEGETABLES_CODE,
   UNDERGROUND_DYKE_CODE,
   CENTRAL_EXIT_CODE,
+  DOHA_CODE,
   GROUND_WATER_CODE,
   IRRIGATION_MGMT_CODE,
   RENOVATION_CODE,

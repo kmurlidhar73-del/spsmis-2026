@@ -5,6 +5,8 @@ import StructureCategoryMasterPage from './masters/StructureCategoryMasterPage'
 import StructureMasterPage from './masters/StructureMasterPage'
 import SorEntryMasterPage from './masters/SorEntryMasterPage'
 import SorTaskMasterPage from './masters/SorTaskMasterPage'
+import WellMasterPage from './masters/WellMasterPage'
+import RainGaugeMasterPage from './masters/RainGaugeMasterPage'
 import ProjectEntryPage from './projects/ProjectEntryPage'
 
 
@@ -13,6 +15,8 @@ type ActiveMaster =
   | 'structure'
   | 'sor-entry'
   | 'sor-task'
+  | 'well'
+  | 'rain-gauge'
   | 'project'
   | null
 
@@ -90,6 +94,28 @@ export default function WatershedAdminPage() {
           >
             <strong>SOR Task Master →</strong>
           </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              closeSections()
+              setActiveMaster('well')
+            }}
+            style={buttonStyle}
+          >
+            <strong>Well Master →</strong>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              closeSections()
+              setActiveMaster('rain-gauge')
+            }}
+            style={buttonStyle}
+          >
+            <strong>Rain Gauge Master →</strong>
+          </button>
         </div>
 
         <h2 style={{ marginTop: '32px' }}>General Entry</h2>
@@ -115,6 +141,8 @@ export default function WatershedAdminPage() {
             {activeMaster === 'structure' && <StructureMasterPage />}
             {activeMaster === 'sor-entry' && <SorEntryMasterPage />}
             {activeMaster === 'sor-task' && <SorTaskMasterPage />}
+            {activeMaster === 'well' && <WellMasterPage />}
+            {activeMaster === 'rain-gauge' && <RainGaugeMasterPage />}
             {activeMaster === 'project' && <ProjectEntryPage />}
           </div>
         )}

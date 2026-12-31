@@ -1,7 +1,7 @@
 const express = require('express')
 
-// Weather Entry, PROGRAM SIDE: the wells a program team works with.
-// (Rain Gauge entry comes in the next update.)
+// Weather Entry, PROGRAM SIDE: the wells and the Rain Gauge stations a
+// program team works with.
 //
 //   The Well Master (Admin) creates wells. A program team ADDS a free well
 //   of its Location to its own list ("Add Well" = the program holds it)
@@ -9,7 +9,9 @@ const express = require('express')
 //   next program that adds the well sees all the earlier data).
 //
 //   Who may do what (Authority matrix mock, 30 Dec):
-//     Add Well / Deselect ..... Program Officer, Data Entry, Program Admin
+//     Add Well / Deselect ..... Program Officer, Data Entry, Program Admin,
+//                               Super Admin (Super Admin can do all that a
+//                               Program Admin can do). Same for stations.
 //     Fill / change the tabs .. Program Officer, Data Entry
 //     Delete an Irrigation row or a Reading ... Program Officer, Data Entry
 //     View .................... everybody who can open the Location, but
@@ -24,7 +26,7 @@ module.exports = function (pool) {
 
   const maxId = 9223372036854775807n
   const EDITORS = ['PROGRAM_OFFICER', 'DATA_ENTRY']
-  const HOLDERS = ['PROGRAM_OFFICER', 'DATA_ENTRY', 'PROGRAM_ADMIN']
+  const HOLDERS = ['PROGRAM_OFFICER', 'DATA_ENTRY', 'PROGRAM_ADMIN', 'SUPER_ADMIN']
   const SEASONS = ['Kharif', 'Rabi', 'Summer']
   const METHODS = ['Flood', 'Drip', 'Sprinkler']
 
@@ -835,6 +837,304 @@ module.exports = function (pool) {
       const result = await pool.query(
         'DELETE FROM public.well_readings WHERE id = $1 AND well_id = $2 RETURNING id',
         [req.params.rowId, well.id]
+      )
+
+      if (result.rows.length === 0) throw httpError(404, 'Reading not found.')
+
+      res.json({ message: 'Deleted.' })
+    })
+  )
+
+  // =====================================================================
+  // RAIN GAUGE stations of a program (same pattern as the wells)
+  // =====================================================================
+
+  // A station by id; its readings may be used only by the program that
+  // holds it now.
+  async function loadStation(req, held) {
+    const id = req.params.id
+
+    if (!validId(id)) throw httpError(404, 'Station not found.')
+
+    const result = await pool.query(
+      `SELECT g.id::text AS id, g.station_id, g.station_code, g.latitude,
+              g.longitude, g.location_id::text AS location_id,
+              g.program_id::text AS program_id,
+              v.name AS village_name, m.name AS farmer_name
+       FROM public.rain_gauges g
+       JOIN public.villages v ON v.id = g.village_id
+       JOIN public.members m ON m.id = g.farmer_member_id
+       WHERE g.id = $1`,
+      [id]
+    )
+
+    if (result.rows.length === 0) throw httpError(404, 'Station not found.')
+
+    const station = result.rows[0]
+
+    await checkLocation(req, station.location_id)
+
+    const program = await programFor(req, station.location_id)
+
+    if (held && station.program_id !== program.id) {
+      throw httpError(
+        409,
+        'This station is not in the list of your program (it may have been deselected).'
+      )
+    }
+
+    return { station, program }
+  }
+
+  router.get(
+    '/rain-gauges',
+    wrap(async (req, res) => {
+      const { locationId, program } = await listContext(req)
+
+      const result = await pool.query(
+        `SELECT g.id::text AS id, g.station_id, g.station_code,
+                v.name AS village_name, m.name AS farmer_name,
+                last.reading_date::text AS last_date, last.rain_mm
+         FROM public.rain_gauges g
+         JOIN public.villages v ON v.id = g.village_id
+         JOIN public.members m ON m.id = g.farmer_member_id
+         LEFT JOIN LATERAL (
+           SELECT reading_date, rain_mm
+           FROM public.rain_readings r
+           WHERE r.rain_gauge_id = g.id
+           ORDER BY reading_date DESC
+           LIMIT 1
+         ) last ON TRUE
+         WHERE g.location_id = $1 AND g.program_id = $2
+         ORDER BY g.station_code`,
+        [locationId, program.id]
+      )
+
+      res.json(
+        result.rows.map((row) => ({
+          id: row.id,
+          stationId: row.station_id,
+          stationCode: row.station_code,
+          villageName: row.village_name,
+          farmerName: row.farmer_name,
+          lastReadingDate: row.last_date,
+          lastRain: num(row.rain_mm),
+        }))
+      )
+    })
+  )
+
+  // Stations of the Location that no program holds ("Add Station").
+  router.get(
+    '/rain-gauges/free',
+    wrap(async (req, res) => {
+      const { locationId } = await listContext(req)
+
+      const result = await pool.query(
+        `SELECT g.id::text AS id, g.station_id, g.station_code,
+                v.name AS village_name, m.name AS farmer_name
+         FROM public.rain_gauges g
+         JOIN public.villages v ON v.id = g.village_id
+         JOIN public.members m ON m.id = g.farmer_member_id
+         WHERE g.location_id = $1 AND g.program_id IS NULL
+         ORDER BY g.station_code`,
+        [locationId]
+      )
+
+      res.json(
+        result.rows.map((row) => ({
+          id: row.id,
+          stationId: row.station_id,
+          stationCode: row.station_code,
+          villageName: row.village_name,
+          farmerName: row.farmer_name,
+        }))
+      )
+    })
+  )
+
+  router.post(
+    '/rain-gauges/hold',
+    wrap(async (req, res) => {
+      need(req, HOLDERS, 'Your role cannot add a station to the list.')
+
+      const locationId = String(req.body?.locationId || '')
+      const stationId = String(req.body?.stationId || '')
+
+      if (!validId(locationId) || !validId(stationId)) {
+        throw httpError(400, 'Choose a station.')
+      }
+
+      await checkLocation(req, locationId)
+
+      const program = await programFor(req, locationId)
+
+      const result = await pool.query(
+        `UPDATE public.rain_gauges
+         SET program_id = $1, updated_at = now()
+         WHERE id = $2 AND location_id = $3 AND program_id IS NULL
+         RETURNING id`,
+        [program.id, stationId, locationId]
+      )
+
+      if (result.rows.length === 0) {
+        throw httpError(
+          409,
+          'This station is no longer free (another program may hold it now).'
+        )
+      }
+
+      res.status(201).json({ message: 'The station is added to your list.' })
+    })
+  )
+
+  router.post(
+    '/rain-gauges/:id/deselect',
+    wrap(async (req, res) => {
+      need(req, HOLDERS, 'Your role cannot deselect a station.')
+
+      const { station, program } = await loadStation(req, true)
+
+      await pool.query(
+        `UPDATE public.rain_gauges SET program_id = NULL, updated_at = now()
+         WHERE id = $1 AND program_id = $2`,
+        [station.id, program.id]
+      )
+
+      res.json({
+        message:
+          'The station is released. Its readings stay saved for the next program.',
+      })
+    })
+  )
+
+  router.get(
+    '/rain-gauges/:id',
+    wrap(async (req, res) => {
+      const { station, program } = await loadStation(req, true)
+
+      res.json({
+        id: station.id,
+        stationId: station.station_id,
+        stationCode: station.station_code,
+        villageName: station.village_name,
+        farmerName: station.farmer_name,
+        latitude: num(station.latitude),
+        longitude: num(station.longitude),
+        programCode: program.code,
+      })
+    })
+  )
+
+  function timeValue(value) {
+    const text = String(value ?? '').trim()
+
+    if (text === '') return null
+
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(text)) {
+      throw httpError(400, 'Time: enter hh:mm in 24 hour form, for example 08:30.')
+    }
+
+    return text
+  }
+
+  router.get(
+    '/rain-gauges/:id/readings',
+    wrap(async (req, res) => {
+      const { station } = await loadStation(req, true)
+
+      const result = await pool.query(
+        `SELECT r.id::text AS id, r.reading_date::text AS reading_date,
+                to_char(r.reading_time, 'HH24:MI') AS reading_time,
+                r.rain_mm, r.remarks, p.code AS program_code
+         FROM public.rain_readings r
+         LEFT JOIN public.programs p ON p.id = r.program_id
+         WHERE r.rain_gauge_id = $1
+         ORDER BY r.reading_date DESC`,
+        [station.id]
+      )
+
+      res.json({
+        rows: result.rows.map((row) => ({
+          id: row.id,
+          date: row.reading_date,
+          time: row.reading_time || '',
+          rain: num(row.rain_mm),
+          remarks: row.remarks,
+          programCode: row.program_code,
+        })),
+      })
+    })
+  )
+
+  function rainValues(body) {
+    return [
+      dateValue(body.date, 'Date'),
+      timeValue(body.time),
+      requiredNumber(body.rain, 'Rain (mm)', 0, 2000),
+      textValue(body.remarks, 'Remarks', 300),
+    ]
+  }
+
+  router.post(
+    '/rain-gauges/:id/readings',
+    wrap(async (req, res) => {
+      need(req, EDITORS, noEdit)
+
+      const { station, program } = await loadStation(req, true)
+      const values = rainValues(req.body || {})
+
+      const result = await pool.query(
+        `INSERT INTO public.rain_readings
+           (rain_gauge_id, reading_date, reading_time, rain_mm, remarks,
+            program_id, entered_by, updated_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+         RETURNING id::text AS id`,
+        [station.id, ...values, program.id, req.user.id]
+      )
+
+      res.status(201).json({ id: result.rows[0].id })
+    })
+  )
+
+  router.put(
+    '/rain-gauges/:id/readings/:rowId',
+    wrap(async (req, res) => {
+      need(req, EDITORS, noEdit)
+
+      const { station } = await loadStation(req, true)
+
+      if (!validId(req.params.rowId)) throw httpError(404, 'Reading not found.')
+
+      const values = rainValues(req.body || {})
+
+      const result = await pool.query(
+        `UPDATE public.rain_readings SET
+           reading_date = $3, reading_time = $4, rain_mm = $5, remarks = $6,
+           updated_by = $7, updated_at = now()
+         WHERE id = $1 AND rain_gauge_id = $2
+         RETURNING id`,
+        [req.params.rowId, station.id, ...values, req.user.id]
+      )
+
+      if (result.rows.length === 0) throw httpError(404, 'Reading not found.')
+
+      res.json({ message: 'Saved.' })
+    })
+  )
+
+  router.delete(
+    '/rain-gauges/:id/readings/:rowId',
+    wrap(async (req, res) => {
+      need(req, EDITORS, noEdit)
+
+      const { station } = await loadStation(req, true)
+
+      if (!validId(req.params.rowId)) throw httpError(404, 'Reading not found.')
+
+      const result = await pool.query(
+        'DELETE FROM public.rain_readings WHERE id = $1 AND rain_gauge_id = $2 RETURNING id',
+        [req.params.rowId, station.id]
       )
 
       if (result.rows.length === 0) throw httpError(404, 'Reading not found.')

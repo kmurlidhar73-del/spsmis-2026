@@ -317,12 +317,6 @@ export default function WellReadingsTab({
         <div className="wm-record-window we-table-wrap">
           {rows === null ? (
             <p className="wm-empty">Loading...</p>
-          ) : shown.length === 0 ? (
-            <p className="wm-empty">
-              {rows.length === 0
-                ? 'No Reading saved yet.'
-                : 'No Reading in this Year and Month.'}
-            </p>
           ) : (
             <table className="wm-grid">
               <thead>
@@ -341,6 +335,15 @@ export default function WellReadingsTab({
                 </tr>
               </thead>
               <tbody>
+                {shown.length === 0 && (
+                  <tr>
+                    <td colSpan={6 + (canFill ? 1 : 0)} className="wm-empty">
+                      {rows.length === 0
+                        ? 'No Reading saved yet.'
+                        : 'No Reading in this Year and Month.'}
+                    </td>
+                  </tr>
+                )}
                 {shown.map((row) => (
                   <tr
                     key={row.id}

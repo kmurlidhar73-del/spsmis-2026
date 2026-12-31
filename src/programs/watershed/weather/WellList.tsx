@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, errorText, isoToDmy } from './weatherMasterShared'
-import { WEATHER_API, show, useRole } from './weatherEntryShared'
+import { DeselectDialog, WEATHER_API, show, useRole } from './weatherEntryShared'
 
 // The wells of ONE program at ONE Location (its own list).
 //   Add Well ... picks a free well made in the Well Master (Admin).
@@ -171,47 +171,12 @@ export default function WellList({
       </div>
 
       {confirming && (
-        <div
-          className="wm-overlay"
-          role="alertdialog"
-          aria-modal="true"
-          aria-label="Deselect well"
-          onClick={() => setConfirming(null)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') setConfirming(null)
-          }}
-        >
-          <div
-            className="wm-dialog we-alert"
-            style={{ maxWidth: '460px' }}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <h3 style={{ margin: '0 0 8px', color: '#9B1C1C' }}>
-              Deselect Well {confirming.wellNumber}?
-            </h3>
-            <p style={{ margin: '0 0 16px' }}>
-              The well leaves your list. Nothing is deleted: all its data stays
-              saved, and the next program that adds this well will see it.
-            </p>
-            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                className="wm-small-button"
-                autoFocus
-                onClick={() => setConfirming(null)}
-              >
-                No, keep it
-              </button>
-              <button
-                type="button"
-                className="wm-small-button we-danger-solid"
-                onClick={() => void deselect(confirming)}
-              >
-                Yes, Deselect
-              </button>
-            </div>
-          </div>
-        </div>
+        <DeselectDialog
+          title={`Deselect Well ${confirming.wellNumber}?`}
+          text="The well leaves your list. Nothing is deleted: all its data stays saved, and the next program that adds this well will see it."
+          onNo={() => setConfirming(null)}
+          onYes={() => void deselect(confirming)}
+        />
       )}
 
       {adding && (

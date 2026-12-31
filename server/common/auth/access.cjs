@@ -63,9 +63,10 @@ const writeRules = [
   // Weather Entry, program side (wells): Program Officer and Data Entry
   // fill the tabs; Program Admin may only add a well to the list and
   // deselect it (the route checks that part).
+  // Super Admin can do all that a Program Admin can do (30 Dec).
   {
-    test: /^\/weather\/wells(\/|$)/,
-    who: ['PROGRAM_OFFICER', 'DATA_ENTRY', 'PROGRAM_ADMIN'],
+    test: /^\/weather\/(wells|rain-gauges)(\/|$)/,
+    who: ['PROGRAM_OFFICER', 'DATA_ENTRY', 'PROGRAM_ADMIN', 'SUPER_ADMIN'],
   },
 
   // Structure Entry: only Program Admin ADDS a structure for construction
@@ -118,7 +119,7 @@ const deleteRules = [
   // Weather Entry: a wrong Irrigation row or Reading is deleted by the
   // people who enter them.
   {
-    test: /^\/weather\/wells\/\d+\/(irrigation|readings)\/\d+$/,
+    test: /^\/weather\/(wells\/\d+\/(irrigation|readings)|rain-gauges\/\d+\/readings)\/\d+$/,
     who: ['PROGRAM_OFFICER', 'DATA_ENTRY'],
   },
   {

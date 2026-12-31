@@ -31,12 +31,64 @@ export function useRole() {
     roleCode,
     // Program Officer and Data Entry fill the tabs.
     canFill: roleCode === 'PROGRAM_OFFICER' || roleCode === 'DATA_ENTRY',
-    // They and the Program Admin add a well to the list and deselect it.
+    // They, the Program Admin and the Super Admin (who can do all that a
+    // Program Admin can) add a well or station to the list and deselect it.
     canHold:
       roleCode === 'PROGRAM_OFFICER' ||
       roleCode === 'DATA_ENTRY' ||
-      roleCode === 'PROGRAM_ADMIN',
+      roleCode === 'PROGRAM_ADMIN' ||
+      roleCode === 'SUPER_ADMIN',
   }
+}
+
+// ---- the Deselect alert ----------------------------------------------------
+
+// "Are you sure" window with No / Yes, used before a well or station leaves
+// the list of the program.
+export function DeselectDialog({
+  title,
+  text,
+  onNo,
+  onYes,
+}: {
+  title: string
+  text: string
+  onNo: () => void
+  onYes: () => void
+}) {
+  return (
+    <div
+      className="wm-overlay"
+      role="alertdialog"
+      aria-modal="true"
+      aria-label={title}
+      onClick={onNo}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') onNo()
+      }}
+    >
+      <div
+        className="wm-dialog we-alert"
+        style={{ maxWidth: '460px' }}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <h3 style={{ margin: '0 0 8px', color: '#9B1C1C' }}>{title}</h3>
+        <p style={{ margin: '0 0 16px' }}>{text}</p>
+        <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+          <button type="button" className="wm-small-button" autoFocus onClick={onNo}>
+            No, keep it
+          </button>
+          <button
+            type="button"
+            className="wm-small-button we-danger-solid"
+            onClick={onYes}
+          >
+            Yes, Deselect
+          </button>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 // ---- numbers ----------------------------------------------------------------

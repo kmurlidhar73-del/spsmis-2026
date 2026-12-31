@@ -1,33 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import PageHeader from '../common/PageHeader'
 import { MUTED } from '../structures/components/structureStyles'
-import {
-  MASTER_API,
-  api,
-  errorText,
-  weatherMasterCss,
-} from './weatherMasterShared'
+import { weatherMasterCss } from './weatherMasterShared'
 import { weatherEntryCss } from './weatherEntryShared'
 import WellList from './WellList'
 import WellEntry from './WellEntry'
+import StationList from './StationList'
+import StationEntry from './StationEntry'
 
 // Weather Entry (Location level, one program at a time).
 //
-// Wells: the program team's own list (Add Well / Deselect). Click a Well
-// Number to open the well with its tabs A to E.
-// Two tabs at the top: Well Reading and Rain Gauge Entry.
-// Rain Gauge stations: the entry screens come in the next update. Until
-// then the stations of the Location (from the Rain Gauge Master) are
-// shown, read only.
-
-type StationRow = {
-  id: string
-  stationId: string
-  stationCode: string
-  villageName: string
-  farmerName: string
-  heldBy: string | null
-}
+// Two tabs at the top: Well Entry and Rain Gauge Entry.
+// Each tab is the program's own list (Add / Deselect). Click a Well Number
+// or a Station Code to open it; Back returns to the list.
 
 export default function WeatherWorkspace({
   locationId,
@@ -41,31 +26,24 @@ export default function WeatherWorkspace({
   programCode?: string
   onClose: () => void
 }) {
-  const [openWell, setOpenWell] = useState('')
   const [tab, setTab] = useState<'well' | 'rain'>('well')
-  const [stations, setStations] = useState<StationRow[] | null>(null)
-  const [error, setError] = useState('')
+  const [openWell, setOpenWell] = useState('')
+  const [openStation, setOpenStation] = useState('')
 
-  useEffect(() => {
-    let cancelled = false
+  const inWell = tab === 'well' && openWell !== ''
+  const inStation = tab === 'rain' && openStation !== ''
+  const inside = inWell || inStation
 
-    api<StationRow[]>(
-      'GET',
-      `${MASTER_API}/rain-gauges?locationId=${encodeURIComponent(locationId)}`
-    )
-      .then((rows) => {
-        if (!cancelled) setStations(rows)
-      })
-      .catch((failure) => {
-        if (!cancelled) setError(errorText(failure))
-      })
+  function back() {
+    if (inWell) setOpenWell('')
+    else if (inStation) setOpenStation('')
+    else onClose()
+  }
 
-    return () => {
-      cancelled = true
-    }
-  }, [locationId])
+  const trail = ['Watershed', 'Weather Entry']
 
-  const inWell = openWell !== ''
+  if (inWell) trail.push('Well')
+  if (inStation) trail.push('Rain Gauge')
 
   return (
     <div
@@ -76,127 +54,78 @@ export default function WeatherWorkspace({
       <style>{weatherEntryCss}</style>
 
       <PageHeader
-        trail={
+        trail={trail}
+        title={
           inWell
-            ? ['Watershed', 'Weather Entry', 'Well']
-            : ['Watershed', 'Weather Entry']
+            ? 'Weather Entry: Well'
+            : inStation
+              ? 'Weather Entry: Rain Gauge'
+              : 'Weather Entry'
         }
-        title={inWell ? 'Weather Entry: Well' : 'Weather Entry'}
         locationName={locationName}
-        onBack={inWell ? () => setOpenWell('') : onClose}
+        onBack={inside ? back : onClose}
       />
 
-      {inWell ? (
-        <WellEntry wellId={openWell} programCode={programCode} />
-      ) : (
+      {!inside && (
+        <div className="we-tabs" role="tablist" aria-label="Weather Entry">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'well'}
+            className={tab === 'well' ? 'we-tab we-tab-on' : 'we-tab'}
+            onClick={() => setTab('well')}
+          >
+            Well Entry
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'rain'}
+            className={tab === 'rain' ? 'we-tab we-tab-on' : 'we-tab'}
+            onClick={() => setTab('rain')}
+          >
+            Rain Gauge Entry
+          </button>
+        </div>
+      )}
+
+      {inWell && <WellEntry wellId={openWell} programCode={programCode} />}
+      {inStation && (
+        <StationEntry stationId={openStation} programCode={programCode} />
+      )}
+
+      {!inside && tab === 'well' && (
         <>
-          <div className="we-tabs" role="tablist" aria-label="Weather Entry">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'well'}
-              className={tab === 'well' ? 'we-tab we-tab-on' : 'we-tab'}
-              onClick={() => setTab('well')}
-            >
-              Well Entry
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'rain'}
-              className={tab === 'rain' ? 'we-tab we-tab-on' : 'we-tab'}
-              onClick={() => setTab('rain')}
-            >
-              Rain Gauge Entry
-            </button>
-          </div>
+          <p style={{ margin: 0, color: MUTED }}>
+            Your list holds the wells you work with. Press Add Well to pick a
+            well made in the Well Master (Admin &gt; Watershed &gt; Masters).
+            Deselect releases a well without deleting anything.
+          </p>
 
-          {tab === 'well' ? (
-            <>
-              <p style={{ margin: 0, color: MUTED }}>
-                Your list holds the wells you work with. Press Add Well to pick
-                a well made in the Well Master (Admin &gt; Watershed &gt;
-                Masters). Deselect releases a well without deleting anything.
-              </p>
-
-              <WellList
-                locationId={locationId}
-                programCode={programCode}
-                onOpen={setOpenWell}
-              />
-            </>
-          ) : (
-            <section aria-label="Rain gauge stations of this Location">
-              <p style={{ margin: '0 0 8px', color: MUTED }}>
-                Rain Gauge entry screens (Add Station, Reading, Overview) come
-                in the next update. The stations of this Location are shown
-                below.
-              </p>
-              {error && <p role="alert">{error}</p>}
-              <SimpleTable
-                loading={stations === null && !error}
-                empty="No Rain Gauge station has been created for this Location yet."
-                head={['Station ID', 'Station Code', 'Village', 'Farmer', 'Held by']}
-                rows={(stations ?? []).map((station) => [
-                  station.stationId,
-                  station.stationCode,
-                  station.villageName,
-                  station.farmerName,
-                  station.heldBy ?? 'Free',
-                ])}
-              />
-            </section>
-          )}
+          <WellList
+            locationId={locationId}
+            programCode={programCode}
+            onOpen={setOpenWell}
+          />
         </>
       )}
-    </div>
-  )
-}
 
-function SimpleTable({
-  head,
-  rows,
-  loading,
-  empty,
-}: {
-  head: string[]
-  rows: string[][]
-  loading: boolean
-  empty: string
-}) {
-  if (loading) return <p style={{ margin: 0, color: MUTED }}>Loading...</p>
-  if (rows.length === 0) return <p style={{ margin: 0, color: MUTED }}>{empty}</p>
+      {!inside && tab === 'rain' && (
+        <>
+          <p style={{ margin: 0, color: MUTED }}>
+            Your list holds the Rain Gauge stations you work with. Press Add
+            Station to pick one made in the Rain Gauge Master (Admin &gt;
+            Watershed &gt; Masters). Deselect releases a station without
+            deleting anything.
+          </p>
 
-  const cell = {
-    padding: '9px 12px',
-    border: '1px solid #B8D3C2',
-    textAlign: 'left' as const,
-  }
-
-  return (
-    <div style={{ overflowX: 'auto' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', background: '#FFFFFF' }}>
-        <thead>
-          <tr>
-            {head.map((title) => (
-              <th key={title} scope="col" style={{ ...cell, background: '#E8F2EB' }}>
-                {title}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row[0]}>
-              {row.map((value, index) => (
-                <td key={index} style={cell}>
-                  {value}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          <StationList
+            locationId={locationId}
+            programCode={programCode}
+            onOpen={setOpenStation}
+          />
+        </>
+      )}
     </div>
   )
 }

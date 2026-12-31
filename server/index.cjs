@@ -93,11 +93,15 @@ app.use(
   '/api/watershed/structure-entry',
   require('./programs/watershed/structures/structure-entry.cjs')(pool)
 )
-// Weather Entry masters (Well Master, Rain Gauge Master). Program-side
-// entry screens are added to the same /api/weather area in a later step.
+// Weather Entry masters (Well Master, Rain Gauge Master).
 app.use(
   '/api/weather-masters',
   require('./common/weather/weather-masters.cjs')(pool)
+)
+// Weather Entry, program side (the wells a program works with).
+app.use(
+  '/api/weather',
+  require('./common/weather/weather-entry.cjs')(pool)
 )
 const { normalizeCensusCode } = require('./common/masters/census-code.cjs')
 

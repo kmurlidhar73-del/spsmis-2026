@@ -60,6 +60,14 @@ const writeRules = [
   // (the default rule). The route itself narrows this to the Watershed
   // Program Admin and the Super Admin.
 
+  // Weather Entry, program side (wells): Program Officer and Data Entry
+  // fill the tabs; Program Admin may only add a well to the list and
+  // deselect it (the route checks that part).
+  {
+    test: /^\/weather\/wells(\/|$)/,
+    who: ['PROGRAM_OFFICER', 'DATA_ENTRY', 'PROGRAM_ADMIN'],
+  },
+
   // Structure Entry: only Program Admin ADDS a structure for construction
   {
     test: /^\/watershed\/structure-entry\/add$/,
@@ -107,6 +115,12 @@ const canDelete = ADMIN
 // Deleting inside these areas is allowed to the roles listed (the route
 // checks the details), instead of the general list above.
 const deleteRules = [
+  // Weather Entry: a wrong Irrigation row or Reading is deleted by the
+  // people who enter them.
+  {
+    test: /^\/weather\/wells\/\d+\/(irrigation|readings)\/\d+$/,
+    who: ['PROGRAM_OFFICER', 'DATA_ENTRY'],
+  },
   {
     test: /^\/watershed\/structure-entry\/\d+\/measurement-book(\/|$)/,
     who: ['PROGRAM_OFFICER', 'PROGRAM_ADMIN'],

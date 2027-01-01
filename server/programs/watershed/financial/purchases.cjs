@@ -1,4 +1,5 @@
 const express = require('express')
+const { assertStockNotNegative } = require('./stock-check.cjs')
 
 // Purchase Entry (Watershed > Financial Entry, Location level).
 //
@@ -544,8 +545,12 @@ module.exports = function (pool) {
       const values = parseBody(req.body)
 
       await inTransaction(async (client) => {
+        await client.query('SELECT pg_advisory_xact_lock($1::bigint)', [
+          values.locationId,
+        ])
+
         const found = await client.query(
-          'SELECT id FROM public.purchases WHERE id = $1 AND location_id = $2 FOR UPDATE',
+          'SELECT id, estimate_id::text AS "estimateId" FROM public.purchases WHERE id = $1 AND location_id = $2 FOR UPDATE',
           [req.params.id, values.locationId]
         )
 
@@ -562,6 +567,14 @@ module.exports = function (pool) {
 
         const root = await checkBill(client, values)
         await writeBill(client, values, root, req.params.id)
+
+        // Material Stock: the stock of a material on a structure may not
+        // go below 0 because of this change.
+        await assertStockNotNegative(
+          client,
+          [found.rows[0].estimateId, root],
+          'Bill not changed.'
+        )
       })
 
       res.json(await loadPurchase(pool, req.params.id, values.locationId))
@@ -580,8 +593,12 @@ module.exports = function (pool) {
       }
 
       await inTransaction(async (client) => {
+        await client.query('SELECT pg_advisory_xact_lock($1::bigint)', [
+          locationId,
+        ])
+
         const found = await client.query(
-          'SELECT id FROM public.purchases WHERE id = $1 AND location_id = $2 FOR UPDATE',
+          'SELECT id, estimate_id::text AS "estimateId" FROM public.purchases WHERE id = $1 AND location_id = $2 FOR UPDATE',
           [req.params.id, locationId]
         )
 
@@ -599,6 +616,12 @@ module.exports = function (pool) {
         await client.query('DELETE FROM public.purchases WHERE id = $1', [
           req.params.id,
         ])
+
+        await assertStockNotNegative(
+          client,
+          [found.rows[0].estimateId],
+          'Bill not deleted.'
+        )
       })
 
       res.json({ message: 'Purchase deleted.' })

@@ -154,8 +154,17 @@ export default function LocationPage() {
   // buttons and the "Watershed workspace" row are hidden. Back is in the bar.
   const focusPage =
     tab === 'programs' &&
-    openProgram === 'WS' &&
-    (showFinancialEntry || showWeatherEntry || showStructureEntry)
+    ((openProgram === 'WS' &&
+      (showFinancialEntry || showWeatherEntry || showStructureEntry)) ||
+      (openProgram !== '' && openProgram !== 'WS' && showWeatherEntry))
+
+  // The Program (other than Watershed) whose workspace is open.
+  const otherProgram =
+    openProgram !== '' && openProgram !== 'WS'
+      ? (locationPrograms ?? []).find(
+          (program) => program.code === openProgram
+        )
+      : undefined
 
   return (
     <main
@@ -315,7 +324,7 @@ export default function LocationPage() {
             </nav>
             )}
 
-            {tab === 'programs' && openProgram !== 'WS' && (
+            {tab === 'programs' && openProgram === '' && (
               <section aria-labelledby="location-programs-heading">
                 <h2 id="location-programs-heading">Programs</h2>
                 <p>Programs running at {selectedLocation.name}.</p>
@@ -343,6 +352,12 @@ export default function LocationPage() {
                         if (program.code === 'WS') {
                           setMessage('')
                           setOpenProgram('WS')
+                        } else if (program.status === 'Active') {
+                          // Any other Active program opens its own workspace
+                          // (for now only Weather Entry is in it).
+                          setMessage('')
+                          setShowWeatherEntry(false)
+                          setOpenProgram(program.code)
                         } else {
                           setMessage(
                             `${program.name}: program scope to be confirmed.`
@@ -523,6 +538,68 @@ export default function LocationPage() {
                       </button>
                     ))}
                   </div>
+                )}
+              </section>
+            )}
+
+            {tab === 'programs' && otherProgram && (
+              <section aria-labelledby="program-workspace-heading">
+                {showWeatherEntry ? (
+                  <WeatherWorkspace
+                    key={`${selectedLocation.id}-${otherProgram.code}`}
+                    locationId={selectedLocation.id}
+                    locationName={selectedLocation.name}
+                    programCode={otherProgram.code}
+                    programName={otherProgram.name}
+                    onClose={() => setShowWeatherEntry(false)}
+                  />
+                ) : (
+                  <>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '14px',
+                        marginBottom: '10px',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        style={{ ...cardStyle, padding: '8px 14px' }}
+                        onClick={() => {
+                          setOpenProgram('')
+                          setShowWeatherEntry(false)
+                          setMessage('')
+                        }}
+                      >
+                        ← Programs
+                      </button>
+
+                      <h2
+                        id="program-workspace-heading"
+                        style={{ margin: 0, fontSize: '20px' }}
+                      >
+                        {otherProgram.name} workspace
+                      </h2>
+                      <span style={{ flexGrow: 1 }} />
+                      <span style={{ fontSize: '13px', color: '#52665C' }}>
+                        {selectedLocation.name} · {selectedLocation.spsCode}
+                      </span>
+                    </div>
+
+                    <div style={gridStyle}>
+                      <button
+                        type="button"
+                        style={cardStyle}
+                        onClick={() => {
+                          setMessage('')
+                          setShowWeatherEntry(true)
+                        }}
+                      >
+                        <strong>Weather Entry</strong>
+                      </button>
+                    </div>
+                  </>
                 )}
               </section>
             )}

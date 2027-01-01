@@ -6,6 +6,7 @@ import StateMasterPage from './masters/state/StateMasterPage'
 import DistrictMasterPage from './masters/district/DistrictMasterPage'
 import BlockMasterPage from './masters/block/BlockMasterPage'
 import SubDistrictMasterPage from './masters/subdistrict/SubDistrictMasterPage'
+import FederationMasterPage from './masters/federation/FederationMasterPage'
 import LocationMasterPage from './masters/location/LocationMasterPage'
 import BankMasterPage from './masters/bank/BankMasterPage'
 import FunderMasterPage from './masters/funder/FunderMasterPage'
@@ -24,6 +25,7 @@ type Screen =
   | 'district'
   | 'block'
   | 'subdistrict'
+  | 'federation'
   | 'location-master'
   | 'funder'
   | 'program'
@@ -83,6 +85,7 @@ export default function App() {
           onOpenDistrictMaster={() => setScreen('district')}
           onOpenBlockMaster={() => setScreen('block')}
           onOpenSubDistrictMaster={() => setScreen('subdistrict')}
+          onOpenFederationMaster={() => setScreen('federation')}
           onOpenLocationMaster={() => setScreen('location-master')}
           onOpenBankMaster={() => setScreen('bank')}
           onOpenFunderMaster={() => setScreen('funder')}
@@ -129,6 +132,15 @@ export default function App() {
             onBack={() => setScreen('admin')}
           />
           <SubDistrictMasterPage />
+        </>
+      )}
+      {screen === 'federation' && (
+        <>
+          <BackBar
+            label="Back to Admin"
+            onBack={() => setScreen('admin')}
+          />
+          <FederationMasterPage />
         </>
       )}
       {screen === 'location-master' && (

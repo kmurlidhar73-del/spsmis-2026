@@ -2,6 +2,7 @@ import { useState } from 'react'
 import PurchaseEntry from './PurchaseEntry'
 import ContributionEntry from './ContributionEntry'
 import PaymentEntry from './PaymentEntry'
+import MaterialStock from './MaterialStock'
 import PageHeader from '../../common/PageHeader'
 import {
   GREEN_DARK,
@@ -20,7 +21,7 @@ export default function FinancialEntryWorkspace({
   locationName: string
   onClose: () => void
 }) {
-  const [form, setForm] = useState<'' | 'purchase' | 'contribution' | 'payment'>('')
+  const [form, setForm] = useState<'' | 'purchase' | 'contribution' | 'payment' | 'stock'>('')
 
   if (form === 'purchase') {
     return (
@@ -35,6 +36,16 @@ export default function FinancialEntryWorkspace({
   if (form === 'contribution') {
     return (
       <ContributionEntry
+        locationId={locationId}
+        locationName={locationName}
+        onClose={() => setForm('')}
+      />
+    )
+  }
+
+  if (form === 'stock') {
+    return (
+      <MaterialStock
         locationId={locationId}
         locationName={locationName}
         onClose={() => setForm('')}
@@ -89,6 +100,16 @@ export default function FinancialEntryWorkspace({
           <strong style={{ color: GREEN_DARK }}>Payment Entry</strong>
           <div style={{ color: MUTED, fontSize: '13px', marginTop: '4px' }}>
             Payments of a structure: labour, S-labour and vendors
+          </div>
+        </button>
+        <button
+          type="button"
+          style={{ ...cardStyle, textAlign: 'left', cursor: 'pointer' }}
+          onClick={() => setForm('stock')}
+        >
+          <strong style={{ color: GREEN_DARK }}>Material Stock</strong>
+          <div style={{ color: MUTED, fontSize: '13px', marginTop: '4px' }}>
+            Issue, Transfer and Write-off of material, per structure
           </div>
         </button>
       </div>

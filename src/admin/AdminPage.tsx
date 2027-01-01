@@ -14,6 +14,7 @@ const masters = [
   'District Master',
   'Sub-District Master',
   'Block Master',
+  'Federation Master',
   'Location Master',
   'Bank Master',
   'Program Master',
@@ -28,6 +29,7 @@ type AdminPageProps = {
   onOpenDistrictMaster: () => void
   onOpenBlockMaster: () => void
   onOpenSubDistrictMaster: () => void
+  onOpenFederationMaster: () => void
   onOpenLocationMaster: () => void
   onOpenBankMaster: () => void
   onOpenFunderMaster: () => void
@@ -43,6 +45,7 @@ export default function AdminPage({
   onOpenDistrictMaster,
   onOpenBlockMaster,
   onOpenSubDistrictMaster,
+  onOpenFederationMaster,
   onOpenLocationMaster,
   onOpenBankMaster,
   onOpenFunderMaster,
@@ -219,6 +222,8 @@ export default function AdminPage({
                     onOpenBlockMaster()
                   } else if (master === 'Sub-District Master') {
                     onOpenSubDistrictMaster()
+                  } else if (master === 'Federation Master') {
+                    onOpenFederationMaster()
                   } else if (master === 'Location Master') {
                     onOpenLocationMaster()
                   } else if (master === 'Bank Master') {

@@ -40,10 +40,8 @@ module.exports = function createLocationRouter(pool) {
     const blockId =
       typeof body?.blockId === 'string' ? body.blockId.trim() : ''
 
-    const registrationNumber =
-      typeof body?.registrationNumber === 'string'
-        ? body.registrationNumber.trim() || null
-        : null
+    const federationId =
+      typeof body?.federationId === 'string' ? body.federationId.trim() : ''
 
     const remark =
       typeof body?.remark === 'string' ? body.remark.trim() : ''
@@ -84,6 +82,10 @@ module.exports = function createLocationRouter(pool) {
       return { error: 'Select a valid District and Block.' }
     }
 
+    if (!validId(federationId)) {
+      return { error: 'Select the Federation of this Location.' }
+    }
+
     return {
       spsCode,
       name,
@@ -91,7 +93,7 @@ module.exports = function createLocationRouter(pool) {
       districtId,
       blockId,
       startDate,
-      registrationNumber,
+      federationId,
       remark,
     }
   }
@@ -114,7 +116,9 @@ module.exports = function createLocationRouter(pool) {
 
     if (error.code === '23503') {
       return res.status(400).json({
-        message: 'Select a Block that belongs to the selected District.',
+        message: String(error.constraint).includes('federation')
+          ? 'Select a Federation that belongs to the selected District and Block.'
+          : 'Select a Block that belongs to the selected District.',
       })
     }
 
@@ -139,7 +143,7 @@ module.exports = function createLocationRouter(pool) {
     district_id::text AS "districtId",
     block_id::text AS "blockId",
     TO_CHAR(start_date, 'YYYY-MM-DD') AS "startDate",
-    registration_number AS "registrationNumber",
+    federation_id::text AS "federationId",
     remark
   `
 
@@ -154,7 +158,8 @@ module.exports = function createLocationRouter(pool) {
           l.district_id::text AS "districtId",
           l.block_id::text AS "blockId",
           TO_CHAR(l.start_date, 'YYYY-MM-DD') AS "startDate",
-          l.registration_number AS "registrationNumber",
+          l.federation_id::text AS "federationId",
+          f.name AS "federationName",
           l.remark,
           b.name AS "blockName",
           d.name AS "districtName",
@@ -163,6 +168,7 @@ module.exports = function createLocationRouter(pool) {
         JOIN public.blocks b ON b.id = l.block_id
         JOIN public.districts d ON d.id = l.district_id
         JOIN public.states s ON s.id = d.state_id
+        LEFT JOIN public.federations f ON f.id = l.federation_id
         ORDER BY l.sps_code
       `)
 
@@ -183,7 +189,7 @@ module.exports = function createLocationRouter(pool) {
       const result = await pool.query(
         `INSERT INTO public.locations
            (sps_code, name, short_name, district_id, block_id, start_date,
-            registration_number, remark)
+            federation_id, remark)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          RETURNING ${columns}`,
         [
@@ -193,7 +199,7 @@ module.exports = function createLocationRouter(pool) {
           values.districtId,
           values.blockId,
           values.startDate,
-          values.registrationNumber,
+          values.federationId,
           values.remark,
         ]
       )
@@ -226,7 +232,7 @@ module.exports = function createLocationRouter(pool) {
              district_id = $4,
              block_id = $5,
              start_date = $6,
-             registration_number = $7,
+             federation_id = $7,
              remark = $8
          WHERE id = $9
          RETURNING ${columns}`,
@@ -237,7 +243,7 @@ module.exports = function createLocationRouter(pool) {
           values.districtId,
           values.blockId,
           values.startDate,
-          values.registrationNumber,
+          values.federationId,
           values.remark,
           req.params.id,
         ]

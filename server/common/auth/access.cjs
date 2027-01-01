@@ -14,6 +14,8 @@ const writeRules = [
   { test: /^\/locations\/\d+\/programs(\/|$)/, who: ['SUPER_ADMIN'] },
   { test: /^\/locations(\/\d+)?$/, who: ['SUPER_ADMIN'] },
   { test: /^\/funders(\/|$)/, who: ['SUPER_ADMIN'] },
+  // Federation Master (between Block and Location): Super Admin only
+  { test: /^\/federations(\/|$)/, who: ['SUPER_ADMIN'] },
   { test: /^\/programs(\/|$)/, who: ['SUPER_ADMIN'] },
   { test: /^\/(states|districts)(\/|$)/, who: ['SUPER_ADMIN'] },
 
@@ -34,6 +36,14 @@ const writeRules = [
   // enter and change bills. Deleting a bill is an admin job (see canDelete).
   {
     test: /^\/watershed\/purchases(\/|$)/,
+    who: ['PROGRAM_OFFICER', 'DATA_ENTRY'],
+  },
+
+  // Material Stock (Issue, Transfer, Write-off): same as Purchase Entry.
+  // The Program Officer and Data Entry enter and change; deleting is an
+  // admin job (see canDelete).
+  {
+    test: /^\/watershed\/material-stock(\/|$)/,
     who: ['PROGRAM_OFFICER', 'DATA_ENTRY'],
   },
 
@@ -116,6 +126,8 @@ const canDelete = ADMIN
 // Deleting inside these areas is allowed to the roles listed (the route
 // checks the details), instead of the general list above.
 const deleteRules = [
+  // Federation Master: the Super Admin deletes a Federation (like a Location).
+  { test: /^\/federations\/\d+$/, who: ['SUPER_ADMIN'] },
   // Weather Entry: a wrong Irrigation row or Reading is deleted by the
   // people who enter them.
   {

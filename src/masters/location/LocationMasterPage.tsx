@@ -22,10 +22,18 @@ type LocationRecord = {
   districtId: string
   blockId: string
   startDate: string | null
-  registrationNumber?: string | null
+  federationId: string | null
   remark: string
   districtName?: string
   blockName?: string
+  federationName?: string | null
+}
+
+type Federation = {
+  id: string
+  name: string
+  districtId: string
+  blockId: string
 }
 
 async function readResponse(response: Response) {
@@ -45,6 +53,7 @@ async function readResponse(response: Response) {
 export default function LocationMasterPage() {
   const [districts, setDistricts] = useState<District[]>([])
   const [blocks, setBlocks] = useState<Block[]>([])
+  const [federations, setFederations] = useState<Federation[]>([])
   const [records, setRecords] = useState<LocationRecord[]>([])
   const [editing, setEditing] = useState<LocationRecord | null>(null)
 
@@ -54,7 +63,7 @@ export default function LocationMasterPage() {
   const [districtId, setDistrictId] = useState('')
   const [blockId, setBlockId] = useState('')
   const [startDate, setStartDate] = useState('')
-  const [registrationNumber, setRegistrationNumber] = useState('')
+  const [federationId, setFederationId] = useState('')
   const [remark, setRemark] = useState('')
   const [searchName, setSearchName] = useState('')
 
@@ -71,9 +80,16 @@ export default function LocationMasterPage() {
     (block) => block.districtId === districtId
   )
 
+  // Only the Federations of the chosen District and Block.
+  const availableFederations = federations.filter(
+    (federation) =>
+      federation.districtId === districtId && federation.blockId === blockId
+  )
+
   const validSelection =
     districts.some((district) => district.id === districtId) &&
-    availableBlocks.some((block) => block.id === blockId)
+    availableBlocks.some((block) => block.id === blockId) &&
+    availableFederations.some((federation) => federation.id === federationId)
 
   const visibleRecords = records
     .filter((record) =>
@@ -95,15 +111,17 @@ export default function LocationMasterPage() {
           fetch('/api/districts', { signal: controller.signal }),
           fetch('/api/blocks', { signal: controller.signal }),
           fetch('/api/locations', { signal: controller.signal }),
+          fetch('/api/federations', { signal: controller.signal }),
         ])
 
-        const [districtData, blockData, locationData] =
+        const [districtData, blockData, locationData, federationData] =
           await Promise.all(responses.map(readResponse))
 
         if (!controller.signal.aborted) {
           setDistricts(districtData)
           setBlocks(blockData)
           setRecords(locationData)
+          setFederations(federationData)
         }
       } catch (error) {
         if (!controller.signal.aborted) {
@@ -133,7 +151,7 @@ export default function LocationMasterPage() {
     setDistrictId('')
     setBlockId('')
     setStartDate('')
-    setRegistrationNumber('')
+    setFederationId('')
     setRemark('')
   }
 
@@ -174,7 +192,7 @@ export default function LocationMasterPage() {
     setDistrictId(record.districtId)
     setBlockId(record.blockId)
     setStartDate(record.startDate ?? '')
-    setRegistrationNumber(record.registrationNumber ?? '')
+    setFederationId(record.federationId ?? '')
     setRemark(record.remark)
     clearNotice()
   }
@@ -187,8 +205,17 @@ export default function LocationMasterPage() {
       return
     }
 
-    if (!name.trim() || !validSelection) {
+    if (!name.trim() || !districtId || !blockId) {
       setError('Enter Location Name and select its District and Block.')
+      return
+    }
+
+    if (!validSelection) {
+      setError(
+        availableFederations.length === 0
+          ? 'Add a Federation for this Block in the Federation Master first.'
+          : 'Select the Federation of this Location.'
+      )
       return
     }
 
@@ -213,7 +240,7 @@ export default function LocationMasterPage() {
             districtId,
             blockId,
             startDate: startDate || null,
-            registrationNumber: registrationNumber.trim() || null,
+            federationId,
             remark: remark.trim(),
           }),
         }
@@ -229,6 +256,10 @@ export default function LocationMasterPage() {
         blockName: blocks.find(
           (block) => block.id === saved.blockId
         )?.name,
+        federationName:
+          federations.find(
+            (federation) => federation.id === saved.federationId
+          )?.name ?? null,
       }
 
       setRecords((previous) =>
@@ -281,7 +312,7 @@ export default function LocationMasterPage() {
 
         .location-master .lm-layout {
           display: grid;
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+          grid-template-columns: minmax(0, 0.60fr) minmax(0, 1.2fr);
           gap: 20px;
           align-items: start;
         }
@@ -384,6 +415,11 @@ export default function LocationMasterPage() {
           top: 0;
           z-index: 1;
           background: #F0F5F1;
+        }
+
+        .location-master th:first-child,
+        .location-master td:first-child {
+          white-space: nowrap;
         }
 
         .location-master th,
@@ -507,6 +543,7 @@ export default function LocationMasterPage() {
                     onChange={(event) => {
                       setDistrictId(event.target.value)
                       setBlockId('')
+                      setFederationId('')
                     }}
                     required
                   >
@@ -524,7 +561,10 @@ export default function LocationMasterPage() {
                   <select
                     id="location-block"
                     value={blockId}
-                    onChange={(event) => setBlockId(event.target.value)}
+                    onChange={(event) => {
+                      setBlockId(event.target.value)
+                      setFederationId('')
+                    }}
                     disabled={!districtId}
                     required
                   >
@@ -532,6 +572,28 @@ export default function LocationMasterPage() {
                     {availableBlocks.map((block) => (
                       <option key={block.id} value={block.id}>
                         {block.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="lm-field">
+                  <label htmlFor="location-federation">Federation *</label>
+                  <select
+                    id="location-federation"
+                    value={federationId}
+                    onChange={(event) => setFederationId(event.target.value)}
+                    disabled={!blockId}
+                    required
+                  >
+                    <option value="">
+                      {blockId
+                        ? 'Select a Federation'
+                        : 'Select the Block first'}
+                    </option>
+                    {availableFederations.map((federation) => (
+                      <option key={federation.id} value={federation.id}>
+                        {federation.name}
                       </option>
                     ))}
                   </select>
@@ -548,6 +610,16 @@ export default function LocationMasterPage() {
                     <p>Add a Block for the selected District first.</p>
                   )}
 
+                {!loading &&
+                  !loadFailed &&
+                  blockId &&
+                  availableFederations.length === 0 && (
+                    <p>
+                      Add a Federation for this Block in the Federation Master
+                      first.
+                    </p>
+                  )}
+
                 <div className="lm-field">
                   <label htmlFor="location-start-date">
                     Location Start Date
@@ -557,21 +629,6 @@ export default function LocationMasterPage() {
                     type="date"
                     value={startDate}
                     onChange={(event) => setStartDate(event.target.value)}
-                  />
-                </div>
-
-                <div className="lm-field">
-                  <label htmlFor="location-registration-number">
-                    Registration Number
-                  </label>
-                  <input
-                    id="location-registration-number"
-                    type="text"
-                    value={registrationNumber}
-                    onChange={(event) =>
-                      setRegistrationNumber(event.target.value)
-                    }
-                    placeholder="Optional"
                   />
                 </div>
 
@@ -678,6 +735,7 @@ export default function LocationMasterPage() {
                       <th scope="col">Code</th>
                       <th scope="col">Name</th>
                       <th scope="col">Short Name</th>
+                      <th scope="col">Federation</th>
                     </tr>
                   </thead>
 
@@ -705,6 +763,8 @@ export default function LocationMasterPage() {
                         </td>
 
                         <td>{record.shortName ?? '—'}</td>
+
+                        <td>{record.federationName ?? '—'}</td>
                       </tr>
                     ))}
                   </tbody>

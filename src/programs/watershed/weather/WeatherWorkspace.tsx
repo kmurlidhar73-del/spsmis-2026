@@ -18,12 +18,15 @@ export default function WeatherWorkspace({
   locationId,
   locationName,
   programCode = 'WS',
+  programName = 'Watershed',
   onClose,
 }: {
   locationId: string
   locationName: string
   // The program whose workspace opened this page (WS = Watershed).
   programCode?: string
+  // Shown in the page trail.
+  programName?: string
   onClose: () => void
 }) {
   const [tab, setTab] = useState<'well' | 'rain'>('well')
@@ -40,7 +43,7 @@ export default function WeatherWorkspace({
     else onClose()
   }
 
-  const trail = ['Watershed', 'Weather Entry']
+  const trail = [programName, 'Weather Entry']
 
   if (inWell) trail.push('Well')
   if (inStation) trail.push('Rain Gauge')

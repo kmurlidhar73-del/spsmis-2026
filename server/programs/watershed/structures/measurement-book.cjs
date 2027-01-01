@@ -355,8 +355,32 @@ module.exports = function addMeasurementBook(router, ctx) {
       })
 
       const cur = await currentEstimate(pool, req.params.id)
+      const book = await loadBook(pool, cur)
 
-      res.json(await loadBook(pool, cur))
+      // Material Stock: a warning (never a block) when the work is marked
+      // Completed but material is still in stock on the structure.
+      if (book.header?.workCompleted) {
+        const left = await pool.query(
+          `SELECT m.name, m.unit, trim_scale(s.balance)::text AS balance
+           FROM public.structure_stock($1::bigint) s
+           JOIN public.materials m ON m.id = s.material_id
+           WHERE s.balance > 0
+           ORDER BY m.name`,
+          [rootOf(cur)]
+        )
+
+        if (left.rows.length > 0) {
+          book.warnings = [
+            'Stock remaining: ' +
+              left.rows
+                .map((row) => `${row.name} ${row.balance} ${row.unit}`)
+                .join(', ') +
+              '. Transfer, issue or write it off in Material Stock.',
+          ]
+        }
+      }
+
+      res.json(book)
     } catch (error) {
       handleError(error, res)
     }

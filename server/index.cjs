@@ -28,6 +28,7 @@ app.use('/api/banks', require('./common/masters/banks.cjs')(pool))
 app.use('/api/vendors', require('./common/masters/vendors.cjs')(pool))
 app.use('/api/materials', require('./common/masters/materials.cjs')(pool))
 app.use('/api/subdistricts', require('./common/masters/subdistricts.cjs')(pool))
+app.use('/api/federations', require('./common/masters/federations.cjs')(pool))
 app.use(
   '/api/locations/:locationId/panchayats',
   require('./common/masters/panchayats.cjs')(pool)
@@ -88,6 +89,10 @@ app.use(
 app.use(
   '/api/watershed/purchases',
   require('./programs/watershed/financial/purchases.cjs')(pool)
+)
+app.use(
+  '/api/watershed/material-stock',
+  require('./programs/watershed/financial/material-stock.cjs')(pool)
 )
 app.use(
   '/api/watershed/structure-entry',

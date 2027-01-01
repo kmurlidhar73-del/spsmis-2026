@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import PageHeader from '../../common/PageHeader'
+import FindStructure from '../../common/FindStructure'
 import {
   GREEN,
   GREEN_DARK,
@@ -253,6 +254,7 @@ export default function PurchaseEntry({
   const [info, setInfo] = useState('')
   const [duplicate, setDuplicate] = useState<Duplicate>({ exists: false })
   const [search, setSearch] = useState('')
+  const [picking, setPicking] = useState(false)
 
   const isAdmin = roleCode === 'SUPER_ADMIN' || roleCode === 'PROGRAM_ADMIN'
   const canEdit =
@@ -641,6 +643,31 @@ export default function PurchaseEntry({
 
   const readOnly = !canEdit
 
+  if (picking) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <PageHeader
+          trail={['Watershed', 'Financial Entry', 'Purchase Entry']}
+          title="Purchase Entry - select structure"
+          locationName={locationName}
+          onBack={() => setPicking(false)}
+        />
+        <FindStructure
+          showWorkStatus
+          locationId={locationId}
+          locationName={locationName}
+          title="Select a structure"
+          listUrl={`/api/watershed/structure-entry?${query}`}
+          onOpen={(row) => {
+            setEstimateId(row.id)
+            setPicking(false)
+            touch()
+          }}
+        />
+      </div>
+    )
+  }
+
   if (loadError) {
     return (
       <div style={errorBoxStyle} role="alert">
@@ -744,30 +771,40 @@ export default function PurchaseEntry({
                 </select>
               </label>
 
-              <label style={{ gridColumn: 'span 2' }}>
+              <div style={{ gridColumn: 'span 2' }}>
                 <span style={labelStyle}>Structure *</span>
-                <select
-                  value={estimateId}
-                  disabled={readOnly}
-                  style={readOnly ? greyBox : boxStyle}
-                  onChange={(event) => {
-                    setEstimateId(event.target.value)
-                    touch()
-                  }}
-                >
-                  <option value="">Select the Structure</option>
-                  {!hasSelectedStructure && estimateId && (
-                    <option value={estimateId}>
-                      {billStructure?.label ?? '(structure of this bill)'}
-                    </option>
+                <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                  <div
+                    style={{ ...greyBox, flex: 1 }}
+                    title={
+                      structure
+                        ? structureLabel(structure)
+                        : billStructure?.label ?? ''
+                    }
+                  >
+                    {structure
+                      ? structureLabel(structure)
+                      : estimateId
+                        ? billStructure?.label ?? '(structure of this bill)'
+                        : 'Select the Structure'}
+                  </div>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      style={{
+                        ...buttonStyle,
+                        height: '34px',
+                        marginTop: '4px',
+                        padding: '0 12px',
+                        whiteSpace: 'nowrap',
+                      }}
+                      onClick={() => setPicking(true)}
+                    >
+                      Choose structure
+                    </button>
                   )}
-                  {structures.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {structureLabel(item)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                </div>
+              </div>
               <div>
                 <span style={labelStyle}>Structure ID</span>
                 <div style={greyBox}>

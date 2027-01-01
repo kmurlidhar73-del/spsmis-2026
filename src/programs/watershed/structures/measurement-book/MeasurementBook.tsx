@@ -140,7 +140,11 @@ export default function MeasurementBook({
 
       take(next)
       setEditHeader(false)
-      setMessage('Header saved.')
+      setMessage(
+        next.warnings && next.warnings.length > 0
+          ? `Header saved. Note: ${next.warnings.join(' ')}`
+          : 'Header saved.'
+      )
     } catch (saveError) {
       setError((saveError as Error).message)
     } finally {
